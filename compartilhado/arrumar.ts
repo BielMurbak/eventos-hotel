@@ -1,8 +1,9 @@
 import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
 import { conferir } from './conferencia.ts';
+import { arranjoDoTipo, faltamDaEscolha, ladoDoTipo, maximoPorMesa, sugerirEscolha, temLugar } from './escolha.ts';
 import { limites } from './geometria.ts';
-import { completarEstruturas, equilibrarLugares, numerar } from './montador.ts';
-import type { Conferencia, Evento, Item } from './tipos.ts';
+import { completarEstruturas, equilibrarLugares, montar, numerar } from './montador.ts';
+import type { Conferencia, Evento, Item, Movel } from './tipos.ts';
 
 const TEMPO_MAXIMO = 2500;
 /** Até onde um item pode ser empurrado, em metros. */
@@ -21,8 +22,9 @@ export interface Arrumacao {
 /**
  * Conserta sozinho o que dá: empurra móveis, acerta cadeiras e completa lugares.
  * Só aceita uma mudança se ela diminuir os erros. Não mexe em item travado.
+ * Com `reorganizar`, pode refazer a posição de todas as mesas quando falta muita coisa.
  */
-export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
+export function arrumar(evento: Evento, originais: Item[], reorganizar = false): Arrumacao {
   const fim = Date.now() + TEMPO_MAXIMO;
   let atual: Arrumacao = { itens: originais, conferencia: conferir(evento, originais), ajustes: [] };
   const tentar = (itens: Item[], ajuste: string): boolean => {
@@ -34,6 +36,10 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
   if (atual.conferencia.ok) return atual;
 
   tentar(equilibrarLugares(atual.itens, evento), 'Acertei o número de cadeiras nas mesas.');
+  if (reorganizar && !atual.conferencia.ok && faltaMuito(evento, atual.itens)) {
+    tentar(reorganizarPublico(evento, atual.itens), 'Reorganizei as mesas e cadeiras pra caber tudo. O palco e as outras estruturas continuam no lugar.');
+    if (atual.conferencia.ok) return atual;
+  }
 
   const comEstruturas = completarEstruturas(evento, atual.itens);
   const novas = comEstruturas.slice(atual.itens.length).map((i) => i.rotulo);
@@ -58,38 +64,81 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
 
   const comMais = completarMesas(evento, atual.itens, fim);
   if (comMais.length > atual.itens.length) {
-    tentar(comMais, `Coloquei mais ${comMais.length - atual.itens.length} mesa(s) pra completar os lugares.`);
+    tentar(comMais, `Coloquei mais ${comMais.length - atual.itens.length} mesa(s) pra completar.`);
   }
   return atual;
 }
 
-/** Se ainda faltam lugares, coloca mais mesas do tipo que o layout já usa. */
+/** Uma mesa só dá pra encaixar. Com duas ou mais, reorganizar fica melhor. */
+function faltaMuito(evento: Evento, itens: Item[]): boolean {
+  const cena = new Cena(evento, itens);
+  const escolhidos = faltamDaEscolha(evento, (id) => cena.usados(id)).reduce((s, e) => s + e.faltam, 0);
+  if (evento.escolha) return escolhidos >= 2;
+  const lugares = cena.colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
+  return evento.lugaresSentados - lugares > 10;
+}
+
+/** Monta o público de novo, mantendo as estruturas e o que estiver travado. */
+function reorganizarPublico(evento: Evento, itens: Item[]): Item[] {
+  const cena = new Cena(evento);
+  const publico = (i: Item) => {
+    const movel = cena.movel(i.movelId);
+    return movel !== undefined && temLugar(movel);
+  };
+  const ficam = itens.filter((i) => i.travado || !publico(i));
+  const sala = limites(cena.sala);
+  const travados = new Cena(evento, ficam).colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
+
+  // Com quantidades escolhidas, o montador já cria as áreas. No automático, usa o móvel principal.
+  const principal = evento.escolha ? undefined : sugerirEscolha(evento, itens.filter(publico)).sort((a, b) => b.quantidade - a.quantidade)[0];
+  const movel = principal && cena.movel(principal.movelId);
+  const areas = movel
+    ? [{
+        nome: 'Público',
+        arranjo: arranjoDoTipo(evento.tipo, movel),
+        movelId: movel.id,
+        ...sala,
+        lugares: Math.max(0, evento.lugaresSentados - travados),
+        cadeiras: ehMesa(movel) ? principal.cadeiras || maximoPorMesa(evento.tipo, movel) : undefined,
+      }]
+    : [];
+  return montar({ resumo: '', decisoes: [], avisos: [], estruturas: [], areas }, evento, ficam);
+}
+
+/** Coloca as mesas que faltam: as que a pessoa escolheu ou, no automático, até completar os lugares. */
 function completarMesas(evento: Evento, itens: Item[], fim: number): Item[] {
   const cena = new Cena(evento, itens);
-  let faltam = evento.lugaresSentados - cena.colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
-  const modelo = cena.colocados.find((c) => ehMesa(c.movel) && c.item.cadeiras > 0);
-  if (faltam <= 0 || !modelo) return itens;
-
-  const { movel } = modelo;
   const novos: Item[] = [];
   const b = limites(cena.sala);
-  for (let y = b.y0 + 0.5; y < b.y1; y += 0.25) {
-    for (let x = b.x0 + 0.5; x < b.x1; x += 0.25) {
-      if (faltam <= 0 || cena.usados(movel.id) >= movel.estoque || Date.now() > fim) return juntar(itens, novos, evento);
-      const item: Item = {
-        ...modelo.item,
-        id: `extra-${novos.length + 1}-${Math.round(x * 100)}-${Math.round(y * 100)}`,
-        rotulo: '',
-        grupo: '',
-        x,
-        y,
-        travado: false,
-        cadeiras: Math.min(maximoDeCadeiras(modelo.item, movel), Math.max(1, faltam)),
-      };
-      if (!cena.cabe(item)) continue;
-      cena.colocar(item);
-      novos.push(item);
-      faltam -= item.cadeiras;
+
+  /** Varre o salão e coloca a mesa onde couber, enquanto precisar. */
+  const colocar = (modelo: Pick<Item, 'movelId' | 'rotacao' | 'lado'>, movel: Movel, proximas: () => number | null) => {
+    for (let y = b.y0 + 0.5; y < b.y1; y += 0.25) {
+      for (let x = b.x0 + 0.5; x < b.x1; x += 0.25) {
+        const cadeiras = proximas();
+        if (cadeiras === null || cena.usados(movel.id) >= movel.estoque || Date.now() > fim) return;
+        const { movelId, rotacao, lado } = modelo;
+        const id = `extra-${novos.length + 1}-${Math.round(x * 100)}-${Math.round(y * 100)}`;
+        const item: Item = { id, rotulo: '', grupo: '', movelId, x, y, rotacao, cadeiras, lado, travado: false };
+        if (!cena.cabe(item)) continue;
+        cena.colocar(item);
+        novos.push(item);
+      }
+    }
+  };
+
+  if (evento.escolha) {
+    for (const { movelId, quantidade, cadeiras } of faltamDaEscolha(evento, (id) => cena.usados(id))) {
+      const movel = cena.movel(movelId);
+      if (!movel || !ehMesa(movel)) continue;
+      const modelo = itens.find((i) => i.movelId === movelId) ?? { movelId, rotacao: 0, lado: ladoDoTipo(evento.tipo, movel) };
+      colocar(modelo, movel, () => (cena.usados(movelId) < quantidade ? Math.min(cadeiras, maximoDeCadeiras(modelo, movel)) : null));
+    }
+  } else {
+    const faltam = () => evento.lugaresSentados - cena.colocados.reduce((s, x) => s + lugaresDoItem(x.item, x.movel).length, 0);
+    const modelo = cena.colocados.find((x) => ehMesa(x.movel) && x.item.cadeiras > 0);
+    if (modelo) {
+      colocar(modelo.item, modelo.movel, () => (faltam() > 0 ? Math.min(maximoDeCadeiras(modelo.item, modelo.movel), faltam()) : null));
     }
   }
   return juntar(itens, novos, evento);

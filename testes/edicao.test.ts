@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../compartilhado/edicao.ts';
-import { area, conferirCadastro, contorno, localizarPorta } from '../compartilhado/geometria.ts';
+import { conferirCadastro } from '../compartilhado/cadastro.ts';
+import { area, contorno, localizarPorta } from '../compartilhado/geometria.ts';
 import { distanciasAteParedes, montarFileiras, montarFolha, textoDaMontagem } from '../compartilhado/montagem.ts';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../compartilhado/salas.ts';

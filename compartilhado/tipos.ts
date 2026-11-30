@@ -86,6 +86,9 @@ export const TIPOS_EVENTO = [
   'feira',
 ] as const;
 
+/** O quanto espalhar as mesas e fileiras quando sobra espaço. */
+export const ESPACAMENTOS = ['compacto', 'confortavel', 'amplo'] as const;
+
 export const regrasSchema = z.object({
   /** Passagem mínima entre conjuntos de mesa, já contando as cadeiras ocupadas. */
   corredor: z.number().finite().min(0).max(5),
@@ -101,6 +104,14 @@ export const regrasSchema = z.object({
   lugaresAcessiveis: z.number().int().min(0).max(200).default(0),
 });
 
+/** Quantas mesas ou cadeiras usar, quando a pessoa prefere decidir. */
+export const escolhaSchema = z.object({
+  movelId: texto(60).min(1),
+  quantidade: z.number().int().min(0).max(3000),
+  /** Cadeiras por mesa. Não vale pra cadeira solta. */
+  cadeiras: z.number().int().min(0).max(40),
+});
+
 export const eventoSchema = z
   .object({
     nome: texto(100).min(1, 'Dê um nome ao evento'),
@@ -110,6 +121,9 @@ export const eventoSchema = z
     horario: texto(5).default(''),
     pessoas: z.number().int().min(1).max(3000),
     lugaresSentados: z.number().int().min(0).max(3000),
+    /** Nulo = o sistema escolhe as mesas. Com valor, usa exatamente estas. */
+    escolha: z.array(escolhaSchema).max(40).nullable().default(null),
+    espacamento: z.enum(ESPACAMENTOS).default('confortavel'),
     pedido: texto(2000),
     /** Recado que sai na folha da equipe. */
     recado: texto(1000).default(''),
@@ -194,6 +208,8 @@ export const planoSchema = z.object({
   decisoes: z.array(z.string()),
   estruturas: z.array(estruturaPlanejadaSchema),
   areas: z.array(areaPlanejadaSchema),
+  /** Só vem quando o texto pede números de mesas ou cadeiras. */
+  escolha: z.array(z.object({ movelId: z.string(), quantidade: z.number().int(), cadeiras: z.number().int() })).optional(),
   avisos: z.array(z.string()),
 });
 
@@ -216,6 +232,8 @@ export type Canto = z.infer<typeof cantoSchema>;
 export type Porta = z.infer<typeof portaSchema>;
 export type Fixo = z.infer<typeof fixoSchema>;
 export type Movel = z.infer<typeof movelSchema>;
+export type Espacamento = (typeof ESPACAMENTOS)[number];
+export type Escolha = z.infer<typeof escolhaSchema>;
 export type Evento = z.infer<typeof eventoSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type Lado = (typeof LADOS)[number];
@@ -247,5 +265,5 @@ export type Etapa = 'preparando' | 'planejando' | 'conferindo' | 'ajustando' | '
 export type Progresso =
   | { tipo: 'etapa'; etapa: Etapa }
   | { tipo: 'previa'; itens: Item[] }
-  | { tipo: 'fim'; explicacao: Explicacao; itens: Item[]; conferencia: Conferencia; tentativas: number; ajustes: string[]; segundos: number }
+  | { tipo: 'fim'; evento: Evento; explicacao: Explicacao; itens: Item[]; conferencia: Conferencia; tentativas: number; ajustes: string[]; segundos: number }
   | { tipo: 'falha'; mensagem: string };

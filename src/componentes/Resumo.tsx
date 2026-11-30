@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Conferencia, Evento, Explicacao, Item } from '../../compartilhado/tipos.ts';
 import { montarFolha } from '../../compartilhado/montagem.ts';
 import { Icone } from '../icones.tsx';
@@ -14,6 +15,8 @@ interface Props {
   aoMostrar: (ids: string[]) => void;
   aoCorrigir: () => void;
   aoFecharFalha: () => void;
+  /** Edição do que estiver selecionado. */
+  children?: ReactNode;
 }
 
 const MAX_PROBLEMAS = 20;
@@ -45,6 +48,7 @@ export function Resumo(props: Props) {
           </button>
         </div>
       )}
+      {props.children}
       {problemasDoCadastro.length > 0 && (
         <div className="faixa aviso">
           <div>

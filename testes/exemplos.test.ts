@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { conferir } from '../compartilhado/conferencia.ts';
-import { conferirCadastro } from '../compartilhado/geometria.ts';
+import { conferirCadastro } from '../compartilhado/cadastro.ts';
 import { layoutSchema } from '../compartilhado/tipos.ts';
 
 const pasta = new URL('../exemplos/', import.meta.url);

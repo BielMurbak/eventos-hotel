@@ -30,7 +30,20 @@ Uma área é um retângulo do salão (`x0`,`y0` até `x1`,`y1`, em metros) e o q
 - `blocos`: de 1 a 4 blocos com corredor entre eles. Só vale pra fileiras e escolar.
 - `olhar`: só informe se as pessoas não forem olhar pro foco. 0 = cima, 90 = direita, 180 = baixo, 270 = esquerda.
 
-Faça de 1 a 3 áreas grandes. **Nunca crie uma área pra 1 ou 2 mesas.** Áreas não devem ficar em cima das estruturas nem umas das outras. Deixe cada uma com **uns 20% de folga** sobre a estimativa do que cabe. Uma área só, bem usada, costuma ficar mais bonita do que várias pequenas.
+Faça de 1 a 3 áreas grandes. **Nunca crie uma área pra 1 ou 2 mesas.** Áreas não devem ficar em cima das estruturas nem umas das outras. Uma área só, bem usada, costuma ficar mais bonita do que várias pequenas.
+
+**Espalhe bem o público.** Use quase todo o espaço livre, em vez de só o mínimo pra caber. O programa aumenta a distância entre as mesas quando sobra espaço, então uma área pequena deixa tudo apertado num canto e o resto do salão vazio. Mantenha o equilíbrio: o centro do público deve ficar alinhado com o foco, com sobras parecidas dos dois lados. Se o salão for muito maior do que o evento precisa, fique na parte mais próxima do foco, pra ninguém se sentir longe.
+
+## Quantidades pedidas no texto
+Preencha `escolha` **só** se a descrição do cliente ou a mudança pedida disser um número de mesas, de cadeiras soltas ou de cadeiras por mesa. Se a equipe já tiver escolhido as quantidades, a descrição do cliente não muda isso, mas a mudança pedida muda.
+- Coloque a lista **completa** do que o público vai usar: `movelId`, `quantidade` e `cadeiras` por mesa (0 pra cadeira solta). Numa mudança, repita também o que continua igual.
+- Use o móvel da lista mais parecido com o pedido. Exemplo: "15 mesas quadradas com 4 cadeiras" vira a mesa quadrada, `quantidade: 15` e `cadeiras: 4`.
+- Se só disser quantas cadeiras vão em cada mesa, calcule quantas mesas são necessárias pros lugares do evento.
+- Se só disser quantas mesas, divida os lugares entre elas, sem passar do máximo.
+- **Mantenha o número pedido mesmo que passe do estoque.** O que faltar é avisado depois.
+- As áreas precisam usar esses mesmos móveis.
+
+Se o texto não falar desses números, não mande `escolha`.
 
 ## Regras
 - Use só móveis da lista, sem passar do estoque.

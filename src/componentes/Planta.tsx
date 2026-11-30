@@ -28,6 +28,16 @@ export type Selecao =
   | { tipo: 'fixo'; id: string };
 export const NADA: Selecao = { tipo: 'itens', ids: [] };
 
+/** O que aparece na planta. */
+export interface VerNaPlanta {
+  grade: boolean;
+  medidas: boolean;
+  nomes: boolean;
+  cadeiras: boolean;
+  destaque: 'tudo' | 'mesas' | 'estruturas' | 'problemas';
+}
+export const VER_TUDO: VerNaPlanta = { grade: true, medidas: true, nomes: true, cadeiras: true, destaque: 'tudo' };
+
 interface Props {
   evento: Evento;
   itens: Item[];
@@ -38,6 +48,7 @@ interface Props {
   /** Sem edição: usada na folha da equipe e durante a geração. */
   somenteVer?: boolean;
   editandoSala?: boolean;
+  ver?: VerNaPlanta;
   children?: ReactNode;
   aoSelecionar?: (s: Selecao) => void;
   aoMover?: (ids: string[], dx: number, dy: number) => void;
@@ -55,6 +66,7 @@ export function Planta({
   selecao = NADA,
   somenteVer = false,
   editandoSala = false,
+  ver = VER_TUDO,
   children,
   ...acoes
 }: Props) {
@@ -130,6 +142,12 @@ export function Planta({
     return movel?.categoria !== 'estrutura' ? 2 : movel.circulavel ? 0 : 1;
   };
   const ordenados = [...itens].sort((p, q) => camada(p) - camada(q));
+
+  const emDestaque = (item: Item, movel: Movel) => {
+    if (ver.destaque === 'tudo' || idsSelecionados.includes(item.id)) return true;
+    if (ver.destaque === 'problemas') return comErro.has(item.id) || comAviso.has(item.id);
+    return (movel.categoria === 'estrutura') === (ver.destaque === 'estruturas');
+  };
 
   const cursor = (no: Konva.Node, nome: string) => {
     const palco = no.getStage();
@@ -305,7 +323,7 @@ export function Planta({
                 ctx.closePath();
               }}
             >
-              {grade.map((pontos, i) => (
+              {ver.grade && grade.map((pontos, i) => (
                 <Line key={i} points={pontos} stroke={CORES.grade} strokeWidth={1} />
               ))}
             </Group>
@@ -314,7 +332,7 @@ export function Planta({
               return local && <Line key={porta.id} points={achatar(local.areaLivre.pontos)} closed fill={CORES.portaLivre} />;
             })}
             <Line points={achatar(sala)} closed stroke={CORES.parede} strokeWidth={6} lineJoin="round" />
-            {paredes.map((parede, i) => (
+            {(ver.medidas || editandoSala) && paredes.map((parede, i) => (
               <MedidaDaParede key={i} numero={i + 1} pontos={parede.pontos} comprimento={parede.comprimento} escala={escala} sala={sala} px={px} py={py} />
             ))}
           </Layer>
@@ -357,7 +375,7 @@ export function Planta({
 
             {ordenados.map((item) => {
               const movel = moveis.get(item.movelId);
-              if (!movel) return null;
+              if (!movel || (!ver.cadeiras && movel.categoria === 'cadeira')) return null;
               return (
                 <Group
                   key={item.id}
@@ -365,6 +383,7 @@ export function Planta({
                   x={px(item.x)}
                   y={py(item.y)}
                   rotation={item.rotacao}
+                  opacity={emDestaque(item, movel) ? 1 : 0.18}
                   draggable={podeMexer && !item.travado}
                   onClick={(e) => clicarItem(item, e.evt.shiftKey)}
                   onTap={() => clicarItem(item, false)}
@@ -381,6 +400,7 @@ export function Planta({
                     escala={escala}
                     situacao={idsSelecionados.includes(item.id) ? 'selecionado' : comErro.has(item.id) ? 'erro' : comAviso.has(item.id) ? 'aviso' : 'normal'}
                     erro={comErro.has(item.id)}
+                    ver={ver}
                   />
                 </Group>
               );
@@ -636,9 +656,10 @@ interface DesenhoProps {
   escala: number;
   situacao: 'normal' | 'aviso' | 'erro' | 'selecionado';
   erro: boolean;
+  ver: VerNaPlanta;
 }
 
-function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
+function DesenhoDoItem({ item, movel, escala, situacao, erro, ver }: DesenhoProps) {
   const largura = movel.largura * escala;
   const profundidade = movel.profundidade * escala;
   const borda = { normal: CORES.mesaBorda, aviso: CORES.aviso, erro: CORES.erro, selecionado: CORES.selecao }[situacao];
@@ -671,7 +692,7 @@ function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
 
   return (
     <>
-      {cadeiras.map((c, i) => (
+      {ver.cadeiras && cadeiras.map((c, i) => (
         <Rect key={i} x={c.x * escala} y={c.y * escala} offsetX={lado / 2} offsetY={lado / 2} width={lado} height={lado} rotation={c.rotacao} cornerRadius={lado / 4} fill={CORES.cadeira} stroke={borda} strokeWidth={1} />
       ))}
       {movel.categoria === 'mesa_redonda' ? (
@@ -692,6 +713,7 @@ function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
       )}
       <Text
         text={texto}
+        visible={ver.nomes}
         width={larguraTexto}
         offsetX={larguraTexto / 2}
         offsetY={(fonte * linhas) / 2}

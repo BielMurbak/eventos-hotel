@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { conferirCadastro } from '../compartilhado/cadastro.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
 import {
   area,
   cadeirasDaMesa,
-  conferirCadastro,
   contorno,
   distancia,
   encaixarNaParede,

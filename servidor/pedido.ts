@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { espacosLivres, type Retangulo } from '../compartilhado/caminhos.ts';
 import { Cena, ehMesa, maximoDeCadeiras } from '../compartilhado/cena.ts';
+import { temLugar } from '../compartilhado/escolha.ts';
 import { area, limites, paredesDaSala } from '../compartilhado/geometria.ts';
 import { NOMES_TIPO } from '../compartilhado/padroes.ts';
 import type { Evento, Item, Movel, Plano, Problema } from '../compartilhado/tipos.ts';
@@ -103,6 +104,24 @@ function descreverItens(itens: Item[], evento: Evento): string {
   return linhas.join('\n');
 }
 
+/** Com quantidades escolhidas, o plano só decide onde cada móvel fica. */
+function descreverEscolha(evento: Evento): string {
+  const linhas = (evento.escolha ?? []).flatMap(({ movelId, quantidade, cadeiras }) => {
+    const movel = evento.moveis.find((m) => m.id === movelId);
+    if (!movel || quantidade === 0) return [];
+    if (movel.categoria === 'cadeira') return [`- ${quantidade} \`${movelId}\` soltas (${quantidade} lugares)`];
+    return [`- ${quantidade} \`${movelId}\`, com ${cadeiras} cadeiras em cada (${quantidade * cadeiras} lugares)`];
+  });
+  return `Use **exatamente** estes móveis pro público, mesmo que as orientações acima sugiram outros. A única exceção é uma mudança que peça outros números:
+${linhas.join('\n') || '- Nenhum. Não coloque lugares sentados.'}
+Crie pelo menos uma área pra cada um, com os lugares indicados. Você só decide **onde** ficam. Se for uma mesa com 0 cadeira, use \`quantidade\` e \`lugares: 0\`.`;
+}
+
+/** Tira da lista as mesas e cadeiras que a pessoa não escolheu. */
+const podeUsar = (movel: Movel, evento: Evento) =>
+  movel.estoque > 0 &&
+  (!evento.escolha || !temLugar(movel) || evento.escolha.some((e) => e.movelId === movel.id && e.quantidade > 0));
+
 export interface OpcoesDoPedido {
   travados?: Item[];
   /** Mudança pedida num layout que já existe. */
@@ -120,8 +139,9 @@ export async function montarPedido(evento: Evento, opcoes: OpcoesDoPedido = {}):
     `# Evento\n${limpo(evento.nome)}. ${NOMES_TIPO[evento.tipo]}. ${evento.pessoas} pessoas, **${evento.lugaresSentados} lugares sentados**.`,
     `<descricao_do_cliente>\n${limpo(evento.pedido) || 'Sem observações.'}\n</descricao_do_cliente>`,
     `# Salão\n${descreverSala(evento, cena)}`,
-    `# Móveis\n${evento.moveis.filter((m) => m.estoque > 0).map((m) => descreverMovel(m, evento)).join('\n')}`,
+    `# Móveis\n${evento.moveis.filter((m) => ajuste || podeUsar(m, evento)).filter((m) => m.estoque > 0).map((m) => descreverMovel(m, evento)).join('\n')}`,
   ];
+  if (evento.escolha) partes.push(`# Quantidades escolhidas pela equipe\n${descreverEscolha(evento)}`);
   if (travados.length > 0) {
     partes.push(`# Itens travados\nJá estão no salão e contam nos lugares e no estoque. Não repita:\n${descreverItens(travados, evento)}`);
   }

@@ -198,6 +198,47 @@ describe('montador', () => {
   });
 });
 
+describe('espaçamento', () => {
+  /** A menor distância entre os centros das mesas ou cadeiras. */
+  const menorDistancia = (itens: Item[], id: string) => {
+    const usados = itens.filter((i) => i.movelId === id);
+    return Math.min(...usados.flatMap((a) => usados.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+  };
+  const montarCom = (espacamento: Evento['espacamento'], lugares: number, medidas: Record<string, number>, resto: Partial<AreaPlanejada> = {}) => {
+    const e = { ...evento('retangular', 'banquete', lugares, medidas), espacamento };
+    const itens = montar(planoDeUmaArea(e, { cadeiras: 8, ...resto }, 'palco'), e);
+    expect(erros(e, itens)).toEqual([]);
+    expect(conferir(e, itens).lugares).toBe(lugares);
+    return menorDistancia(itens, 'redonda');
+  };
+
+  it('espalha mais quando sobra espaço, mesmo se a área do plano for pequena', () => {
+    const grande = { l: 24, p: 20 };
+    const areas: Partial<AreaPlanejada>[] = [{}, { x0: 7, y0: 5, x1: 17, y1: 14 }];
+    for (const area of areas) {
+      const [compacto, confortavel, amplo] = (['compacto', 'confortavel', 'amplo'] as const).map((x) => montarCom(x, 64, grande, area));
+      expect(confortavel).toBeGreaterThanOrEqual(4.2);
+      expect(amplo).toBeGreaterThanOrEqual(confortavel!);
+      expect(compacto).toBeGreaterThanOrEqual(3.39);
+    }
+  });
+
+  it('aperta quando precisa, sem perder lugares', () => {
+    expect(montarCom('amplo', 60, { l: 12, p: 12 })).toBeLessThan(5.2);
+  });
+
+  it('dá mais espaço entre as fileiras do auditório', () => {
+    const distancia = (espacamento: Evento['espacamento']) => {
+      const e = { ...evento('retangular', 'auditorio', 60, { l: 16, p: 14 }), espacamento };
+      const itens = montar(planoDeUmaArea(e, { arranjo: 'fileiras', movelId: 'cadeira' }, 'palco'), e);
+      expect(erros(e, itens)).toEqual([]);
+      const ys = [...new Set(itens.filter((i) => i.movelId === 'cadeira').map((i) => i.y))].sort((a, b) => a - b);
+      return ys[1]! - ys[0]!;
+    };
+    expect(distancia('confortavel')).toBeGreaterThan(distancia('compacto') + 0.2);
+  });
+});
+
 describe('arrumar', () => {
   const mesa = (id: string, x: number, y: number, extra: Partial<Item> = {}): Item => ({
     id, rotulo: id, grupo: '', movelId: 'redonda', x, y, rotacao: 0, cadeiras: 10, lado: 'volta', travado: false, ...extra,
@@ -222,6 +263,27 @@ describe('arrumar', () => {
     const e = evento('retangular', 'banquete', 40);
     const r = arrumar(e, [mesa('A', 3, 3)]);
     expect(r.conferencia).toMatchObject({ ok: true, lugares: 40 });
+  });
+
+  it('reorganiza as mesas quando falta muita coisa, mantendo estruturas e travados', () => {
+    const e = evento('retangular', 'banquete', 80, { l: 18, p: 16 });
+    const palco = mesa('Palco', 9, 1, { movelId: 'palco', cadeiras: 0, lado: 'nenhum' });
+    const travada = mesa('VIP', 4, 6, { travado: true });
+    const r = arrumar(e, [palco, travada, mesa('A', 15.7, 13)], true);
+    expect(r.conferencia).toMatchObject({ ok: true, lugares: 80 });
+    expect(r.itens).toContainEqual(palco);
+    expect(r.itens).toContainEqual(travada);
+    expect(r.ajustes.join()).toContain('Reorganizei');
+    // Na geração, o plano continua valendo: só completa.
+    expect(arrumar(e, [palco, travada, mesa('A', 15.7, 13)]).ajustes.join()).not.toContain('Reorganizei');
+  });
+
+  it('se falta só uma mesa, não mexe nas outras', () => {
+    const e = evento('retangular', 'banquete', 30, { l: 18, p: 14 });
+    const mesas = [mesa('A', 3, 4), mesa('B', 8, 4)];
+    const r = arrumar(e, mesas, true);
+    expect(r.conferencia.ok).toBe(true);
+    expect(r.itens).toEqual(expect.arrayContaining(mesas));
   });
 
   it('coloca a estrutura que falta sem mexer no resto', () => {

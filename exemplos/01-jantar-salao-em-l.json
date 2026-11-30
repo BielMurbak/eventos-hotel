@@ -7,10 +7,12 @@
   "horario": "",
   "pessoas": 80,
   "lugaresSentados": 80,
+  "escolha": null,
+  "espacamento": "confortavel",
   "pedido": "Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.",
   "recado": "",
   "sala": {
-   "nome": "Salão em L",
+   "nome": "Salão principal",
    "pontos": [
     {
      "x": 0,
@@ -244,15 +246,16 @@
   }
  },
  "explicacao": {
-  "resumo": "Palco na parede do fundo do salão, mesas redondas em um grande bloco de frente pro palco e buffet perto da cozinha.",
+  "resumo": "Palco na parede de cima, mesas redondas de frente para ele e buffet encostado na parede da cozinha, com o lado direito livre para os garçons.",
   "decisoes": [
-   "O palco fica na parede comprida do fundo, longe da entrada principal, para quem chega atrasado não passar na frente de quem está sentado.",
-   "As mesas ficam em um único bloco grande de frente pro palco, com boa visão da banda para a maioria dos convidados.",
-   "O buffet fica perto da porta de serviço, sem bloquear a entrada, com espaço para a fila.",
-   "As passagens entre as mesas ficam livres para os garçons chegarem a todas elas sem atravessar o salão."
+   "O palco fica na parede do fundo, longe da entrada principal, para quem chega atrasado não passar na frente de quem está assistindo.",
+   "As mesas ocupam quase todo o lado esquerdo do salão, voltadas para o palco, para que a maioria consiga ver a banda.",
+   "O buffet fica perto da porta da cozinha, mas no canto da parede, para não bloquear essa passagem.",
+   "A parte direita do salão fica livre, criando um corredor amplo para os garçons chegarem ao buffet e a todas as mesas."
   ],
   "avisos": [
-   "Confira a contagem final de lugares com a equipe antes do evento, pois a última mesa pode ficar com um lugar a menos."
+   "Confira se a porta de serviço continua livre depois da montagem do buffet.",
+   "Se a banda precisar de mais espaço, a mesa do canto inferior pode ser retirada."
   ]
  },
  "itens": [
@@ -274,7 +277,7 @@
    "grupo": "",
    "movelId": "buffet",
    "x": 17.6,
-   "y": 2.7,
+   "y": 1.8,
    "rotacao": 90,
    "lado": "nenhum",
    "cadeiras": 0,
@@ -283,109 +286,97 @@
   {
    "id": "item-12",
    "rotulo": "M2",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 5.75,
    "y": 5.1,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-13",
    "rotulo": "M1",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 2.35,
    "y": 5.1,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-14",
    "rotulo": "M3",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 9.15,
    "y": 5.1,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-15",
    "rotulo": "M5",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 5.75,
    "y": 8.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-16",
    "rotulo": "M4",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 2.35,
    "y": 8.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-17",
    "rotulo": "M6",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 9.15,
    "y": 8.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-18",
    "rotulo": "M8",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 5.75,
    "y": 11.9,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-19",
    "rotulo": "M7",
-   "grupo": "Jantar",
+   "grupo": "Mesas do jantar",
    "movelId": "redonda",
    "x": 2.35,
    "y": 11.9,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-20",
-   "rotulo": "M9",
-   "grupo": "Jantar",
-   "movelId": "redonda",
-   "x": 9.15,
-   "y": 11.9,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 8,
+   "cadeiras": 10,
    "travado": false
   }
  ]

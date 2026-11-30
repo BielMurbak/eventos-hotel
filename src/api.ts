@@ -22,7 +22,8 @@ export interface PedidoDeGeracao {
 /** Pede o layout e avisa a cada passo. */
 export async function planejar(
   pedido: PedidoDeGeracao,
-  aoReceber: (p: Progresso) => void,
+  /** Se devolver uma promessa, a próxima mensagem espera por ela. */
+  aoReceber: (p: Progresso) => void | Promise<void>,
   sinal: AbortSignal,
 ): Promise<void> {
   const resposta = await fetch('/api/planejar', {
@@ -47,7 +48,7 @@ export async function planejar(
     for (const linha of linhas.filter(Boolean)) {
       const p = JSON.parse(linha) as Progresso;
       if (p.tipo === 'fim' || p.tipo === 'falha') terminou = true;
-      aoReceber(p);
+      await aoReceber(p);
     }
   }
   if (!terminou) throw new Error('A conexão caiu antes de terminar. Tente de novo.');

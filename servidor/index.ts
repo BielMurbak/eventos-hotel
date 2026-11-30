@@ -3,7 +3,7 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import { z } from 'zod';
-import { conferirCadastro } from '../compartilhado/geometria.ts';
+import { conferirCadastro } from '../compartilhado/cadastro.ts';
 import { eventoSchema, itemSchema, layoutSchema, type Layout, type Progresso } from '../compartilhado/tipos.ts';
 import { criarProvedor, geradorAtual } from './configuracao.ts';
 import { planejarEvento } from './planejar.ts';

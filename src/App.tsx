@@ -1,18 +1,22 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { arrumar } from '../compartilhado/arrumar.ts';
+import { conferirCadastro } from '../compartilhado/cadastro.ts';
 import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
 import { arredondar, dividirParede, mudarCantos, tirarCanto } from '../compartilhado/edicao.ts';
-import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
+import { contorno, limites } from '../compartilhado/geometria.ts';
 import { numerar } from '../compartilhado/montador.ts';
-import type { Etapa, Explicacao, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
+import type { Etapa, Evento, Explicacao, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
 import { buscarModelos, planejar } from './api.ts';
 import { Cadastro } from './componentes/Cadastro.tsx';
+import { Marcar } from './componentes/Campos.tsx';
+import { Detalhes } from './componentes/Detalhes.tsx';
+import { Filtros } from './componentes/Filtros.tsx';
 import { Ferramentas, type AcoesDoLayout } from './componentes/Ferramentas.tsx';
 import { Gerando } from './componentes/Gerando.tsx';
 import { MeusEventos } from './componentes/MeusEventos.tsx';
 import { Montagem } from './componentes/Montagem.tsx';
-import { NADA, Planta, type Selecao } from './componentes/Planta.tsx';
+import { NADA, Planta, VER_TUDO, type Selecao, type VerNaPlanta } from './componentes/Planta.tsx';
 import { Resumo } from './componentes/Resumo.tsx';
 import { eventoNovo, useEditor, type Conteudo } from './estado.ts';
 import { baixar, nomeDeArquivo } from './exportar.ts';
@@ -39,6 +43,20 @@ const TITULOS: Record<Modo['tipo'], string> = {
   ajuste: 'Fazendo a mudança',
 };
 const MAX_PROPOSTAS = 5;
+/** As contas finais levam milésimos. Sem esta pausa, não daria pra ver o layout aparecer e ser conferido. */
+const PAUSA_DA_ETAPA = 1100;
+const pausa = () => new Promise((r) => setTimeout(r, PAUSA_DA_ETAPA));
+
+const NOMES_DOS_FILTROS: Record<Exclude<keyof VerNaPlanta, 'destaque'>, string> = {
+  cadeiras: 'Cadeiras',
+  nomes: 'Nomes e lugares',
+  medidas: 'Medidas das paredes',
+  grade: 'Grade de 1 metro',
+};
+
+/** Muda quando algo que interfere no layout muda. Serve pra saber se as propostas ainda valem. */
+const chaveDoEvento = (e: Evento) =>
+  JSON.stringify([e.sala, e.portas, e.fixos, e.moveis, e.regras, e.tipo, e.pessoas, e.lugaresSentados, e.escolha, e.espacamento]);
 
 export function App() {
   const editor = useEditor();
@@ -52,7 +70,8 @@ export function App() {
   const [falha, setFalha] = useState('');
   const [ajustes, setAjustes] = useState<string[]>([]);
   const [mudanca, setMudanca] = useState('');
-  const [propostas, setPropostas] = useState<{ base: unknown; lista: Proposta[]; atual: number }>({ base: null, lista: [], atual: 0 });
+  const [propostas, setPropostas] = useState<{ base: string; lista: Proposta[]; atual: number }>({ base: '', lista: [], atual: 0 });
+  const [ver, setVer] = useState<VerNaPlanta>(VER_TUDO);
   const cancelar = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -64,8 +83,9 @@ export function App() {
   const base = useMemo(
     () => evento,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados],
+    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados, evento.escolha, evento.espacamento],
   );
+  const chave = useMemo(() => chaveDoEvento(base), [base]);
   const conferencia = useMemo(() => (itens.length > 0 ? conferir(base, itens) : null), [base, itens]);
   const problemasDoCadastro = useMemo(() => conferirCadastro(base), [base]);
   const [comErro, comAviso] = useMemo(() => {
@@ -79,7 +99,7 @@ export function App() {
   const escolhidos = itens.filter((i) => ids.includes(i.id));
   const travados = itens.filter((i) => i.travado);
   // Propostas feitas pra outro salão ou outra quantidade de pessoas não valem mais.
-  const listaDePropostas = propostas.base === base ? propostas.lista : [];
+  const listaDePropostas = propostas.base === chave ? propostas.lista : [];
 
   const mudarItens = (novos: Item[], grupo = '') => {
     setAjustes([]);
@@ -194,23 +214,49 @@ export function App() {
     setSelecao(NADA);
     setFalha('');
 
-    const aoReceber = (p: Progresso) => {
-      if (p.tipo === 'etapa') setGeracao((g) => g && { ...g, etapa: p.etapa });
-      if (p.tipo === 'previa') setGeracao((g) => g && { ...g, previa: p.itens });
+    const mostrarEtapa = (etapa: Etapa) => setGeracao((g) => g && { ...g, etapa });
+    const aoReceber = async (p: Progresso) => {
+      if (p.tipo === 'etapa' && p.etapa === 'refazendo') setGeracao((g) => g && { ...g, etapa: p.etapa, previa: null });
+      // O retoque aparece no final, depois da pausa da conferência.
+      else if (p.tipo === 'etapa' && p.etapa !== 'ajustando') mostrarEtapa(p.etapa);
+      if (p.tipo === 'previa') {
+        setGeracao((g) => g && { ...g, etapa: 'conferindo', previa: p.itens });
+        await pausa();
+      }
+      if (p.tipo === 'fim') {
+        setGeracao((g) => g && { ...g, etapa: 'ajustando', previa: p.itens });
+        await pausa();
+        // A pessoa pode ter cancelado durante a pausa.
+        if (controle.signal.aborted) return;
+      }
       if (p.tipo === 'falha') setFalha(p.mensagem);
       if (p.tipo === 'fim') {
-        editor.mudar({ itens: p.itens, explicacao: p.explicacao });
+        // Se o pedido falou de quantidades, o formulário passa a mostrar esses números.
+        const { escolha, lugaresSentados } = p.evento;
+        const novoEvento = { ...evento, escolha, lugaresSentados };
+        const mudouQuantidades = chaveDoEvento(novoEvento) !== chave;
+        editor.mudar({ evento: mudouQuantidades ? novoEvento : evento, itens: p.itens, explicacao: p.explicacao });
         setAjustes(p.ajustes);
         if (modo.tipo === 'ajuste') setMudanca('');
         const nova = { itens: p.itens, explicacao: p.explicacao };
-        if (modo.tipo === 'ajuste' && listaDePropostas.length > 0) {
+        if (mudouQuantidades) {
+          // As outras propostas eram pra outras quantidades.
+          setPropostas({ base: chaveDoEvento(novoEvento), lista: [nova], atual: 0 });
+        } else if (modo.tipo === 'ajuste' && listaDePropostas.length > 0) {
           // Uma mudança mexe só na proposta aberta.
-          setPropostas({ base, lista: listaDePropostas.map((x, i) => (i === propostas.atual ? nova : x)), atual: propostas.atual });
+          setPropostas({ base: chave, lista: listaDePropostas.map((x, i) => (i === propostas.atual ? nova : x)), atual: propostas.atual });
         } else {
           const lista = [...anteriores, nova].slice(-MAX_PROPOSTAS);
-          setPropostas({ base, lista, atual: lista.length - 1 });
+          setPropostas({ base: chave, lista, atual: lista.length - 1 });
         }
-        if (!p.conferencia.ok) setFalha('Este é o melhor layout que encontrei, mas ainda há pontos pra corrigir. Veja a lista abaixo.');
+        if (!p.conferencia.ok) {
+          const naoCoube = p.conferencia.problemas.some((x) => x.mensagem.startsWith('Você escolheu') || x.mensagem.startsWith('Falta'));
+          setFalha(
+            naoCoube
+              ? 'Não coube tudo neste salão com as distâncias cadastradas. Veja o que faltou na lista. Tente usar menos mesas, mesas menores ou um salão maior.'
+              : 'Este é o melhor layout que encontrei, mas ainda há pontos pra corrigir. Veja a lista abaixo.',
+          );
+        }
       }
     };
     try {
@@ -241,14 +287,14 @@ export function App() {
     const lista = guardarProposta();
     const escolhida = lista[indice];
     if (!escolhida || indice === propostas.atual) return;
-    setPropostas({ base, lista, atual: indice });
+    setPropostas({ base: chave, lista, atual: indice });
     setSelecao(NADA);
     setAjustes([]);
     editor.mudar(escolhida);
   }
 
   function corrigir() {
-    const r = arrumar(evento, itens);
+    const r = arrumar(evento, itens, true);
     if (r.ajustes.length > 0) editor.mudar({ itens: r.itens });
     setAjustes(r.ajustes);
     setSelecao(NADA);
@@ -290,7 +336,7 @@ export function App() {
     setAjustes([]);
     setFalha('');
     setMudanca('');
-    setPropostas({ base: null, lista: [], atual: 0 });
+    setPropostas({ base: '', lista: [], atual: 0 });
     setMostrandoEventos(false);
   }
 
@@ -355,6 +401,7 @@ export function App() {
           <Cadastro
             key={id}
             evento={evento}
+            itens={itens}
             bloqueado={gerando}
             editandoSala={editandoSala}
             selecao={selecao}
@@ -369,7 +416,7 @@ export function App() {
           <main className="centro">
             {visao === '3d' ? (
               <Suspense fallback={<p className="aviso-3d">Abrindo o salão em 3D...</p>}>
-                <Vista3D evento={base} itens={itens} />
+                <Vista3D evento={base} itens={itens} nome={evento.nome} />
               </Suspense>
             ) : (
               <>
@@ -392,6 +439,7 @@ export function App() {
                   selecao={selecao}
                   somenteVer={gerando}
                   editandoSala={editandoSala}
+                  ver={ver}
                   aoSelecionar={setSelecao}
                   aoMover={(movidos, dx, dy) =>
                     mudarItens(itens.map((i) => (movidos.includes(i.id) && !i.travado ? { ...i, x: arredondar(i.x + dx, 0.01), y: arredondar(i.y + dy, 0.01) } : i)))
@@ -400,7 +448,23 @@ export function App() {
                   aoDividirParede={(i) => editor.mudarEvento(dividirParede(evento, i))}
                   aoTirarCanto={(i) => editor.mudarEvento(tirarCanto(evento, i))}
                 >
-                  {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} aoCancelar={() => cancelar.current?.abort()} />}
+                  {!geracao && !editandoSala && (
+                    <Filtros>
+                      {(Object.keys(NOMES_DOS_FILTROS) as (keyof typeof NOMES_DOS_FILTROS)[]).map((nome) => (
+                        <Marcar key={nome} rotulo={NOMES_DOS_FILTROS[nome]} valor={ver[nome]} aoMudar={(valor) => setVer({ ...ver, [nome]: valor })} />
+                      ))}
+                      <label className="campo">
+                        <span>Destacar</span>
+                        <select value={ver.destaque} onChange={(e) => setVer({ ...ver, destaque: e.target.value as VerNaPlanta['destaque'] })}>
+                          <option value="tudo">Tudo</option>
+                          <option value="mesas">Mesas e cadeiras</option>
+                          <option value="estruturas">Palco, buffet e estruturas</option>
+                          <option value="problemas">O que precisa de atenção</option>
+                        </select>
+                      </label>
+                    </Filtros>
+                  )}
+                  {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} comPrevia={geracao.previa !== null} aoCancelar={() => cancelar.current?.abort()} />}
                 </Planta>
                 {itens.length > 0 && !editandoSala && (
                   <div className="rodape">
@@ -422,7 +486,7 @@ export function App() {
                         maxLength={500}
                         value={mudanca}
                         disabled={gerando}
-                        placeholder='Peça uma mudança. Ex.: "leve o buffet pra perto da entrada"'
+                        placeholder='Peça uma mudança. Ex.: "use 12 mesas quadradas com 4 cadeiras"'
                         onChange={(e) => setMudanca(e.target.value)}
                       />
                       <button type="submit" className="so-icone" aria-label="Fazer a mudança" disabled={gerando || mudanca.trim().length < 3 || problemasDoCadastro.length > 0}>
@@ -449,7 +513,9 @@ export function App() {
             }}
             aoCorrigir={corrigir}
             aoFecharFalha={() => setFalha('')}
-          />
+          >
+            {visao === 'planta' && <Detalhes evento={evento} escolhidos={escolhidos} aoMudar={mudarEscolhidos} />}
+          </Resumo>
         </>
       )}
 

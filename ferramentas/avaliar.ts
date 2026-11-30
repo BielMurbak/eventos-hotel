@@ -8,7 +8,7 @@
  * Cada evento pode fazer até 2 chamadas e usa o limite da sua conta.
  */
 import { writeFile } from 'node:fs/promises';
-import { conferirCadastro } from '../compartilhado/geometria.ts';
+import { conferirCadastro } from '../compartilhado/cadastro.ts';
 import { aplicarSugestoes, eventoExemplo } from '../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../compartilhado/salas.ts';
 import { eventoSchema, type Evento, type Fixo, type Layout, type Porta, type Progresso, type TipoEvento } from '../compartilhado/tipos.ts';

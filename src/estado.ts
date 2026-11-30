@@ -150,7 +150,7 @@ export function useEditor() {
 
 export function eventoNovo(base: Evento = eventoExemplo()): Conteudo {
   return {
-    evento: { ...base, nome: 'Novo evento', data: '', horario: '', pedido: '', recado: '' },
+    evento: { ...base, nome: 'Novo evento', escolha: null, data: '', horario: '', pedido: '', recado: '' },
     itens: [],
     explicacao: null,
   };

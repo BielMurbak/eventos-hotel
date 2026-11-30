@@ -94,6 +94,8 @@ export function eventoExemplo(): Evento {
     horario: '',
     pessoas: 80,
     lugaresSentados: 80,
+    escolha: null,
+    espacamento: 'confortavel',
     pedido: 'Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.',
     recado: '',
     sala: {

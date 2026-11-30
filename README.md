@@ -45,6 +45,13 @@ Se a geração falhar, o motivo técnico aparece no terminal.
 
 ## Como usar
 
+### Escolher quantas mesas usar
+Na aba **Evento**, em **Mesas e cadeiras**:
+- **Automático:** você informa os lugares, e o sistema escolhe as mesas.
+- **Eu escolho:** você define quantas mesas de cada tipo e quantas cadeiras em cada uma, por exemplo, 10 mesas redondas com 8 cadeiras. A geração busca usar exatamente isso. Se não couber, a tela mostra o que faltou.
+
+Palco, buffet, bistrôs e outras estruturas têm botões próprios de − e +. O **Estoque**, na aba **Móveis**, é quanto o hotel tem, não quanto o evento vai usar.
+
 ### Montar o salão
 Na aba **Salão**, escolha o formato mais parecido e ajuste as medidas. O formato **Dois salões com diagonal** serve pra um salão grande ligado a um menor. Em **Desenhar no salão**:
 

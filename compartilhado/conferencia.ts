@@ -12,6 +12,7 @@ import {
   PASSAGEM_ATE_LUGAR,
   TOLERANCIA,
 } from './cena.ts';
+import { temLugar } from './escolha.ts';
 import { area, distancia, girar, quantoSaiDaSala, type Forma } from './geometria.ts';
 import { ESPACO_POR_PESSOA } from './padroes.ts';
 import type { Conferencia, Evento, Item, Problema, TipoEvento } from './tipos.ts';
@@ -112,6 +113,16 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
   const estoqueCadeiras = evento.moveis.filter((x) => x.categoria === 'cadeira').reduce((soma, x) => soma + x.estoque, 0);
   // Se só houver cadeiras soltas, a conta por móvel aí em cima já pegou.
   if (lugares > soltas && lugares > estoqueCadeiras) estoque.erro(`São ${lugares} cadeiras no total, mas há ${estoqueCadeiras} no estoque.`);
+
+  if (evento.escolha) {
+    const quantidades = checar('Quantidades escolhidas');
+    for (const movel of evento.moveis.filter(temLugar)) {
+      const pedidos = evento.escolha.find((e) => e.movelId === movel.id)?.quantidade ?? 0;
+      const usados = cena.usados(movel.id);
+      if (usados < pedidos) quantidades.erro(`Você escolheu ${pedidos}x ${movel.nome}, mas o layout tem ${usados}.`);
+      else if (usados > pedidos) quantidades.aviso(`Você escolheu ${pedidos}x ${movel.nome}, mas o layout tem ${usados}.`);
+    }
+  }
 
   const total = checar('Número de lugares');
   if (lugares < evento.lugaresSentados) total.erro(`Faltam ${evento.lugaresSentados - lugares} lugares.`);

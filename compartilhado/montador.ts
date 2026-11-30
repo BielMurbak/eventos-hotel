@@ -1,7 +1,8 @@
 import { Mapa } from './caminhos.ts';
-import { Cena, ehMesa, faixaDaFila, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
-import { formaRetangular, girar, limites, ocupacao, paredesDaSala, pontoNaParede, quantoSaiDaSala, type Forma } from './geometria.ts';
-import type { AreaPlanejada, EstruturaPlanejada, Evento, Item, Movel, Plano, Ponto } from './tipos.ts';
+import { Cena, ehMesa, estaoEncostadas, faixaDaFila, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
+import { arranjoDoTipo, faltamDaEscolha, ladoDoArranjo, temLugar } from './escolha.ts';
+import { distancia, formaRetangular, girar, limites, ocupacao, paredesDaSala, pontoNaParede, quantoSaiDaSala, type Forma } from './geometria.ts';
+import type { AreaPlanejada, Espacamento, EstruturaPlanejada, Evento, Item, Movel, Plano, Ponto } from './tipos.ts';
 
 /** Distância entre fileiras de cadeiras, de centro a centro. */
 const ENTRE_FILEIRAS = 0.95;
@@ -23,18 +24,62 @@ const CORREDORES = [
 ];
 type Corredor = (typeof CORREDORES)[number];
 
+/** Metros a mais entre as mesas, do mais espaçoso pro mínimo. */
+const FOLGAS: Record<Espacamento, number[]> = {
+  compacto: [0],
+  confortavel: [0.9, 0.6, 0.3, 0],
+  amplo: [1.8, 1.4, 0.9, 0.6, 0.3, 0],
+};
+
 /**
- * Transforma as decisões do plano em móveis posicionados. Testa alguns
- * corredores e fica com o layout mais completo e organizado.
+ * Transforma as decisões do plano em móveis posicionados. Começa pelo layout
+ * mais espaçoso e só aperta se não couber ou se ficar desorganizado. Em cada
+ * espaçamento, testa alguns corredores entre as portas.
  */
 export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Item[] {
-  const opcoes = evento.portas.length > 1 ? CORREDORES : CORREDORES.slice(0, 1);
-  const prontas = opcoes.map((corredor) => montarCom(corredor, plano, evento, travados));
-  return prontas.reduce((melhor, atual) => (atual.nota < melhor.nota ? atual : melhor)).itens;
+  const corredores = evento.portas.length > 1 ? CORREDORES : CORREDORES.slice(0, 1);
+  const folgas = FOLGAS[evento.espacamento];
+  const maxima = folgas[0]!;
+  let melhor: { itens: Item[]; nota: number } | undefined;
+  for (const folga of folgas) {
+    for (const corredor of corredores) {
+      const pronto = montarCom(corredor, folga, plano, evento, travados);
+      // Mais espaço compensa um pouco de desordem, mas nunca a falta de móveis.
+      const nota = pronto.nota - Math.min(maxima, espacoExtra(pronto.itens, evento) ?? folga) * 2;
+      if (!melhor || nota < melhor.nota) melhor = { itens: pronto.itens, nota };
+    }
+    // Já está organizado e com todo o espaço que este modo procura.
+    if (melhor && melhor.nota <= BAGUNCA_ACEITA - maxima * 2) break;
+  }
+  return melhor?.itens ?? [];
 }
 
-function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: Item[]): { itens: Item[]; nota: number } {
-  const cena = new Cena(evento, travados);
+/** Quanto a menor passagem entre as mesas passa do mínimo. Sem mesas pra comparar, devolve null. */
+function espacoExtra(itens: Item[], evento: Evento): number | null {
+  const mesas = new Cena(evento, itens).colocados.filter((c) => temLugar(c.movel) && ehMesa(c.movel));
+  let menor: number | null = null;
+  for (let i = 0; i < mesas.length; i++) {
+    for (let j = i + 1; j < mesas.length; j++) {
+      const a = mesas[i]!;
+      const b = mesas[j]!;
+      if (estaoEncostadas(a, b)) continue;
+      const passagem = distancia(a.ocupacao, b.ocupacao) - evento.regras.corredor;
+      if (menor === null || passagem < menor) menor = passagem;
+    }
+  }
+  return menor === null ? null : Math.max(0, menor);
+}
+
+function montarCom(
+  corredor: Corredor,
+  folga: number,
+  plano: Plano,
+  evento: Evento,
+  travados: Item[],
+): { itens: Item[]; nota: number } {
+  const cena = new Cena(evento);
+  cena.folga = folga;
+  travados.forEach((i) => cena.colocar(i));
   const criar = criador(travados);
 
   const ordem = { parede: 0, ponto: 1, frente_do_foco: 2 };
@@ -46,7 +91,7 @@ function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: I
   colocarQueFaltam(cena, criar, comArea);
 
   const filas = cena.colocados.filter((c) => c.movel.papel === 'comida').map((c) => faixaDaFila(c, 1));
-  const planejadas = juntarAreasPequenas(plano.areas);
+  const planejadas = seguirEscolha(juntarAreasPequenas(plano.areas), cena);
   cena.reservas = [...filas, ...reservarCorredores(cena, planejadas, corredor)];
   const areas = planejadas
     .map((area) => ({ area, movel: cena.movel(area.movelId) }))
@@ -60,12 +105,17 @@ function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: I
     if (!temLugar(pronta.movel)) continue;
     // No U e nas fileiras, a forma precisa sair completa, então cadeira a mais por mesa não conta.
     const separadas = ehSeparada(pronta.area);
-    const faltando = () => Math.max(0, separadas ? faltam() : evento.lugaresSentados - contarLugares(cena));
-    const avaliar = (itens: Item[]) => faltando() * 1000 + bagunca(pronta.area, itens, cena);
+    // Com quantidades escolhidas, o que vale é o número de móveis desta área.
+    const unidades = evento.escolha ? unidadesDaArea(pronta.area, pronta.movel) : null;
+    const faltando = (itens: Item[]) => {
+      if (unidades !== null) return Math.max(0, unidades - itens.length);
+      return Math.max(0, separadas ? faltam() : evento.lugaresSentados - contarLugares(cena));
+    };
+    const avaliar = (itens: Item[]) => faltando(itens) * 1000 + bagunca(pronta.area, itens, cena);
     let nota = avaliar(pronta.itens);
     if (nota <= BAGUNCA_ACEITA) continue;
 
-    const meta = contarLugaresDe(pronta.itens, pronta.movel) + faltando();
+    const meta = unidades !== null ? pronta.area.lugares : contarLugaresDe(pronta.itens, pronta.movel) + faltando(pronta.itens);
     for (const abertura of [0.5, 1, 2, 4, 100]) {
       pronta.itens.forEach((i) => cena.tirar(i));
       const maior = abrirArea(pronta.area, abertura, cena);
@@ -77,7 +127,7 @@ function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: I
       if (notaNova < nota) {
         nota = notaNova;
         pronta.itens = novos;
-        if (!separadas && faltando() === 0) break;
+        if (!separadas && faltando(novos) === 0) break;
       } else {
         novos.forEach((i) => cena.tirar(i));
         pronta.itens.forEach((i) => cena.colocar(i));
@@ -87,10 +137,13 @@ function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: I
   colocarQueFaltam(cena, criar);
 
   const obrigatorios = evento.moveis.reduce((s, m) => s + Math.max(0, m.obrigatorio - cena.usados(m.id)), 0);
+  const semLugar = evento.escolha
+    ? faltamDaEscolha(evento, (id) => cena.usados(id)).reduce((s, e) => s + e.faltam, 0)
+    : Math.max(0, faltam());
   const totalBaguncado = prontas.reduce((s, { area, itens }) => s + bagunca(area, itens, cena), 0);
   return {
     itens: numerar(equilibrarLugares(cena.colocados.map((c) => c.item), evento), evento),
-    nota: Math.max(0, faltam()) * 1000 + obrigatorios * 1000 + totalBaguncado,
+    nota: (semLugar + obrigatorios) * 1000 + totalBaguncado,
   };
 }
 
@@ -127,6 +180,49 @@ function juntarAreasPequenas(areas: AreaPlanejada[]): AreaPlanejada[] {
   return novas;
 }
 
+/** Quantos móveis esta área precisa ter. */
+function unidadesDaArea(area: AreaPlanejada, movel: Movel): number {
+  if (movel.categoria === 'cadeira') return area.lugares;
+  return area.cadeiras ? Math.round(area.lugares / area.cadeiras) : (area.quantidade ?? 0);
+}
+
+/**
+ * Quando a pessoa escolhe as quantidades, o plano só decide onde elas ficam.
+ * Cada móvel escolhido é dividido entre as áreas dele, na mesma proporção do plano.
+ */
+function seguirEscolha(areas: AreaPlanejada[], cena: Cena): AreaPlanejada[] {
+  const { escolha, tipo } = cena.evento;
+  if (!escolha) return areas;
+  const semLugares = areas.filter((a) => {
+    const movel = cena.movel(a.movelId);
+    return movel && !temLugar(movel);
+  });
+  const doPublico = faltamDaEscolha(cena.evento, (id) => cena.usados(id)).flatMap(({ movelId, faltam, cadeiras }) => {
+    const movel = cena.movel(movelId);
+    if (!movel || !temLugar(movel)) return [];
+    const salaToda = { nome: movel.nome, arranjo: arranjoDoTipo(tipo, movel), movelId, lugares: 1, ...limites(cena.sala) };
+    const doPlano = areas.filter((a) => a.movelId === movelId);
+    const base: AreaPlanejada[] = doPlano.length > 0 ? doPlano : [salaToda];
+    const peso = (a: AreaPlanejada) => Math.max(1, a.lugares);
+    const pesoTotal = base.reduce((s, a) => s + peso(a), 0);
+
+    let pesoUsado = 0;
+    let jaForam = 0;
+    return base.map((area) => {
+      // Arredonda pelo acumulado, pra soma das áreas dar exatamente o total.
+      pesoUsado += peso(area);
+      const ateAqui = Math.round((faltam * pesoUsado) / pesoTotal);
+      const unidades = ateAqui - jaForam;
+      jaForam = ateAqui;
+      if (movel.categoria === 'cadeira') return { ...area, arranjo: 'fileiras' as const, lugares: unidades, cadeiras: undefined };
+      const cabem = maximoDeCadeiras({ lado: ladoDoArranjo(area.arranjo, movel) }, movel);
+      const arranjo = cadeiras > cabem ? arranjoDoTipo(tipo, movel) : area.arranjo;
+      return { ...area, arranjo, lugares: unidades * cadeiras, cadeiras, quantidade: unidades };
+    });
+  });
+  return [...semLugares, ...doPublico];
+}
+
 function criador(travados: Item[]) {
   const usados = new Set(travados.map((i) => i.id));
   let n = 0;
@@ -139,7 +235,6 @@ function criador(travados: Item[]) {
 }
 type Criar = ReturnType<typeof criador>;
 
-const temLugar = (movel: Movel) => movel.categoria === 'cadeira' || movel.lugares > 0;
 const contarLugaresDe = (itens: Item[], movel: Movel) => itens.reduce((s, i) => s + lugaresDoItem(i, movel).length, 0);
 const contarLugares = (cena: Cena) => cena.colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
 
@@ -308,7 +403,7 @@ function enquadrar(area: AreaPlanejada, cena: Cena): Quadro {
 function preencher(original: AreaPlanejada, movel: Movel, lugares: number, cena: Cena, criar: Criar, recuar = true): Item[] {
   const area = recuar ? recuarDoFoco(original, cena) : original;
   const quadro = enquadrar(area, cena);
-  const lado = ladoPadrao(area, movel);
+  const lado = ladoDoArranjo(area.arranjo, movel);
   const maximo = maximoDeCadeiras({ lado }, movel);
   const cadeiras = ehMesa(movel) ? Math.max(0, Math.min(maximo, area.cadeiras ?? maximo)) : 0;
   const porItem = movel.categoria === 'cadeira' ? 1 : cadeiras;
@@ -317,7 +412,8 @@ function preencher(original: AreaPlanejada, movel: Movel, lugares: number, cena:
   if (alvo <= 0) return [];
 
   // No U, na mesa única e nas fileiras de mesas, uma mesa a mais deixa os dois lados iguais.
-  const simetrico = ['u', 'mesa_unica', 'escolar', 'espinha'].includes(area.arranjo) && ehMesa(movel);
+  // Com quantidades escolhidas, não: vale o número exato.
+  const simetrico = !cena.evento.escolha && ['u', 'mesa_unica', 'escolar', 'espinha'].includes(area.arranjo) && ehMesa(movel);
   const disponiveis = movel.estoque - cena.usados(movel.id);
   const organizar = ehSeparada(area);
 
@@ -399,14 +495,6 @@ function desordem(itens: Item[], quadro: Quadro): number {
   return vazios + semPar * 0.5 + comprida;
 }
 
-function ladoPadrao(area: AreaPlanejada, movel: Movel): Item['lado'] {
-  if (!ehMesa(movel) || movel.lugares === 0) return 'nenhum';
-  if (['escolar', 'espinha', 'u'].includes(area.arranjo)) return 'baixo';
-  if (area.arranjo === 'mesa_unica') return movel.profundidade >= 0.9 ? 'cima_e_baixo' : 'baixo';
-  if (movel.categoria === 'mesa_redonda') return 'volta';
-  return movel.largura <= 1 ? 'volta' : 'cima_e_baixo';
-}
-
 function opcoes(
   area: AreaPlanejada,
   movel: Movel,
@@ -459,7 +547,8 @@ function grades(
   quadro: Quadro,
   cena: Cena,
 ): Vaga[][] {
-  const { corredor, corredorPrincipal } = cena.evento.regras;
+  const { corredor } = cena;
+  const { corredorPrincipal } = cena.evento.regras;
   const meiaLua = cena.evento.tipo === 'meia_lua' && movel.categoria === 'mesa_redonda' && area.arranjo === 'mesas' && cadeiras > 0;
   const b = caixa(movel, lado, cadeiras, cena);
   const largura = b.x1 - b.x0;
@@ -472,7 +561,8 @@ function grades(
   const maxColunas = Math.max(1, Math.floor(sobraX / passoX + 1e-6) + 1);
   const maxLinhas = Math.max(1, Math.floor(sobraY / passoY + 1e-6) + 1);
   const foco = cena.foco()?.item;
-  const folga = (passo: number) => (cadeiras > 0 ? passo * 1.35 : Math.max(passo * 1.35, 3.2));
+  // O espaçamento já foi definido antes. Aqui, só um pequeno ajuste pra preencher melhor a área.
+  const folga = (passo: number) => (cadeiras > 0 ? passo * 1.15 : Math.max(passo * 1.35, 3.2));
 
   const grade = (colunas: number, linhas: number, eX: number, eY: number, du = 0, dv = 0): Vaga[] => {
     const vagas: Vaga[] = [];
@@ -524,14 +614,15 @@ function fileiras(
   quadro: Quadro,
   cena: Cena,
 ): Vaga[][] {
-  const { corredor, corredorPrincipal, cadeirasSeguidas, espacoCadeira } = cena.evento.regras;
+  const { corredor, folga } = cena;
+  const { corredorPrincipal, cadeirasSeguidas, espacoCadeira } = cena.evento.regras;
   const espinha = area.arranjo === 'espinha';
   const mesa = ehMesa(movel);
-  const passo = mesa ? movel.largura : movel.largura + 0.04;
+  const passo = mesa ? movel.largura : movel.largura + 0.04 + Math.min(0.08, folga * 0.1);
   const atras = mesa ? espacoCadeira : 0;
   const inclinacao = espinha ? INCLINACAO : 0;
   const rad = (inclinacao * Math.PI) / 180;
-  const entre = (mesa ? movel.profundidade + atras + corredor : Math.max(ENTRE_FILEIRAS, movel.profundidade + 0.45)) / Math.cos(rad);
+  const entre = (mesa ? movel.profundidade + atras + corredor : Math.max(ENTRE_FILEIRAS, movel.profundidade + 0.45) + Math.min(0.35, folga * 0.4)) / Math.cos(rad);
   const maxPorBloco = Math.max(1, Math.floor(cadeirasSeguidas / lugaresPorItem));
   const blocosPedidos = espinha ? 2 : Math.max(1, Math.min(4, area.blocos ?? 2));
 
@@ -638,9 +729,9 @@ function mesaUnica(movel: Movel, lado: Item['lado'], alvo: number, quadro: Quadr
 function circulos(movel: Movel, lado: Item['lado'], cadeiras: number, alvo: number, quadro: Quadro, cena: Cena): Vaga[][] {
   const b = caixa(movel, lado, cadeiras, cena);
   const diametro = Math.max(b.x1 - b.x0, b.y1 - b.y0);
-  const passo = diametro + cena.evento.regras.corredor + 0.02;
+  const passo = diametro + cena.corredor + 0.02;
   // Um pouco menor que a área, pra caber a passagem entre as cadeiras e a parede.
-  const raioMaximo = Math.min(quadro.meiaLargura, quadro.meiaProfundidade) - diametro / 2 - 0.45;
+  const raioMaximo = Math.min(quadro.meiaLargura, quadro.meiaProfundidade) - diametro / 2 - 0.45 - cena.folga * 0.3;
   const foco = cena.foco()?.item;
   const doFoco = foco ? quadro.local(foco) : { x: 0, y: -1 };
   const eixo = (Math.atan2(doFoco.x, -doFoco.y) * 180) / Math.PI;
@@ -675,6 +766,16 @@ function circulos(movel: Movel, lado: Item['lado'], cadeiras: number, alvo: numb
 export function equilibrarLugares(itens: Item[], evento: Evento): Item[] {
   const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
   const novos = itens.map((i) => ({ ...i }));
+  if (evento.escolha) {
+    // As cadeiras por mesa também foram escolhidas, então não redistribui.
+    for (const item of novos) {
+      const movel = moveis.get(item.movelId);
+      const escolhida = evento.escolha.find((e) => e.movelId === item.movelId && e.quantidade > 0);
+      if (!movel || !escolhida || item.travado || !ehMesa(movel) || item.lado === 'nenhum') continue;
+      item.cadeiras = Math.min(escolhida.cadeiras, maximoDeCadeiras(item, movel));
+    }
+    return novos;
+  }
   const estoque = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((s, m) => s + m.estoque, 0);
   const meta = Math.min(evento.lugaresSentados, estoque);
   const lugares = () =>

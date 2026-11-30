@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compartilhado/edicao.ts';
+import { escolher, sugerirEscolha } from '../../compartilhado/escolha.ts';
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
 import { aplicarSugestoes, DESCRICOES_TIPO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
-import { CATEGORIAS, PAPEIS, TIPOS_EVENTO, type Evento, type Movel, type TipoEvento } from '../../compartilhado/tipos.ts';
+import { CATEGORIAS, PAPEIS, TIPOS_EVENTO, type Evento, type Item, type Movel, type TipoEvento } from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
 import { Marcar, Numero, Secao, Texto } from './Campos.tsx';
+import { EscolhaDeMesas } from './EscolhaDeMesas.tsx';
 import type { Selecao } from './Planta.tsx';
 
 const NOMES_CATEGORIA: Record<Movel['categoria'], string> = {
@@ -29,6 +31,7 @@ const tirar = <T,>(lista: T[], i: number) => lista.filter((_, k) => k !== i);
 
 interface Props {
   evento: Evento;
+  itens: Item[];
   bloqueado: boolean;
   editandoSala: boolean;
   selecao: Selecao;
@@ -57,7 +60,7 @@ export function Cadastro(props: Props) {
   );
 }
 
-function AbaEvento({ evento, aoMudar }: Props) {
+function AbaEvento({ evento, itens, aoMudar }: Props) {
   const mudar = (parte: Partial<Evento>, grupo: string) => aoMudar({ ...evento, ...parte }, grupo);
   return (
     <div className="painel">
@@ -72,7 +75,9 @@ function AbaEvento({ evento, aoMudar }: Props) {
           value={evento.tipo}
           onChange={(e) => {
             const tipo = e.target.value as TipoEvento;
-            mudar({ tipo, moveis: aplicarSugestoes(evento.moveis, tipo) }, '');
+            const novo = { ...evento, tipo, moveis: aplicarSugestoes(evento.moveis, tipo) };
+            // Cada formato usa mesas diferentes, então a escolha recomeça com uma sugestão.
+            aoMudar(evento.escolha ? escolher(novo, sugerirEscolha(novo)) : novo);
           }}
         >
           {TIPOS_EVENTO.map((t) => (
@@ -91,23 +96,29 @@ function AbaEvento({ evento, aoMudar }: Props) {
           maximo={3000}
           aoMudar={(pessoas) =>
             // Os lugares acompanham as pessoas enquanto forem iguais.
-            mudar({ pessoas, lugaresSentados: evento.lugaresSentados === evento.pessoas ? pessoas : evento.lugaresSentados }, 'pessoas')
+            mudar(
+              { pessoas, lugaresSentados: !evento.escolha && evento.lugaresSentados === evento.pessoas ? pessoas : evento.lugaresSentados },
+              'pessoas',
+            )
           }
         />
-        <Numero rotulo="Lugares sentados" valor={evento.lugaresSentados} maximo={3000} aoMudar={(lugaresSentados) => mudar({ lugaresSentados }, 'lugares')} />
+        {!evento.escolha && (
+          <Numero rotulo="Lugares sentados" valor={evento.lugaresSentados} maximo={3000} aoMudar={(lugaresSentados) => mudar({ lugaresSentados }, 'lugares')} />
+        )}
       </div>
+      <EscolhaDeMesas evento={evento} itens={itens} aoMudar={aoMudar} />
       <label className="campo">
         <span>O que o cliente quer</span>
         <textarea
           rows={4}
           maxLength={2000}
           value={evento.pedido}
-          placeholder="Ex.: palco longe da entrada, corredor no meio e buffet perto da cozinha"
+          placeholder="Ex.: 15 mesas quadradas com 4 cadeiras, palco longe da entrada e buffet perto da cozinha"
           onChange={(e) => mudar({ pedido: e.target.value }, 'pedido')}
         />
       </label>
 
-      <h3>Estruturas do evento</h3>
+      <h3>Palco, buffet e outras estruturas</h3>
       <div className="estruturas">
         {evento.moveis.map((movel, i) => {
           const semCadeira = movel.categoria === 'estrutura' || (movel.categoria === 'mesa_redonda' && movel.lugares === 0);
@@ -355,12 +366,17 @@ function Regras({ evento, aoMudar }: Pick<Props, 'evento' | 'aoMudar'>) {
 }
 
 function AbaMoveis({ evento, aoMudar }: Props) {
+  // Se um móvel escolhido sair ou mudar, o total de lugares acompanha.
+  const comMoveis = (moveis: Movel[]) => {
+    const novo = { ...evento, moveis };
+    return evento.escolha ? escolher(novo, evento.escolha) : novo;
+  };
   return (
     <div className="painel">
-      <p className="dica">Cadastre o que o hotel tem. O layout nunca usa mais do que o estoque. As medidas abaixo são exemplos.</p>
+      <p className="dica">Cadastre o que o hotel tem. Pra definir quantos usar neste evento, vá na aba Evento. A geração não passa do estoque. As medidas abaixo são exemplos.</p>
       {evento.moveis.map((movel, i) => {
         const salvar = (parte: Partial<Movel>, campo = Object.keys(parte)[0]) =>
-          aoMudar({ ...evento, moveis: trocar(evento.moveis, i, parte) }, `movel-${movel.id}-${campo}`);
+          aoMudar(comMoveis(trocar(evento.moveis, i, parte)), `movel-${movel.id}-${campo}`);
         const mesa = movel.categoria === 'mesa_redonda' || movel.categoria === 'mesa_retangular';
         const redonda = movel.categoria === 'mesa_redonda';
         return (
@@ -410,7 +426,7 @@ function AbaMoveis({ evento, aoMudar }: Props) {
               <button
                 type="button"
                 disabled={evento.moveis.length <= 1}
-                onClick={() => aoMudar({ ...evento, moveis: tirar(evento.moveis, i) })}
+                onClick={() => aoMudar(comMoveis(tirar(evento.moveis, i)))}
               >
                 <Icone nome="remover" /> Remover do cadastro
               </button>
