@@ -24,6 +24,17 @@ export function Resumo(props: Props) {
   const avisos = (conferencia?.problemas.length ?? 0) - erros;
   const passaram = conferencia?.checagens.filter((c) => c.situacao === 'ok').length ?? 0;
 
+  if (ocupado) {
+    return (
+      <aside className="resumo" aria-label="Resumo do layout">
+        <section className="vazio">
+          <h2>Quase lá</h2>
+          <p>O resumo e as checagens aparecem assim que o layout ficar pronto.</p>
+        </section>
+      </aside>
+    );
+  }
+
   return (
     <aside className="resumo" aria-label="Resumo do layout">
       {falha && (
@@ -73,7 +84,7 @@ export function Resumo(props: Props) {
               </span>
             </div>
             {erros > 0 && (
-              <button type="button" className="principal largo" disabled={ocupado} onClick={props.aoCorrigir}>
+              <button type="button" className="principal largo" onClick={props.aoCorrigir}>
                 <Icone nome="corrigir" /> Corrigir pra mim
               </button>
             )}
@@ -82,7 +93,7 @@ export function Resumo(props: Props) {
                 type="button"
                 key={i}
                 className={`problema ${p.nivel}`}
-                disabled={p.itens.length === 0 || ocupado}
+                disabled={p.itens.length === 0}
                 title={p.itens.length > 0 ? 'Mostrar na planta' : undefined}
                 onClick={() => props.aoMostrar(p.itens)}
               >

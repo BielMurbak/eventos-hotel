@@ -214,14 +214,16 @@
   }
  },
  "explicacao": {
-  "resumo": "Fileiras de mesas no centro do salão, todas voltadas para o telão na parede do fundo.",
+  "resumo": "Telão na parede do fundo do salão, com as mesas do curso em fileiras centralizadas de frente para ele.",
   "decisoes": [
-   "O telão fica na parede comprida do lado oposto à entrada, para quem chega atrasado não passar na frente da tela.",
-   "As mesas ficam centralizadas em frente ao telão, em duas colunas de fileiras com corredor no meio para a equipe circular.",
-   "Cada participante tem espaço para o notebook e fica de frente para a tela, com visão limpa.",
-   "A faixa livre entre a área do curso e a porta de entrada permite a circulação sem atrapalhar o público."
+   "O telão fica na parede comprida sem porta, longe da entrada, para que quem chega atrasado não passe na frente do público.",
+   "As mesas ficam em fileiras com um corredor central, de frente para o telão, o que facilita a leitura da tela e a circulação do instrutor.",
+   "Cada mesa acomoda duas pessoas, com espaço para notebook, e as laterais ficam livres para a equipe circular e chegar a todos os lugares.",
+   "A área foi centralizada no salão, deixando a faixa junto à entrada livre para a chegada e a saída do público."
   ],
-  "avisos": []
+  "avisos": [
+   "Confira se o corredor central tem passagem livre antes da chegada do público."
+  ]
  },
  "itens": [
   {
@@ -237,7 +239,7 @@
    "travado": false
   },
   {
-   "id": "item-14",
+   "id": "item-2",
    "rotulo": "M3",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -249,7 +251,7 @@
    "travado": false
   },
   {
-   "id": "item-15",
+   "id": "item-3",
    "rotulo": "M2",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -261,7 +263,7 @@
    "travado": false
   },
   {
-   "id": "item-16",
+   "id": "item-4",
    "rotulo": "M4",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -273,7 +275,7 @@
    "travado": false
   },
   {
-   "id": "item-17",
+   "id": "item-5",
    "rotulo": "M1",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -285,7 +287,7 @@
    "travado": false
   },
   {
-   "id": "item-18",
+   "id": "item-6",
    "rotulo": "M7",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -297,7 +299,7 @@
    "travado": false
   },
   {
-   "id": "item-19",
+   "id": "item-7",
    "rotulo": "M6",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -309,7 +311,7 @@
    "travado": false
   },
   {
-   "id": "item-20",
+   "id": "item-8",
    "rotulo": "M8",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -321,7 +323,7 @@
    "travado": false
   },
   {
-   "id": "item-21",
+   "id": "item-9",
    "rotulo": "M5",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -333,7 +335,7 @@
    "travado": false
   },
   {
-   "id": "item-22",
+   "id": "item-10",
    "rotulo": "M11",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -345,7 +347,7 @@
    "travado": false
   },
   {
-   "id": "item-23",
+   "id": "item-11",
    "rotulo": "M10",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -357,7 +359,7 @@
    "travado": false
   },
   {
-   "id": "item-24",
+   "id": "item-12",
    "rotulo": "M12",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -369,7 +371,7 @@
    "travado": false
   },
   {
-   "id": "item-25",
+   "id": "item-13",
    "rotulo": "M9",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -381,7 +383,7 @@
    "travado": false
   },
   {
-   "id": "item-26",
+   "id": "item-14",
    "rotulo": "M15",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -393,7 +395,7 @@
    "travado": false
   },
   {
-   "id": "item-27",
+   "id": "item-15",
    "rotulo": "M14",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -405,7 +407,7 @@
    "travado": false
   },
   {
-   "id": "item-28",
+   "id": "item-16",
    "rotulo": "M16",
    "grupo": "Curso",
    "movelId": "retangular",
@@ -417,7 +419,7 @@
    "travado": false
   },
   {
-   "id": "item-29",
+   "id": "item-17",
    "rotulo": "M13",
    "grupo": "Curso",
    "movelId": "retangular",

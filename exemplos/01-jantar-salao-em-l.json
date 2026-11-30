@@ -244,15 +244,15 @@
   }
  },
  "explicacao": {
-  "resumo": "Palco na parede do fundo, mesas redondas em uma área grande de frente pra ele, com a faixa livre do lado da cozinha para os garçons.",
+  "resumo": "Palco na parede do fundo do salão, mesas redondas em um grande bloco de frente pro palco e buffet perto da cozinha.",
   "decisoes": [
-   "O palco fica na parede do fundo, longe da entrada principal, para que quem chega atrasado não passe na frente da banda.",
-   "As mesas ficam de frente para o palco, ocupando a área maior do salão, para que a maioria veja bem a banda.",
-   "O buffet fica encostado na parede da cozinha, afastado da porta de serviço, para não atrapalhar a circulação.",
-   "A faixa livre entre as mesas e a parede da cozinha dá espaço para os garçons chegarem a todas as mesas."
+   "O palco fica na parede comprida do fundo, longe da entrada principal, para quem chega atrasado não passar na frente de quem está sentado.",
+   "As mesas ficam em um único bloco grande de frente pro palco, com boa visão da banda para a maioria dos convidados.",
+   "O buffet fica perto da porta de serviço, sem bloquear a entrada, com espaço para a fila.",
+   "As passagens entre as mesas ficam livres para os garçons chegarem a todas elas sem atravessar o salão."
   ],
   "avisos": [
-   "Confira se todas as mesas cabem na área; se faltar espaço, algumas podem ser removidas e a capacidade precisará ser ajustada."
+   "Confira a contagem final de lugares com a equipe antes do evento, pois a última mesa pode ficar com um lugar a menos."
   ]
  },
  "itens": [
@@ -261,7 +261,7 @@
    "rotulo": "Palco",
    "grupo": "",
    "movelId": "palco",
-   "x": 3.6,
+   "x": 9,
    "y": 1,
    "rotacao": 0,
    "lado": "nenhum",
@@ -281,99 +281,111 @@
    "travado": false
   },
   {
-   "id": "item-197",
-   "rotulo": "M1",
-   "grupo": "Jantar",
-   "movelId": "redonda",
-   "x": 9.4,
-   "y": 2.55,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-199",
+   "id": "item-12",
    "rotulo": "M2",
    "grupo": "Jantar",
    "movelId": "redonda",
-   "x": 12.8,
-   "y": 2.55,
+   "x": 5.75,
+   "y": 5.1,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 9,
    "travado": false
   },
   {
-   "id": "item-200",
-   "rotulo": "M4",
+   "id": "item-13",
+   "rotulo": "M1",
    "grupo": "Jantar",
    "movelId": "redonda",
-   "x": 6,
-   "y": 5.95,
+   "x": 2.35,
+   "y": 5.1,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 9,
    "travado": false
   },
   {
-   "id": "item-201",
-   "rotulo": "M5",
-   "grupo": "Jantar",
-   "movelId": "redonda",
-   "x": 9.4,
-   "y": 5.95,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-202",
+   "id": "item-14",
    "rotulo": "M3",
    "grupo": "Jantar",
    "movelId": "redonda",
-   "x": 2.6,
-   "y": 5.95,
+   "x": 9.15,
+   "y": 5.1,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 9,
    "travado": false
   },
   {
-   "id": "item-204",
-   "rotulo": "M7",
+   "id": "item-15",
+   "rotulo": "M5",
    "grupo": "Jantar",
    "movelId": "redonda",
-   "x": 6,
-   "y": 9.35,
+   "x": 5.75,
+   "y": 8.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 9,
    "travado": false
   },
   {
-   "id": "item-206",
+   "id": "item-16",
+   "rotulo": "M4",
+   "grupo": "Jantar",
+   "movelId": "redonda",
+   "x": 2.35,
+   "y": 8.5,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 9,
+   "travado": false
+  },
+  {
+   "id": "item-17",
    "rotulo": "M6",
    "grupo": "Jantar",
    "movelId": "redonda",
-   "x": 2.6,
-   "y": 9.35,
+   "x": 9.15,
+   "y": 8.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 9,
    "travado": false
   },
   {
-   "id": "item-210",
+   "id": "item-18",
    "rotulo": "M8",
    "grupo": "Jantar",
    "movelId": "redonda",
-   "x": 2.6,
-   "y": 12.75,
+   "x": 5.75,
+   "y": 11.9,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 9,
+   "travado": false
+  },
+  {
+   "id": "item-19",
+   "rotulo": "M7",
+   "grupo": "Jantar",
+   "movelId": "redonda",
+   "x": 2.35,
+   "y": 11.9,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 9,
+   "travado": false
+  },
+  {
+   "id": "item-20",
+   "rotulo": "M9",
+   "grupo": "Jantar",
+   "movelId": "redonda",
+   "x": 9.15,
+   "y": 11.9,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
    "travado": false
   }
  ]

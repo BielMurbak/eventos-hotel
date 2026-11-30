@@ -97,7 +97,7 @@ export function eventoExemplo(): Evento {
     pedido: 'Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.',
     recado: '',
     sala: {
-      nome: 'Salão em L',
+      nome: 'Salão principal',
       pontos: [reto(0, 0), reto(18, 0), reto(18, 9), reto(12, 9), reto(12, 15), reto(0, 15)],
       lotacao: 0,
     },

@@ -110,7 +110,7 @@ Antes de gerar, o servidor reserva o uso **numa transação só**, pra dois cliq
 ## 6. Custos
 
 ### Por geração
-Medidos em 12 eventos inventados, com o Haiku 5.5: em média **4.210 tokens de entrada e 1.936 de saída** por chamada. A conta usa US$ 0,10 por milhão de tokens de entrada, US$ 0,50 por milhão de saída e **dólar a R$ 6**, sem impostos. Os tokens foram medidos pelo Claude Code. Na API, podem mudar um pouco.
+Medidos numa rodada com 12 eventos inventados, com o Haiku 5.5 (na última, a saída foi um pouco menor): em média **4.210 tokens de entrada e 1.936 de saída** por chamada. A conta usa US$ 0,10 por milhão de tokens de entrada, US$ 0,50 por milhão de saída e **dólar a R$ 6**, sem impostos. Os tokens foram medidos pelo Claude Code. Na API, podem mudar um pouco.
 
 | Uso por mês | 1 geração por evento | 5 por evento | 10 por evento |
 |---|---:|---:|---:|
@@ -119,7 +119,7 @@ Medidos em 12 eventos inventados, com o Haiku 5.5: em média **4.210 tokens de e
 | 50 eventos | R$ 0,42 | R$ 2,08 | R$ 4,17 |
 | **900 eventos (30 clientes, 1 por dia)** | **R$ 7,50** | **R$ 37,50** | **R$ 74,99** |
 
-A tabela considera **1 chamada por geração**. Quando o ajuste automático não resolve, o sistema faz uma segunda, então o máximo é o dobro. Nas 4 rodadas com 12 eventos, isso aconteceu 1 vez em 48. Mudanças e propostas novas também contam como geração, e podem usar mais tokens.
+A tabela considera **1 chamada por geração**. Quando o ajuste automático não resolve, o sistema faz uma segunda, então o máximo é o dobro. Nas 5 rodadas com 12 eventos, isso aconteceu 1 vez em 60. Os 60 layouts passaram, em 8 a 22 segundos. Nos testes na tela, uma proposta alternativa levou 38 s. Mudanças e propostas novas também contam como geração, e podem usar mais tokens.
 
 **Com esses números, a geração deixa de ser o maior custo.** Vão pesar mais hospedagem, suporte, vendas, impostos e implantação.
 

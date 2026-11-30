@@ -202,8 +202,14 @@ export function App() {
         editor.mudar({ itens: p.itens, explicacao: p.explicacao });
         setAjustes(p.ajustes);
         if (modo.tipo === 'ajuste') setMudanca('');
-        const lista = [...anteriores, { itens: p.itens, explicacao: p.explicacao }].slice(-MAX_PROPOSTAS);
-        setPropostas({ base, lista, atual: lista.length - 1 });
+        const nova = { itens: p.itens, explicacao: p.explicacao };
+        if (modo.tipo === 'ajuste' && listaDePropostas.length > 0) {
+          // Uma mudança mexe só na proposta aberta.
+          setPropostas({ base, lista: listaDePropostas.map((x, i) => (i === propostas.atual ? nova : x)), atual: propostas.atual });
+        } else {
+          const lista = [...anteriores, nova].slice(-MAX_PROPOSTAS);
+          setPropostas({ base, lista, atual: lista.length - 1 });
+        }
         if (!p.conferencia.ok) setFalha('Este é o melhor layout que encontrei, mas ainda há pontos pra corrigir. Veja a lista abaixo.');
       }
     };
