@@ -936,11 +936,27 @@ button.so-icone.microfone[aria-pressed='true'] {
   background: rgb(233 238 240 / 62%);
 }
 
+/* Com o layout já na planta, o aviso sai da frente. */
+.gerando[data-previa='true'] {
+  place-items: end center;
+  padding-bottom: 14px;
+  background: none;
+}
+
+.gerando[data-previa='true'] .gerando-mesa {
+  display: none;
+}
+
+.espacamento button {
+  flex: 1;
+  padding-inline: 6px;
+}
+
 .gerando-cartao {
   display: grid;
   justify-items: center;
   gap: 8px;
-  width: min(340px, 90%);
+  width: min(400px, 92%);
   padding: 26px 24px 20px;
   border-radius: 14px;
   background: var(--painel);

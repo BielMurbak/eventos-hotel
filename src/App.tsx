@@ -52,6 +52,8 @@ function lerConversas(): Conversas {
   }
 }
 const MAX_PROPOSTAS = 5;
+/** As contas finais levam milésimos. Sem esta pausa, não daria pra ver o layout aparecer e ser conferido. */
+const pausa = () => new Promise((r) => setTimeout(r, 1100));
 
 export function App() {
   const editor = useEditor();
@@ -98,7 +100,7 @@ export function App() {
   const base = useMemo(
     () => evento,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados, evento.mesasEscolhidas],
+    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados, evento.mesasEscolhidas, evento.espacamento],
   );
   const conferencia = useMemo(() => (itens.length > 0 ? conferir(base, itens) : null), [base, itens]);
   const problemasDoCadastro = useMemo(() => conferirCadastro(base), [base]);
@@ -236,9 +238,20 @@ export function App() {
     setSelecao(NADA);
     setFalha('');
 
-    const aoReceber = (p: Progresso) => {
-      if (p.tipo === 'etapa') setGeracao((g) => g && { ...g, etapa: p.etapa });
-      if (p.tipo === 'previa') setGeracao((g) => g && { ...g, previa: p.itens });
+    const aoReceber = async (p: Progresso) => {
+      if (p.tipo === 'etapa' && p.etapa === 'refazendo') setGeracao((g) => g && { ...g, etapa: p.etapa, previa: null });
+      // O retoque aparece no final, depois da pausa da conferência.
+      else if (p.tipo === 'etapa' && p.etapa !== 'ajustando') setGeracao((g) => g && { ...g, etapa: p.etapa });
+      if (p.tipo === 'previa') {
+        setGeracao((g) => g && { ...g, etapa: 'conferindo', previa: p.itens });
+        await pausa();
+      }
+      if (p.tipo === 'fim') {
+        setGeracao((g) => g && { ...g, etapa: 'ajustando', previa: p.itens });
+        await pausa();
+        // A pessoa pode ter cancelado durante a pausa.
+        if (controle.signal.aborted) return;
+      }
       if (p.tipo === 'falha') setFalha(p.mensagem);
       if (p.tipo === 'fim') {
         editor.mudar({ itens: p.itens, explicacao: p.explicacao });
@@ -283,7 +296,7 @@ export function App() {
   }
 
   function corrigir() {
-    const r = arrumar(evento, itens);
+    const r = arrumar(evento, itens, true);
     if (r.ajustes.length > 0) editor.mudar({ itens: r.itens });
     setAjustes(r.ajustes);
     setSelecao(NADA);
@@ -511,7 +524,7 @@ export function App() {
                     if (r) editor.mudar({ evento: r.evento, itens: r.itens });
                   }}
                 >
-                  {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} aoCancelar={() => cancelar.current?.abort()} />}
+                  {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} comPrevia={geracao.previa !== null} aoCancelar={() => cancelar.current?.abort()} />}
                 </Planta>
                 {!editandoSala && (
                   <div className="rodape">

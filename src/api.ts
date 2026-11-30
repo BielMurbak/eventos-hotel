@@ -22,7 +22,8 @@ export interface PedidoDeGeracao {
 /** Pede o layout e avisa a cada passo. */
 export async function planejar(
   pedido: PedidoDeGeracao,
-  aoReceber: (p: Progresso) => void,
+  /** Se devolver uma promessa, a próxima mensagem espera por ela. */
+  aoReceber: (p: Progresso) => void | Promise<void>,
   sinal: AbortSignal,
 ): Promise<void> {
   const resposta = await fetch('/api/planejar', {
@@ -36,7 +37,7 @@ export async function planejar(
 }
 
 /** Lê a resposta linha a linha (um JSON por linha) até a última mensagem. */
-async function lerLinhas<T>(resposta: Response, aoReceber: (linha: T) => void, ehFim: (linha: T) => boolean): Promise<void> {
+async function lerLinhas<T>(resposta: Response, aoReceber: (linha: T) => void | Promise<void>, ehFim: (linha: T) => boolean): Promise<void> {
   if (!resposta.ok || !resposta.body) {
     const corpo = (await resposta.json().catch(() => null)) as { erro?: string; detalhes?: string[] } | null;
     throw new Error(corpo?.erro ? [corpo.erro, ...(corpo.detalhes ?? [])].join('\n') : 'Sem conexão com o servidor. Tente de novo.');
@@ -52,7 +53,7 @@ async function lerLinhas<T>(resposta: Response, aoReceber: (linha: T) => void, e
     for (const linha of linhas.filter(Boolean)) {
       const lida = JSON.parse(linha) as T;
       if (ehFim(lida)) terminou = true;
-      aoReceber(lida);
+      await aoReceber(lida);
     }
   }
   if (!terminou) throw new Error('A conexão caiu antes de terminar. Tente de novo.');

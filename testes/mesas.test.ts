@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
 import { conferirCadastro } from '../compartilhado/geometria.ts';
-import { aplicarEscolha, mesasEscolhidas, planoSemGerador } from '../compartilhado/mesas.ts';
+import { aplicarEscolha, avisoDeMesas, mesasEscolhidas, planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar } from '../compartilhado/montador.ts';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
 import { eventoSchema, type Evento, type Plano } from '../compartilhado/tipos.ts';
@@ -15,6 +15,34 @@ function comMesas(movelId: string, quantidade: number, cadeiras: number): Evento
 }
 
 const montarSemGerador = (e: Evento) => arrumar(e, montar(planoSemGerador(e)!, e));
+
+describe('o que falta no estoque', () => {
+  /** Só mesas de 8 lugares. */
+  const comEstoque = (mesas: number, cadeiras: number, lugares: number): Evento => {
+    const e = eventoExemplo();
+    const moveis = e.moveis
+      .filter((m) => m.id === 'redonda' || m.categoria === 'cadeira')
+      .map((m) => (m.id === 'redonda' ? { ...m, estoque: mesas, lugares: 8 } : { ...m, estoque: cadeiras }));
+    return { ...e, tipo: 'banquete', moveis, pessoas: lugares, lugaresSentados: lugares, mesasEscolhidas: null };
+  };
+
+  it('no automático, avisa quantas mesas faltam sem bloquear', () => {
+    const e = comEstoque(2, 200, 80);
+    expect(avisoDeMesas(e)).toContain('Faltam 8 mesas');
+    expect(conferirCadastro(e).join()).not.toContain('mesa');
+    expect(avisoDeMesas(comEstoque(9, 200, 80))).toContain('Falta 1 mesa ');
+    expect(avisoDeMesas(comEstoque(10, 200, 80))).toBe('');
+    expect(avisoDeMesas({ ...e, tipo: 'auditorio' })).toBe('');
+  });
+
+  it('com mesas escolhidas, diz quantas mesas e cadeiras faltam', () => {
+    const e = { ...comEstoque(2, 50, 80), mesasEscolhidas: { movelId: 'redonda', quantidade: 10, cadeiras: 8 } };
+    const erros = conferirCadastro(e).join();
+    expect(erros).toContain('Faltam 8 mesas');
+    expect(erros).toContain('Faltam 30 cadeiras');
+    expect(avisoDeMesas(e)).toBe('');
+  });
+});
 
 describe('mesas escolhidas na mão', () => {
   it('fica desligado em eventos salvos antes da opção existir', () => {

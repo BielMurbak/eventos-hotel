@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compartilhado/edicao.ts';
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
-import { ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
+import { avisoDeMesas, ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
 import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, FIXOS_PADRAO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
@@ -34,6 +34,28 @@ const NOMES_DE_FIXO: Record<TipoDeFixo, string> = {
   balcao: 'Balcão fixo',
   outro: 'Outro',
 };
+
+const ESPACOS: { id: Evento['espacamento']; nome: string; dica: string }[] = [
+  { id: 'compacto', nome: 'Compacto', dica: 'Usa as distâncias mínimas, pra caber mais gente.' },
+  { id: 'confortavel', nome: 'Confortável', dica: 'Dá mais espaço pra circular, se couber.' },
+  { id: 'amplo', nome: 'Amplo', dica: 'Espalha o máximo que o salão deixar.' },
+];
+
+function Espacamento({ evento, aoMudar }: Pick<Props, 'evento' | 'aoMudar'>) {
+  return (
+    <>
+      <h3 id="titulo-espaco">Espaço entre as mesas e fileiras</h3>
+      <div className="alternar espacamento" role="group" aria-labelledby="titulo-espaco">
+        {ESPACOS.map(({ id, nome }) => (
+          <button key={id} type="button" aria-pressed={evento.espacamento === id} onClick={() => aoMudar({ ...evento, espacamento: id })}>
+            {nome}
+          </button>
+        ))}
+      </div>
+      <p className="dica">{ESPACOS.find((e) => e.id === evento.espacamento)?.dica} Vale na próxima montagem.</p>
+    </>
+  );
+}
 
 const ABAS = ['Evento', 'Salão', 'Móveis'] as const;
 const novoId = (prefixo: string) => `${prefixo}-${crypto.randomUUID().slice(0, 8)}`;
@@ -125,6 +147,8 @@ function AbaEvento({ evento, aoMudar, aoMontarSemGerador }: Props) {
       <MesasECadeiras evento={evento} aoMudar={aoMudar} aoMontarSemGerador={aoMontarSemGerador} />
       <Pedido evento={evento} aoMudar={aoMudar} />
 
+      <Espacamento evento={evento} aoMudar={aoMudar} />
+
       <h3>Estruturas do evento</h3>
       <div className="estruturas">
         {evento.moveis.map((movel, i) => {
@@ -206,6 +230,7 @@ const ladoDaMesa = (movel: Movel) => (movel.categoria === 'mesa_redonda' || move
 function MesasECadeiras({ evento, aoMudar, aoMontarSemGerador }: Pick<Props, 'evento' | 'aoMudar' | 'aoMontarSemGerador'>) {
   const opcoes = evento.moveis.filter((m) => ehMesaComCadeira(m) && m.estoque > 0);
   const escolha = mesasEscolhidas(evento);
+  const aviso = avisoDeMesas(evento);
   if (opcoes.length === 0) return null;
 
   const salvar = (movel: Movel, quantidade: number, cadeiras: number, grupo = 'mesas') => {
@@ -241,7 +266,14 @@ function MesasECadeiras({ evento, aoMudar, aoMontarSemGerador }: Pick<Props, 'ev
         </button>
       </div>
       {!escolha ? (
-        <p className="dica">O gerador escolhe as mesas e as cadeiras pra chegar nos lugares sentados.</p>
+        <>
+          <p className="dica">O gerador escolhe as mesas e as cadeiras pra chegar nos lugares sentados.</p>
+          {aviso && (
+            <p className="dica" role="status">
+              <b>{aviso}</b>
+            </p>
+          )}
+        </>
       ) : (
         <>
           <label className="campo">
@@ -264,7 +296,7 @@ function MesasECadeiras({ evento, aoMudar, aoMontarSemGerador }: Pick<Props, 'ev
             <Contador
               rotulo="Mesas"
               valor={escolha.quantidade}
-              maximo={Math.min(500, escolha.movel.estoque)}
+              maximo={500}
               aoMudar={(q) => salvar(escolha.movel, q, escolha.cadeiras)}
             />
             <Contador

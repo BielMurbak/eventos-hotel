@@ -6,6 +6,9 @@ export interface Forma {
   raio: number;
 }
 
+/** "Falta 1 mesa", "Faltam 3 mesas". */
+export const faltam = (n: number, nome: string) => (n === 1 ? `Falta 1 ${nome}` : `Faltam ${n} ${nome}s`);
+
 export const LARGURA_CADEIRA = 0.45;
 /** Largura mínima de mesa que cada pessoa precisa. */
 export const LARGURA_POR_PESSOA = 0.5;
@@ -445,7 +448,7 @@ export function conferirCadastro(evento: Evento): string[] {
   const mesa = escolha && evento.moveis.find((m) => m.id === escolha.movelId);
   if (escolha && mesa) {
     if (escolha.quantidade > mesa.estoque) {
-      erros.push(`Você escolheu ${escolha.quantidade} mesas "${mesa.nome}", mas há ${mesa.estoque} no estoque.`);
+      erros.push(`${faltam(escolha.quantidade - mesa.estoque, 'mesa')} "${mesa.nome}": você quer usar ${escolha.quantidade}, mas há ${mesa.estoque} no estoque.`);
     }
     if (escolha.cadeiras > mesa.lugares) {
       erros.push(`A mesa "${mesa.nome}" aceita até ${mesa.lugares} cadeiras, e você escolheu ${escolha.cadeiras}.`);
@@ -453,7 +456,7 @@ export function conferirCadastro(evento: Evento): string[] {
   }
   const cadeiras = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((soma, m) => soma + m.estoque, 0);
   if (cadeiras < evento.lugaresSentados) {
-    erros.push(`São ${evento.lugaresSentados} lugares sentados, mas há só ${cadeiras} cadeiras no estoque.`);
+    erros.push(`${faltam(evento.lugaresSentados - cadeiras, 'cadeira')}: são ${evento.lugaresSentados} lugares sentados, mas há só ${cadeiras} cadeiras no estoque.`);
   }
   const { lotacao } = evento.sala;
   if (lotacao > 0 && evento.pessoas > lotacao) {

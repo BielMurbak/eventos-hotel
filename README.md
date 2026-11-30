@@ -111,6 +111,14 @@ Na aba **Evento**, em **Mesas e cadeiras**:
 
 Com **Eu escolho**, o botão **Montar estas mesas agora** monta o layout na hora, **sem gerador e sem chave**. As estruturas obrigatórias (palco, buffet...) vão pras paredes e as mesas ocupam o resto. O **Gerar layout** também respeita a escolha. Se não couber tudo, o resumo mostra quantas mesas faltaram.
 
+### Saber o que falta
+Se o estoque não der, o sistema diz quantas **mesas** e **cadeiras** faltam. Em **Eu escolho**, pode pedir mais mesas do que o hotel tem pra ver a diferença. No **Automático**, a falta de mesas é só um aviso e não impede de gerar. A falta de cadeiras impede.
+
+### Escolher o espaço entre as mesas
+Na aba **Evento**, escolha **Compacto**, **Confortável** (padrão) ou **Amplo**. O sistema começa pelo layout mais espaçoso e só aperta se não couber ou se as mesas ficarem desorganizadas. As distâncias mínimas são sempre respeitadas.
+
+**Corrigir pra mim** conserta o layout da tela. Se faltarem duas mesas ou mais, ele reorganiza as mesas e mantém as estruturas e o que estiver travado. **Gerar** cria o layout inteiro de novo.
+
 ### Conversar com o assistente
 Embaixo da planta fica o **Assistente**. Escreva ou fale (microfone) o que precisa, como numa conversa:
 

@@ -2,7 +2,7 @@ import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
 import { conferir } from './conferencia.ts';
 import { mesasEscolhidas } from './mesas.ts';
 import { limites } from './geometria.ts';
-import { completarEstruturas, equilibrarLugares, numerar } from './montador.ts';
+import { completarEstruturas, equilibrarLugares, montar, numerar } from './montador.ts';
 import type { Conferencia, Evento, Item } from './tipos.ts';
 
 const TEMPO_MAXIMO = 2500;
@@ -23,7 +23,7 @@ export interface Arrumacao {
  * Conserta sozinho o que dá: empurra móveis, acerta cadeiras e completa lugares.
  * Só aceita uma mudança se ela diminuir os erros. Não mexe em item travado.
  */
-export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
+export function arrumar(evento: Evento, originais: Item[], reorganizar = false): Arrumacao {
   const fim = Date.now() + TEMPO_MAXIMO;
   let atual: Arrumacao = { itens: originais, conferencia: conferir(evento, originais), ajustes: [] };
   const tentar = (itens: Item[], ajuste: string): boolean => {
@@ -35,6 +35,11 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
   if (atual.conferencia.ok) return atual;
 
   tentar(equilibrarLugares(atual.itens, evento), 'Acertei o número de cadeiras nas mesas.');
+  if (reorganizar && !atual.conferencia.ok) {
+    const novo = reorganizarMesas(evento, atual.itens);
+    if (novo) tentar(novo, 'Reorganizei as mesas pra caber tudo. O palco e as outras estruturas continuam no lugar.');
+    if (atual.conferencia.ok) return atual;
+  }
 
   const comEstruturas = completarEstruturas(evento, atual.itens);
   const novas = comEstruturas.slice(atual.itens.length).map((i) => i.rotulo);
@@ -62,6 +67,28 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
     tentar(comMais, `Coloquei mais ${comMais.length - atual.itens.length} mesa(s) pra completar os lugares.`);
   }
   return atual;
+}
+
+/**
+ * Se faltam duas mesas ou mais, monta as mesas de novo em vez de só encaixar.
+ * Mantém as estruturas, as cadeiras soltas e o que estiver travado.
+ */
+function reorganizarMesas(evento: Evento, itens: Item[]): Item[] | null {
+  const cena = new Cena(evento, itens);
+  const contar = (c: Cena) => c.colocados.reduce((s, x) => s + lugaresDoItem(x.item, x.movel).length, 0);
+  const escolha = mesasEscolhidas(evento);
+  const usada = cena.colocados.find((c) => ehMesa(c.movel) && c.item.cadeiras > 0);
+  const movel = escolha?.movel ?? usada?.movel;
+  const cadeiras = escolha?.cadeiras ?? usada?.item.cadeiras;
+  if (!movel || !cadeiras || evento.lugaresSentados - contar(cena) < cadeiras * 2) return null;
+
+  const ficam = itens.filter((i) => {
+    const m = cena.movel(i.movelId);
+    return i.travado || !m || !ehMesa(m) || m.lugares === 0;
+  });
+  const lugares = Math.max(0, evento.lugaresSentados - contar(new Cena(evento, ficam)));
+  const area = { nome: 'Salão', arranjo: 'mesas' as const, movelId: movel.id, ...limites(cena.sala), lugares, cadeiras };
+  return montar({ resumo: '', decisoes: [], avisos: [], estruturas: [], areas: [area] }, evento, ficam);
 }
 
 /** Se ainda faltam lugares, coloca mais mesas do tipo que o layout já usa. */

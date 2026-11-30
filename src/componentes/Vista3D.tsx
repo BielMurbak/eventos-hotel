@@ -6,6 +6,7 @@ import { contorno, dentroDoPoligono, limites, localizarPorta, paredesDaSala } fr
 import { PISOS, type Evento, type Item, type Movel, type Piso, type Ponto } from '../../compartilhado/tipos.ts';
 import { CORES_DO_VISUAL } from '../cores.ts';
 import { Icone } from '../icones.tsx';
+import { Acabamento } from '../tres/acabamento.ts';
 
 const ALTURA_PAREDE = 2.8;
 const ESPESSURA_PAREDE = 0.12;
@@ -1047,8 +1048,13 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
       const mexeu = controles.update();
       const paredesMudando = ajustarParedes();
       desenhista.render(cena, cam);
+      clearTimeout(espera);
       if (mexeu || animacao || paredesMudando) pedir();
+      // Com a câmera parada, faz o desenho caprichado. Em movimento, usa o rápido, pra não travar.
+      else espera = window.setTimeout(() => acabamento.desenhar(), 160);
     };
+    const acabamento = new Acabamento(desenhista, cena, cam);
+    let espera = 0;
     const pedir = () => {
       if (!pedido) pedido = requestAnimationFrame(quadro);
     };
@@ -1070,7 +1076,7 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
         pedir();
       },
       baixar() {
-        desenhista.render(cena, cam);
+        acabamento.desenhar();
         const link = document.createElement('a');
         link.href = desenhista.domElement.toDataURL('image/png');
         link.download = `${evento.nome || 'evento'} - 3D.png`;
@@ -1082,6 +1088,7 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
       const { width, height } = entrada!.contentRect;
       if (width === 0 || height === 0) return;
       desenhista.setSize(width, height);
+      acabamento.redimensionar(width, height, desenhista.getPixelRatio());
       cam.aspect = width / height;
       cam.updateProjectionMatrix();
       pedir();
@@ -1093,6 +1100,8 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
       if (pedido) cancelAnimationFrame(pedido);
       comandos.current = null;
       observador.disconnect();
+      clearTimeout(espera);
+      acabamento.descartar();
       controles.dispose();
       descartar(modelo.grupo);
       descartar(entorno);

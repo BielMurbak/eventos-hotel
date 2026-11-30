@@ -269,7 +269,7 @@ describe('cadastro', () => {
     const e = salaSimples(500);
     e.portas[0]!.posicao = 9.9;
     expect(conferirCadastro(e).join()).toContain('não cabe na parede');
-    expect(conferirCadastro(e).join()).toContain('250 cadeiras');
+    expect(conferirCadastro(e).join()).toContain('Faltam 250 cadeiras');
     e.sala.pontos = [
       { x: 0, y: 0, curva: 0 },
       { x: 5, y: 5, curva: 0 },

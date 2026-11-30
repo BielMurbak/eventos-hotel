@@ -1,40 +1,61 @@
 import { useEffect, useState } from 'react';
 import type { Etapa } from '../../compartilhado/tipos.ts';
 
-const FRASES: Record<Etapa, string[]> = {
-  preparando: ['Abrindo a planta do salão...'],
-  planejando: [
-    'Conhecendo o espaço...',
-    'Escolhendo o melhor lugar pro palco...',
-    'Pensando em quem chega pela entrada...',
-    'Separando as áreas do salão...',
-    'Abrindo caminho pra equipe...',
-    'Distribuindo os lugares...',
-    'Cuidando dos últimos detalhes...',
-  ],
-  conferindo: ['Conferindo portas e passagens...'],
-  ajustando: ['Dando os últimos retoques...'],
-  refazendo: ['Testando outra divisão do salão...', 'Procurando um encaixe melhor...', 'Reorganizando os lugares...'],
-};
+const PASSOS = ['Analisar', 'Organizar', 'Conferir', 'Finalizar'] as const;
 
-const ORDEM: Etapa[] = ['planejando', 'conferindo', 'ajustando'];
-const NOMES = ['Organizar', 'Conferir', 'Ajustar'];
+/** As frases da parte mais demorada. As primeiras são do passo Analisar, e as outras, do Organizar. */
+const ANALISAR = ['Conhecendo o espaço...', 'Vendo portas, pilares e cantos...', 'Entendendo o que o evento precisa...'];
+const ORGANIZAR = [
+  'Escolhendo o melhor lugar pro palco...',
+  'Pensando em quem chega pela entrada...',
+  'Separando as áreas do salão...',
+  'Abrindo caminho pra equipe...',
+  'Espalhando bem os lugares...',
+  'Cuidando dos últimos detalhes...',
+];
+const REFAZER = ['Testando outra divisão do salão...', 'Procurando um encaixe melhor...', 'Reorganizando os lugares...'];
+const TEMPO_DA_FRASE = 2300;
+
+/** Em que passo está e qual frase mostrar. `vez` conta as frases desde o começo da etapa. */
+function acompanhar(etapa: Etapa, vez: number): { passo: number; frase: string } {
+  // Para na última frase em vez de recomeçar, pra não parecer travado.
+  const ultimaOu = (frases: string[], i: number) => frases[Math.min(i, frases.length - 1)]!;
+  switch (etapa) {
+    case 'preparando':
+      return { passo: 0, frase: 'Abrindo a planta do salão...' };
+    case 'planejando':
+      return vez < ANALISAR.length
+        ? { passo: 0, frase: ANALISAR[vez]! }
+        : { passo: 1, frase: ultimaOu(ORGANIZAR, vez - ANALISAR.length) };
+    case 'refazendo':
+      return { passo: 1, frase: ultimaOu(REFAZER, vez) };
+    case 'conferindo':
+      return { passo: 2, frase: 'Conferindo medidas, portas e passagens...' };
+    case 'ajustando':
+      return { passo: 3, frase: 'Dando os últimos retoques...' };
+  }
+}
+
+interface Props {
+  etapa: Etapa;
+  titulo: string;
+  /** O layout já apareceu na planta, então o aviso vai pro canto. */
+  comPrevia: boolean;
+  aoCancelar: () => void;
+}
 
 /** O aviso que aparece em cima da planta durante a geração. */
-export function Gerando({ etapa, titulo, aoCancelar }: { etapa: Etapa; titulo: string; aoCancelar: () => void }) {
+export function Gerando({ etapa, titulo, comPrevia, aoCancelar }: Props) {
   const [vez, setVez] = useState(0);
   useEffect(() => {
     setVez(0);
-    const relogio = setInterval(() => setVez((v) => v + 1), 2400);
+    const relogio = setInterval(() => setVez((v) => v + 1), TEMPO_DA_FRASE);
     return () => clearInterval(relogio);
   }, [etapa]);
-  const frases = FRASES[etapa];
-  // Para na última frase em vez de recomeçar, pra não parecer travado.
-  const frase = frases[Math.min(vez, frases.length - 1)];
-  const passo = etapa === 'refazendo' || etapa === 'preparando' ? 0 : ORDEM.indexOf(etapa);
+  const { passo, frase } = acompanhar(etapa, vez);
 
   return (
-    <div className="gerando">
+    <div className="gerando" data-previa={comPrevia}>
       <div className="gerando-cartao">
         <svg className="gerando-mesa" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
           <circle cx="36" cy="36" r="15" />
@@ -44,9 +65,9 @@ export function Gerando({ etapa, titulo, aoCancelar }: { etapa: Etapa; titulo: s
         </svg>
         <strong>{titulo}</strong>
         <p role="status">{frase}</p>
-        <ol aria-hidden="true">
-          {NOMES.map((nome, i) => (
-            <li key={nome} data-situacao={i < passo ? 'feito' : i === passo ? 'agora' : 'depois'}>
+        <ol aria-label="Andamento">
+          {PASSOS.map((nome, i) => (
+            <li key={nome} data-situacao={i < passo ? 'feito' : i === passo ? 'agora' : 'depois'} aria-current={i === passo ? 'step' : undefined}>
               {nome}
             </li>
           ))}

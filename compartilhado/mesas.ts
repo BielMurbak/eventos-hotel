@@ -1,5 +1,5 @@
-import { contorno, limites } from './geometria.ts';
-import type { AreaPlanejada, Evento, Movel, Plano } from './tipos.ts';
+import { contorno, faltam, limites } from './geometria.ts';
+import type { AreaPlanejada, Evento, Movel, Plano, TipoEvento } from './tipos.ts';
 
 export interface MesasEscolhidas {
   movel: Movel;
@@ -21,6 +21,23 @@ export function mesasEscolhidas(evento: Evento): MesasEscolhidas | null {
 
 /** Lugares sentados que a escolha dá: mesas x cadeiras. */
 export const lugaresDaEscolha = (e: Pick<MesasEscolhidas, 'quantidade' | 'cadeiras'>) => e.quantidade * e.cadeiras;
+
+/** Formatos em que dá pra sentar sem mesa. */
+const SEM_MESA: TipoEvento[] = ['auditorio', 'coquetel', 'feira'];
+
+/**
+ * No modo automático, diz quantas mesas faltam pra todo mundo sentar em mesa.
+ * É só um aviso: o evento pode misturar mesas e cadeiras soltas.
+ */
+export function avisoDeMesas(evento: Evento): string {
+  if (mesasEscolhidas(evento) || SEM_MESA.includes(evento.tipo)) return '';
+  const mesas = evento.moveis.filter(ehMesaComCadeira);
+  const cabem = mesas.reduce((s, m) => s + m.estoque * m.lugares, 0);
+  const principal = mesas.sort((a, b) => b.estoque * b.lugares - a.estoque * a.lugares)[0];
+  if (!principal || cabem >= evento.lugaresSentados) return '';
+  const n = Math.ceil((evento.lugaresSentados - cabem) / principal.lugares);
+  return `${faltam(n, 'mesa')} "${principal.nome}" pra todo mundo sentar em mesa: com as do estoque cabem até ${cabem} de ${evento.lugaresSentados} pessoas.`;
+}
 
 /**
  * Faz o plano respeitar as mesas escolhidas: as áreas de mesa passam a usar

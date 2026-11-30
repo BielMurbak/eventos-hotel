@@ -128,6 +128,10 @@ export const TIPOS_EVENTO = [
   'feira',
 ] as const;
 
+/** O quanto espalhar as mesas e fileiras quando sobra espaço. */
+export const ESPACAMENTOS = ['compacto', 'confortavel', 'amplo'] as const;
+export type Espacamento = (typeof ESPACAMENTOS)[number];
+
 export const regrasSchema = z.object({
   /** Passagem mínima entre conjuntos de mesa, já contando as cadeiras ocupadas. */
   corredor: z.number().finite().min(0).max(5),
@@ -152,6 +156,7 @@ export const eventoSchema = z
     horario: texto(5).default(''),
     pessoas: z.number().int().min(1).max(3000),
     lugaresSentados: z.number().int().min(0).max(3000),
+    espacamento: z.enum(ESPACAMENTOS).default('confortavel'),
     pedido: texto(2000),
     /** Recado que sai na folha da equipe. */
     recado: texto(1000).default(''),

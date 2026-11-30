@@ -40,8 +40,8 @@ export interface Colocado {
   alcance: number;
 }
 
-export function medir(item: Item, movel: Movel, espacoCadeira: number): Colocado {
-  const comPassagem = ocupacao(item, movel, espacoCadeira + PASSAGEM_ATE_LUGAR);
+export function medir(item: Item, movel: Movel, espacoCadeira: number, passagem = PASSAGEM_ATE_LUGAR): Colocado {
+  const comPassagem = ocupacao(item, movel, espacoCadeira + passagem);
   const alcance = comPassagem.raio + Math.max(...comPassagem.pontos.map((p) => Math.hypot(p.x - item.x, p.y - item.y)));
   return { item, movel, corpo: corpo(item, movel), ocupacao: ocupacao(item, movel, espacoCadeira), comPassagem, alcance };
 }
@@ -84,6 +84,8 @@ export class Cena {
   readonly colocados: Colocado[] = [];
   /** Corredores que precisam continuar livres. */
   reservas: Forma[] = [];
+  /** Espaço a mais que o mínimo, em metros. Só é usado na hora de montar o layout. */
+  folga = 0;
   private readonly moveis: Map<string, Movel>;
 
   constructor(
@@ -100,13 +102,18 @@ export class Cena {
     itens.forEach((i) => this.colocar(i));
   }
 
+  /** Passagem entre mesas, já com a folga. */
+  get corredor(): number {
+    return this.evento.regras.corredor + this.folga;
+  }
+
   movel(id: string): Movel | undefined {
     return this.moveis.get(id);
   }
 
   medir(item: Item): Colocado | null {
     const movel = this.moveis.get(item.movelId);
-    return movel ? medir(item, movel, this.evento.regras.espacoCadeira) : null;
+    return movel ? medir(item, movel, this.evento.regras.espacoCadeira, PASSAGEM_ATE_LUGAR + this.folga * 0.3) : null;
   }
 
   colocar(item: Item): void {
@@ -140,7 +147,8 @@ export class Cena {
   }
 
   private convivem(a: Colocado, b: Colocado): boolean {
-    const { corredor, distanciaFoco } = this.evento.regras;
+    const { corredor } = this;
+    const { distanciaFoco } = this.evento.regras;
     const entreCentros = Math.hypot(a.item.x - b.item.x, a.item.y - b.item.y);
     if (entreCentros > a.alcance + b.alcance + Math.max(corredor, distanciaFoco)) return true;
     if (vaiEmCima(a.movel, b.movel)) return true;
