@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ErroDeIA, type Provedor } from './tipos.ts';
+import { DEMOROU, ErroDoGerador, extrairJson, FORA_DO_AR, NAO_CONFIGURADO, type Provedor } from './tipos.ts';
 
 /**
  * Usa o Claude Code instalado neste computador, com a assinatura de quem está logado.
@@ -11,15 +11,17 @@ import { ErroDeIA, type Provedor } from './tipos.ts';
  * atender clientes: na versão vendida, troque por um provedor com chave de API.
  */
 
-/** Só modelos incluídos no plano. O Fable usa créditos pagos no Pro. */
+/** Só modelos liberados pro teste. O Fable usa créditos pagos no Pro. */
 export const MODELOS = {
   haiku: 'claude-haiku-5-5',
   sonnet: 'claude-sonnet-5-5',
 } as const;
 export type NomeModelo = keyof typeof MODELOS;
 
-const TEMPO_MAXIMO = 5 * 60_000;
+const TEMPO_MAXIMO = 3 * 60_000;
 const MAX_SAIDA = 5_000_000;
+/** Por quanto tempo vale a checagem de que o login é da assinatura. */
+const VALIDADE_DO_LOGIN = 60_000;
 
 /** Tira chaves e configurações de API. Sem isso, o Claude Code poderia cobrar numa conta paga. */
 export function ambienteSemApi(origem: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -43,18 +45,14 @@ function procurarClaude(): string | undefined {
 
 export const temClaude = () => procurarClaude() !== undefined;
 
-function acharClaude(): string {
-  const achado = procurarClaude();
-  if (!achado) throw new ErroDeIA('Não achei o Claude Code neste computador. Instale e entre com a sua conta, ou escolha outra IA.');
-  return achado;
-}
-
 function rodar(argumentos: string[], entrada: string, sinal: AbortSignal): Promise<string> {
-  // Pasta vazia, pra IA não carregar nada do projeto.
-  const pasta = join(tmpdir(), 'salao-ia');
+  const executavel = procurarClaude();
+  if (!executavel) throw new ErroDoGerador(NAO_CONFIGURADO, 'Claude Code não encontrado no PATH.');
+  // Pasta vazia, pra não carregar nada do projeto.
+  const pasta = join(tmpdir(), 'eventos-hotel');
   mkdirSync(pasta, { recursive: true });
   return new Promise((resolver, rejeitar) => {
-    const processo = spawn(acharClaude(), argumentos, {
+    const processo = spawn(executavel, argumentos, {
       cwd: pasta,
       env: ambienteSemApi(),
       signal: AbortSignal.any([sinal, AbortSignal.timeout(TEMPO_MAXIMO)]),
@@ -71,67 +69,73 @@ function rodar(argumentos: string[], entrada: string, sinal: AbortSignal): Promi
       erros = (erros + t).slice(-2000);
     });
     processo.on('error', (e) => {
-      if (e.name !== 'AbortError') rejeitar(new ErroDeIA(`Não consegui abrir o Claude Code: ${e.message}`));
-      else rejeitar(new ErroDeIA(sinal.aborted ? 'Geração cancelada.' : 'A IA passou de 5 minutos e foi interrompida.'));
+      if (e.name !== 'AbortError') rejeitar(new ErroDoGerador(FORA_DO_AR, `Não abriu o Claude Code: ${e.message}`));
+      else rejeitar(sinal.aborted ? new ErroDoGerador('Geração cancelada.') : new ErroDoGerador(DEMOROU));
     });
     // Com erro, o Claude Code ainda pode explicar o motivo na saída normal.
     processo.on('close', () => {
       if (saida.trim()) resolver(saida);
-      else rejeitar(new ErroDeIA(`O Claude Code não respondeu. ${erros.trim()}`));
+      else rejeitar(new ErroDoGerador(FORA_DO_AR, `O Claude Code não respondeu. ${erros.trim()}`));
     });
     processo.stdin.on('error', () => {});
     processo.stdin.end(entrada);
   });
 }
 
-function lerJson(texto: string): Record<string, unknown> {
-  try {
-    const valor: unknown = JSON.parse(texto);
-    if (valor && typeof valor === 'object' && !Array.isArray(valor)) return valor as Record<string, unknown>;
-  } catch {
-    // Cai no erro abaixo.
-  }
-  throw new ErroDeIA('O Claude Code respondeu num formato inesperado.');
+function lerObjeto(texto: string): Record<string, unknown> {
+  const valor = extrairJson(texto);
+  if (valor && typeof valor === 'object') return valor as Record<string, unknown>;
+  throw new ErroDoGerador(FORA_DO_AR, 'O Claude Code respondeu num formato inesperado.');
 }
+
+let loginConferidoEm = 0;
 
 /** Só deixa passar login de assinatura. Com chave de API, para antes de gastar. */
 export async function exigirAssinatura(sinal: AbortSignal): Promise<void> {
-  const status = lerJson(await rodar(['auth', 'status'], '', sinal));
-  if (status.loggedIn !== true) throw new ErroDeIA('O Claude Code está sem login. Rode "claude auth login" e entre com a sua assinatura.');
+  if (Date.now() - loginConferidoEm < VALIDADE_DO_LOGIN) return;
+  const status = lerObjeto(await rodar(['auth', 'status'], '', sinal));
+  if (status.loggedIn !== true) throw new ErroDoGerador(NAO_CONFIGURADO, 'Claude Code sem login. Rode: claude auth login');
   if (status.authMethod !== 'claude.ai' || status.apiProvider !== 'firstParty') {
-    throw new ErroDeIA('Bloqueado pra não gerar cobrança: o Claude Code não está usando o login da assinatura.');
+    throw new ErroDoGerador(NAO_CONFIGURADO, 'Bloqueado pra não gerar cobrança: o Claude Code não está com o login da assinatura.');
   }
+  loginConferidoEm = Date.now();
 }
 
 export function provedorClaude(nome: NomeModelo): Provedor {
-  return {
+  const provedor: Provedor = {
     nome: nome === 'haiku' ? 'Claude Haiku 5.5 (assinatura)' : 'Claude Sonnet 5.5 (assinatura)',
+    uso: { entrada: 0, saida: 0 },
     preparar: exigirAssinatura,
     async planejar(pedido, esquema, sinal) {
-      const resposta = lerJson(
+      // O formato vai no próprio pedido. A opção --json-schema faz uma rodada a mais e demora.
+      const texto = `${pedido}\n\n# Formato\nResponda só com um JSON que siga este esquema, sem nada antes ou depois:\n${JSON.stringify(esquema)}`;
+      const resposta = lerObjeto(
         await rodar(
           [
             '-p',
             '--model', MODELOS[nome],
-            '--effort', 'medium',
+            '--effort', 'low',
             '--tools', '', // sem acesso a arquivos, terminal ou internet
             '--strict-mcp-config',
             '--disable-slash-commands',
             '--setting-sources', '',
             '--no-session-persistence',
-            '--system-prompt', 'Você planeja salões de eventos. Siga as instruções do pedido e responda só no formato definido.',
+            '--system-prompt', 'Você planeja salões de eventos. Decida rápido, sem fazer contas de centímetro, e responda só com o JSON pedido.',
             '--output-format', 'json',
-            '--json-schema', JSON.stringify(esquema),
           ],
-          pedido,
+          texto,
           sinal,
         ),
       );
-      if (resposta.is_error === true || !resposta.structured_output) {
-        const motivo = typeof resposta.result === 'string' ? resposta.result.slice(0, 500) : 'sem detalhes';
-        throw new ErroDeIA(`A IA não conseguiu responder: ${motivo}`);
-      }
-      return resposta.structured_output;
+      const uso = resposta.usage as Record<string, unknown> | undefined;
+      const somar = (...nomes: string[]) => nomes.reduce((s, campo) => s + (Number(uso?.[campo]) || 0), 0);
+      provedor.uso!.entrada += somar('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens');
+      provedor.uso!.saida += somar('output_tokens');
+
+      const resultado = typeof resposta.result === 'string' ? resposta.result : '';
+      if (resposta.is_error === true) throw new ErroDoGerador(FORA_DO_AR, `Claude Code: ${resultado.slice(0, 300)}`);
+      return extrairJson(resultado);
     },
   };
+  return provedor;
 }

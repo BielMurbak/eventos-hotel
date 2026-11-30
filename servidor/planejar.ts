@@ -1,85 +1,72 @@
 import { z } from 'zod';
-import { conferir, expandirPlano } from '../compartilhado/conferencia.ts';
-import {
-  planoSchema,
-  type Conferencia,
-  type Evento,
-  type Item,
-  type Plano,
-  type Progresso,
-} from '../compartilhado/tipos.ts';
-import { montarPedido, type TentativaAnterior } from './pedido.ts';
-import { ErroDeIA, type Provedor } from './provedores/tipos.ts';
+import { arrumar, type Arrumacao } from '../compartilhado/arrumar.ts';
+import { montar } from '../compartilhado/montador.ts';
+import { planoSchema, type Evento, type Plano, type Progresso } from '../compartilhado/tipos.ts';
+import { montarPedido, type OpcoesDoPedido } from './pedido.ts';
+import { ErroDoGerador, type Provedor } from './provedores/tipos.ts';
 
-/** 1 ideia inicial + 2 correções. Segura o uso da assinatura e, depois, o custo da API. */
-export const MAX_TENTATIVAS = 3;
+/** 1 ideia e, só se o ajuste automático não resolver, mais 1. Segura o tempo e o custo. */
+export const MAX_TENTATIVAS = 2;
 
-const { $schema: _, ...ESQUEMA_PLANO } = z.toJSONSchema(planoSchema) as Record<string, unknown>;
+export const ESQUEMA_PLANO: object = (() => {
+  const { $schema: _, ...esquema } = z.toJSONSchema(planoSchema, { io: 'input' }) as Record<string, unknown>;
+  return esquema;
+})();
 
-const contarErros = (c: Conferencia) => c.problemas.filter((p) => p.nivel === 'erro').length;
+const contarErros = (a: Arrumacao) => a.conferencia.problemas.filter((p) => p.nivel === 'erro').length;
 
 export async function planejarEvento(
   evento: Evento,
-  travados: Item[],
+  opcoes: Omit<OpcoesDoPedido, 'anterior'>,
   provedor: Provedor,
   avisar: (p: Progresso) => void,
   sinal: AbortSignal,
 ): Promise<void> {
   const inicio = Date.now();
-  avisar({ tipo: 'etapa', mensagem: `Preparando ${provedor.nome}...` });
+  const { travados = [] } = opcoes;
+  avisar({ tipo: 'etapa', etapa: 'preparando' });
   await provedor.preparar(sinal);
 
-  let melhor: { plano: Plano; itens: Item[]; conferencia: Conferencia } | undefined;
-  let anterior: TentativaAnterior | undefined;
+  let melhor: (Arrumacao & { plano: Plano }) | undefined;
+  let anterior: OpcoesDoPedido['anterior'];
   let tentativas = 0;
 
   while (tentativas < MAX_TENTATIVAS) {
-    avisar({
-      tipo: 'etapa',
-      mensagem: anterior
-        ? `A IA está corrigindo ${anterior.problemas.filter((p) => p.nivel === 'erro').length} erro(s)...`
-        : 'A IA está analisando a sala e planejando...',
-    });
+    avisar({ tipo: 'etapa', etapa: tentativas > 0 ? 'refazendo' : 'planejando' });
     let resposta: unknown;
     try {
-      resposta = await provedor.planejar(await montarPedido(evento, travados, anterior), ESQUEMA_PLANO, sinal);
+      resposta = await provedor.planejar(await montarPedido(evento, { ...opcoes, anterior }), ESQUEMA_PLANO, sinal);
     } catch (e) {
-      // Se uma correção falhar, ainda dá pra mostrar o melhor layout até aqui.
+      // Se a segunda chamada falhar, ainda dá pra mostrar a primeira ideia.
       if (!melhor || sinal.aborted) throw e;
-      avisar({ tipo: 'etapa', mensagem: `A correção parou: ${e instanceof Error ? e.message : 'erro desconhecido'}` });
       break;
     }
     tentativas++;
     const lido = planoSchema.safeParse(resposta);
-    if (!lido.success) {
-      if (tentativas < MAX_TENTATIVAS) {
-        avisar({ tipo: 'etapa', mensagem: 'A resposta veio fora do formato. Pedindo de novo...' });
-        continue;
-      }
-      break;
-    }
+    if (!lido.success) continue;
 
-    avisar({ tipo: 'etapa', mensagem: 'Conferindo medidas, portas, estoque e caminhos...' });
     const plano = lido.data;
-    const { itens, problemas } = expandirPlano(plano, evento, travados);
-    const medido = conferir(evento, itens);
-    const conferencia: Conferencia = {
-      ...medido,
-      ok: medido.ok && problemas.length === 0,
-      problemas: [...problemas, ...medido.problemas],
-    };
-    avisar({ tipo: 'tentativa', numero: tentativas, plano, itens, conferencia });
+    const montados = montar(plano, evento, travados);
+    avisar({ tipo: 'previa', itens: montados });
+    avisar({ tipo: 'etapa', etapa: 'conferindo' });
+    // Deixa a prévia sair antes das contas mais pesadas.
+    await new Promise((r) => setTimeout(r, 0));
+    const pronto = arrumar(evento, montados);
+    if (pronto.ajustes.length > 0) avisar({ tipo: 'etapa', etapa: 'ajustando' });
 
-    if (!melhor || contarErros(conferencia) < contarErros(melhor.conferencia)) melhor = { plano, itens, conferencia };
-    if (conferencia.ok) break;
-    anterior = { plano, problemas: conferencia.problemas, lugares: conferencia.lugares };
+    if (!melhor || contarErros(pronto) < contarErros(melhor)) melhor = { ...pronto, plano };
+    if (pronto.conferencia.ok) break;
+    anterior = { plano, problemas: pronto.conferencia.problemas };
   }
 
-  if (!melhor) throw new ErroDeIA('A IA não respondeu no formato esperado.');
+  if (!melhor) throw new ErroDoGerador('Não consegui montar o layout desta vez. Tente de novo.', 'Resposta fora do formato.');
+  const { resumo, decisoes, avisos } = melhor.plano;
   avisar({
     tipo: 'fim',
-    ...melhor,
-    provedor: provedor.nome,
+    explicacao: { resumo, decisoes, avisos },
+    itens: melhor.itens,
+    conferencia: melhor.conferencia,
+    ajustes: melhor.ajustes,
     tentativas,
     segundos: Math.round((Date.now() - inicio) / 1000),
   });

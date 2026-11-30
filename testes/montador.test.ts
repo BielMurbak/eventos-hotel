@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { arrumar } from '../compartilhado/arrumar.ts';
+import { espacosLivres } from '../compartilhado/caminhos.ts';
+import { Cena, lugaresDoItem } from '../compartilhado/cena.ts';
+import { conferir } from '../compartilhado/conferencia.ts';
+import { area, contorno, dentroDoPoligono, limites } from '../compartilhado/geometria.ts';
+import { aplicarSugestoes, eventoExemplo } from '../compartilhado/padroes.ts';
+import { medidasIniciais, MODELOS_DE_SALA } from '../compartilhado/salas.ts';
+import { montar } from '../compartilhado/montador.ts';
+import type { AreaPlanejada, Evento, Item, Plano, TipoEvento } from '../compartilhado/tipos.ts';
+
+function evento(sala: string, tipo: TipoEvento, lugares: number, medidas: Record<string, number> = {}): Evento {
+  const modelo = MODELOS_DE_SALA.find((m) => m.id === sala)!;
+  const e = eventoExemplo();
+  e.tipo = tipo;
+  e.pessoas = Math.max(1, lugares);
+  e.lugaresSentados = lugares;
+  e.sala.pontos = modelo.desenhar({ ...medidasIniciais(modelo), ...medidas });
+  e.portas = [{ id: 'p1', nome: 'Entrada', parede: e.sala.pontos.length - 1, posicao: 2, largura: 1.2, livre: 1.2 }];
+  e.fixos = [];
+  e.moveis = aplicarSugestoes(e.moveis, tipo).map((m) => ({ ...m, obrigatorio: 0 }));
+  return e;
+}
+
+function planoDeUmaArea(e: Evento, resto: Partial<AreaPlanejada>, foco?: string): Plano {
+  const b = limites(contorno(e.sala.pontos));
+  return {
+    resumo: '',
+    decisoes: [],
+    avisos: [],
+    estruturas: foco ? [{ movelId: foco, onde: 'parede', parede: 1, posicao: 0.5 }] : [],
+    areas: [
+      { nome: 'Público', arranjo: 'mesas', movelId: 'redonda', lugares: e.lugaresSentados, ...b, y0: b.y0 + (foco ? 3 : 0), ...resto },
+    ],
+  };
+}
+
+const erros = (e: Evento, itens: Item[]) =>
+  conferir(e, itens)
+    .problemas.filter((p) => p.nivel === 'erro')
+    .map((p) => p.mensagem);
+
+describe('montador', () => {
+  const casos: [string, string, TipoEvento, number, Partial<AreaPlanejada>, string?][] = [
+    ['banquete num retângulo', 'retangular', 'banquete', 60, {}, 'palco'],
+    ['banquete no salão com diagonais', 'funil', 'banquete', 80, {}, 'palco'],
+    ['banquete em L', 'l', 'banquete', 80, {}, 'palco'],
+    ['anéis no salão redondo', 'redondo', 'casamento', 50, { arranjo: 'circulo', cadeiras: 8 }],
+    ['auditório num retângulo', 'retangular', 'auditorio', 100, { arranjo: 'fileiras', movelId: 'cadeira', blocos: 2 }, 'palco'],
+    ['auditório em leque', 'leque', 'auditorio', 100, { arranjo: 'fileiras', movelId: 'cadeira', blocos: 3 }, 'palco'],
+    ['curso num retângulo', 'retangular', 'escolar', 30, { arranjo: 'escolar', movelId: 'retangular', cadeiras: 2 }, 'telao'],
+    ['espinha de peixe', 'retangular', 'espinha_de_peixe', 24, { arranjo: 'espinha', movelId: 'retangular', cadeiras: 2 }, 'telao'],
+    ['U', 'retangular', 'formato_u', 18, { arranjo: 'u', movelId: 'retangular', cadeiras: 2 }, 'telao'],
+    ['mesa única', 'retangular', 'mesa_unica', 16, { arranjo: 'mesa_unica', movelId: 'retangular' }],
+    ['café com mesas quadradas', 'chanfrado', 'cafe', 60, { movelId: 'quadrada' }],
+    ['meia-lua', 'retangular', 'meia_lua', 30, { cadeiras: 5 }, 'palco'],
+    ['ponta arredondada', 'arredondado', 'banquete', 50, {}],
+    ['salão em T', 't', 'banquete', 60, {}],
+  ];
+
+  it.each(casos)('monta sem erro: %s', (_, sala, tipo, lugares, resto, foco) => {
+    const e = evento(sala, tipo, lugares);
+    const itens = montar(planoDeUmaArea(e, resto, foco), e);
+    expect(erros(e, itens)).toEqual([]);
+    expect(conferir(e, itens).lugares).toBe(lugares);
+  });
+
+  it('coloca estandes sem cadeira pela quantidade', () => {
+    const e = evento('retangular', 'feira', 0);
+    const itens = montar(planoDeUmaArea(e, { movelId: 'estande', quantidade: 6, lugares: 0 }), e);
+    expect(itens).toHaveLength(6);
+    expect(erros(e, itens)).toEqual([]);
+  });
+
+  it('completa os lugares mesmo quando a área veio pequena demais', () => {
+    const e = evento('retangular', 'banquete', 50);
+    const itens = montar(planoDeUmaArea(e, { x0: 5, y0: 4, x1: 9, y1: 8 }), e);
+    expect(conferir(e, itens).lugares).toBe(50);
+  });
+
+  it('mantém os itens travados e não passa do total', () => {
+    const e = evento('retangular', 'banquete', 30);
+    const travado: Item = { id: 'item-1', rotulo: 'M1', grupo: '', movelId: 'redonda', x: 7.5, y: 5, rotacao: 0, cadeiras: 10, lado: 'volta', travado: true };
+    const itens = montar(planoDeUmaArea(e, { lugares: 20 }), e, [travado]);
+    expect(itens).toContainEqual(travado);
+    expect(conferir(e, itens).lugares).toBe(30);
+    expect(new Set(itens.map((i) => i.id)).size).toBe(itens.length);
+    expect(new Set(itens.map((i) => i.rotulo)).size).toBe(itens.length);
+    expect(erros(e, itens)).toEqual([]);
+  });
+
+  it('deixa o corredor livre entre as portas', () => {
+    const e = evento('retangular', 'banquete', 60, { l: 16, p: 12 });
+    e.portas.push({ id: 'p2', nome: 'Cozinha', parede: 1, posicao: 6, largura: 1, livre: 1.2 });
+    expect(erros(e, montar(planoDeUmaArea(e, {}), e))).toEqual([]);
+  });
+
+  it('coloca a estrutura obrigatória que o plano esqueceu', () => {
+    const e = evento('retangular', 'banquete', 20);
+    e.moveis.find((m) => m.id === 'buffet')!.obrigatorio = 2;
+    const itens = montar(planoDeUmaArea(e, {}), e);
+    expect(itens.filter((i) => i.movelId === 'buffet').map((i) => i.rotulo)).toEqual(['Buffet', 'Buffet 2']);
+    expect(erros(e, itens)).toEqual([]);
+  });
+
+  it('encosta a estrutura na diagonal, virada pra dentro', () => {
+    const e = evento('funil', 'banquete', 0);
+    const plano = { ...planoDeUmaArea(e, {}), areas: [], estruturas: [{ movelId: 'buffet', onde: 'parede' as const, parede: 2, posicao: 0.5 }] };
+    const [buffet] = montar(plano, e);
+    expect(Math.abs(buffet!.rotacao % 90)).toBeGreaterThan(5);
+    expect(dentroDoPoligono(buffet!, contorno(e.sala.pontos))).toBe(true);
+    expect(erros(e, [buffet!])).toEqual([]);
+  });
+
+  it('não quebra com plano sem sentido', () => {
+    const e = evento('retangular', 'banquete', 20);
+    const plano = planoDeUmaArea(e, { movelId: 'nave', x0: 999, x1: -999 });
+    plano.estruturas.push({ movelId: 'palco', onde: 'parede', parede: 99, posicao: 7 }, { movelId: 'redonda', onde: 'ponto', x: 1, y: 1 });
+    expect(montar(plano, e).map((i) => i.movelId)).toEqual(['palco']);
+  });
+});
+
+describe('arrumar', () => {
+  const mesa = (id: string, x: number, y: number, extra: Partial<Item> = {}): Item => ({
+    id, rotulo: id, grupo: '', movelId: 'redonda', x, y, rotacao: 0, cadeiras: 10, lado: 'volta', travado: false, ...extra,
+  });
+
+  it('separa mesas coladas e tira da parede', () => {
+    const e = evento('retangular', 'banquete', 30);
+    const r = arrumar(e, [mesa('A', 1, 3), mesa('B', 6, 4), mesa('C', 7, 4)]);
+    expect(r.conferencia.ok).toBe(true);
+    expect(r.ajustes.length).toBeGreaterThan(0);
+  });
+
+  it('não mexe em item travado', () => {
+    const e = evento('retangular', 'banquete', 20);
+    const travada = mesa('A', 6, 4, { travado: true });
+    const r = arrumar(e, [travada, mesa('B', 7, 4)]);
+    expect(r.itens).toContainEqual(travada);
+    expect(r.conferencia.ok).toBe(true);
+  });
+
+  it('coloca mais mesas quando faltam lugares', () => {
+    const e = evento('retangular', 'banquete', 40);
+    const r = arrumar(e, [mesa('A', 3, 3)]);
+    expect(r.conferencia).toMatchObject({ ok: true, lugares: 40 });
+  });
+
+  it('não inventa que resolveu quando não cabe', () => {
+    const e = evento('retangular', 'banquete', 200, { l: 6, p: 5 });
+    const r = arrumar(e, [mesa('A', 3, 2.5)]);
+    expect(r.conferencia.ok).toBe(false);
+  });
+});
+
+describe('modelos de salão', () => {
+  it.each(MODELOS_DE_SALA.map((m) => [m.nome, m] as const))('%s tem um desenho válido', (_, modelo) => {
+    const sala = contorno(modelo.desenhar(medidasIniciais(modelo)));
+    expect(area(sala)).toBeGreaterThan(60);
+    const b = limites(sala);
+    expect(b.x0).toBeGreaterThanOrEqual(-0.01);
+    expect(b.y0).toBeGreaterThanOrEqual(-0.01);
+  });
+
+  it('o redondo tem mesmo a área de um círculo', () => {
+    const redondo = MODELOS_DE_SALA.find((m) => m.id === 'redondo')!;
+    expect(area(contorno(redondo.desenhar({ d: 14 }))) / (Math.PI * 49)).toBeCloseTo(1, 1);
+  });
+
+  it('acha os espaços vazios do salão em L sem sair dele', () => {
+    const sala = contorno(eventoExemplo().sala.pontos);
+    const espacos = espacosLivres(sala, []);
+    expect(espacos.length).toBeGreaterThan(1);
+    for (const r of espacos) {
+      expect(dentroDoPoligono({ x: r.x0 + 0.1, y: r.y0 + 0.1 }, sala)).toBe(true);
+      expect(dentroDoPoligono({ x: r.x1 - 0.1, y: r.y1 - 0.1 }, sala)).toBe(true);
+    }
+  });
+});
+
+it('a cena conta os lugares de mesas e de cadeiras soltas', () => {
+  const e = evento('retangular', 'banquete', 0);
+  const cena = new Cena(e);
+  const cadeira: Item = { id: 'c', rotulo: 'C1', grupo: '', movelId: 'cadeira', x: 1, y: 1, rotacao: 0, cadeiras: 0, lado: 'nenhum', travado: false };
+  expect(lugaresDoItem(cadeira, cena.movel('cadeira')!)).toHaveLength(1);
+  expect(lugaresDoItem({ ...cadeira, movelId: 'quadrada', cadeiras: 4, lado: 'volta' }, cena.movel('quadrada')!)).toHaveLength(4);
+});

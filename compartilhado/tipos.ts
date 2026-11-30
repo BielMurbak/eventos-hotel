@@ -1,46 +1,66 @@
 import { z } from 'zod';
 
 /**
- * Convenção usada em todo o projeto (tela, servidor e IA):
+ * Convenção usada em todo o projeto (tela, servidor e gerador):
  * - medidas em metros;
  * - origem (0,0) no canto superior esquerdo, x cresce pra direita e y pra baixo;
  * - x,y de um item são sempre o CENTRO dele;
  * - rotação em graus, no sentido horário.
+ *
+ * Os campos com `.default()` deixam abrir arquivos salvos em versões antigas.
  */
 
 const metros = z.number().finite().min(-200).max(200);
 const tamanho = z.number().finite().positive().max(100);
+const graus = z.number().finite().min(-3600).max(3600);
 const texto = (max: number) => z.string().trim().max(max);
 
-export const pontoSchema = z.object({ x: metros, y: metros });
+export interface Ponto {
+  x: number;
+  y: number;
+}
+
+export const cantoSchema = z.object({
+  x: metros,
+  y: metros,
+  /** Quanto a parede que começa neste canto estufa pra fora (+) ou pra dentro (-). 0 = reta. */
+  curva: z.number().finite().min(-50).max(50).default(0),
+});
 
 export const portaSchema = z.object({
-  id: texto(40).min(1),
+  id: texto(60).min(1),
   nome: texto(60),
-  /** Parede i liga o ponto i ao ponto i+1 da sala. */
+  /** A parede i liga o canto i ao canto i+1. */
   parede: z.number().int().min(0).max(39),
-  /** Distância do começo da parede até o CENTRO da porta. */
-  posicao: z.number().finite().min(0).max(200),
+  /** Distância, andando pela parede, do começo dela até o CENTRO da porta. */
+  posicao: z.number().finite().min(0).max(300),
   largura: tamanho,
   /** Quanto precisa ficar livre pra dentro da sala. */
   livre: z.number().finite().min(0).max(10),
 });
 
 export const fixoSchema = z.object({
-  id: texto(40).min(1),
+  id: texto(60).min(1),
   nome: texto(60),
   x: metros,
   y: metros,
   largura: tamanho,
   profundidade: tamanho,
+  rotacao: graus.default(0),
+  redondo: z.boolean().default(false),
+  /** Pilares e paredes tapam a visão; um balcão baixo, não. */
+  tapaVisao: z.boolean().default(true),
 });
 
 export const CATEGORIAS = ['mesa_redonda', 'mesa_retangular', 'cadeira', 'estrutura'] as const;
+/** Pra que serve a estrutura. As checagens de visão e de fila usam isto. */
+export const PAPEIS = ['nenhum', 'foco', 'comida', 'pista'] as const;
 
 export const movelSchema = z.object({
-  id: texto(40).min(1),
+  id: texto(60).min(1),
   nome: texto(60),
   categoria: z.enum(CATEGORIAS),
+  papel: z.enum(PAPEIS).default('nenhum'),
   largura: tamanho,
   profundidade: tamanho,
   /** Máximo de cadeiras por mesa (0 pra cadeira e estrutura). */
@@ -52,7 +72,19 @@ export const movelSchema = z.object({
   obrigatorio: z.number().int().min(0).max(50),
 });
 
-export const TIPOS_EVENTO = ['banquete', 'auditorio', 'escolar', 'formato_u', 'coquetel'] as const;
+export const TIPOS_EVENTO = [
+  'banquete',
+  'casamento',
+  'cafe',
+  'coquetel',
+  'auditorio',
+  'meia_lua',
+  'escolar',
+  'espinha_de_peixe',
+  'formato_u',
+  'mesa_unica',
+  'feira',
+] as const;
 
 export const regrasSchema = z.object({
   /** Passagem mínima entre conjuntos de mesa, já contando as cadeiras ocupadas. */
@@ -61,16 +93,32 @@ export const regrasSchema = z.object({
   corredorPrincipal: z.number().finite().min(0.4).max(5),
   /** Espaço que uma cadeira ocupada toma a partir da borda da mesa. */
   espacoCadeira: z.number().finite().min(0.3).max(1.5),
+  /** Distância mínima entre o palco ou telão e quem está sentado. */
+  distanciaFoco: z.number().finite().min(0).max(10).default(1.5),
+  /** Máximo de cadeiras lado a lado, sem corredor no meio. */
+  cadeirasSeguidas: z.number().int().min(2).max(50).default(12),
+  /** Quantos lugares precisam ter caminho largo até uma porta. */
+  lugaresAcessiveis: z.number().int().min(0).max(200).default(0),
 });
 
 export const eventoSchema = z
   .object({
     nome: texto(100).min(1, 'Dê um nome ao evento'),
     tipo: z.enum(TIPOS_EVENTO),
+    data: texto(10).default(''),
+    /** Horário em que a montagem precisa estar pronta. */
+    horario: texto(5).default(''),
     pessoas: z.number().int().min(1).max(3000),
     lugaresSentados: z.number().int().min(0).max(3000),
     pedido: texto(2000),
-    sala: z.object({ nome: texto(100), pontos: z.array(pontoSchema).min(3).max(40) }),
+    /** Recado que sai na folha da equipe. */
+    recado: texto(1000).default(''),
+    sala: z.object({
+      nome: texto(100),
+      pontos: z.array(cantoSchema).min(3).max(40),
+      /** Lotação autorizada do salão. 0 = não informada. */
+      lotacao: z.number().int().min(0).max(20000).default(0),
+    }),
     portas: z.array(portaSchema).max(20),
     fixos: z.array(fixoSchema).max(60),
     moveis: z.array(movelSchema).min(1).max(40),
@@ -88,60 +136,100 @@ export const eventoSchema = z
     }
   });
 
-export const LADOS = ['volta', 'cima', 'baixo', 'cima_e_baixo', 'nenhum'] as const;
+export const LADOS = ['volta', 'meia_lua', 'cima', 'baixo', 'cima_e_baixo', 'nenhum'] as const;
 
 /** Um item já posicionado no salão. */
 export const itemSchema = z.object({
   id: texto(60).min(1),
   rotulo: texto(80),
-  movelId: texto(40),
+  /** Itens que nasceram juntos (uma fileira, um bloco). Vazio = avulso. */
+  grupo: texto(80).default(''),
+  movelId: texto(60),
   x: metros,
   y: metros,
-  rotacao: z.number().finite(),
+  rotacao: graus,
   cadeiras: z.number().int().min(0).max(40),
   lado: z.enum(LADOS),
   travado: z.boolean(),
 });
 
-/**
- * O que a IA devolve. Ela decide onde fica cada conjunto. Um conjunto é uma
- * grade de itens iguais (ou um item só, com 1 coluna e 1 linha).
- */
-export const conjuntoSchema = z.object({
-  nome: z.string(),
+export const ARRANJOS = ['mesas', 'fileiras', 'escolar', 'espinha', 'u', 'mesa_unica', 'circulo'] as const;
+
+/** Onde vai um palco, buffet ou pista. O sistema calcula o ponto exato. */
+export const estruturaPlanejadaSchema = z.object({
   movelId: z.string(),
-  x: z.number(),
-  y: z.number(),
-  rotacao: z.number(),
-  colunas: z.number().int(),
-  linhas: z.number().int(),
-  espacoX: z.number(),
-  espacoY: z.number(),
-  cadeiras: z.number().int(),
-  lado: z.enum(LADOS),
+  onde: z.enum(['parede', 'frente_do_foco', 'ponto']),
+  /** Número da parede, começando em 1. */
+  parede: z.number().int().optional(),
+  /** Posição ao longo da parede: 0 = começo, 0.5 = meio, 1 = fim. */
+  posicao: z.number().optional(),
+  x: z.number().optional(),
+  y: z.number().optional(),
 });
 
+/** Um pedaço do salão e o que vai nele. O sistema arruma os móveis lá dentro. */
+export const areaPlanejadaSchema = z.object({
+  nome: z.string(),
+  arranjo: z.enum(ARRANJOS),
+  movelId: z.string(),
+  x0: z.number(),
+  y0: z.number(),
+  x1: z.number(),
+  y1: z.number(),
+  /** Quantos lugares esta área precisa ter. */
+  lugares: z.number().int(),
+  /** Quantos móveis colocar, quando eles não têm cadeira (bistrô, estande). */
+  quantidade: z.number().int().optional(),
+  /** Cadeiras por mesa. */
+  cadeiras: z.number().int().optional(),
+  /** Blocos separados por corredor (fileiras, escolar). */
+  blocos: z.number().int().optional(),
+  /** Pra onde as pessoas olham, em graus (0 = cima). Sem isto, olham pro foco. */
+  olhar: z.number().optional(),
+});
+
+/** O que o gerador devolve: as decisões, sem as contas de centímetro. */
 export const planoSchema = z.object({
-  estrategia: z.string(),
+  resumo: z.string(),
   decisoes: z.array(z.string()),
-  conjuntos: z.array(conjuntoSchema),
+  estruturas: z.array(estruturaPlanejadaSchema),
+  areas: z.array(areaPlanejadaSchema),
   avisos: z.array(z.string()),
 });
 
-export type Ponto = z.infer<typeof pontoSchema>;
+/** A explicação que aparece pra equipe do hotel. */
+export const explicacaoSchema = z.object({
+  resumo: z.string(),
+  decisoes: z.array(z.string()),
+  avisos: z.array(z.string()),
+});
+
+/** Um evento com o layout, como fica salvo no navegador e nos arquivos. */
+export const layoutSchema = z.object({
+  nome: z.string(),
+  evento: eventoSchema,
+  explicacao: explicacaoSchema.nullable().default(null),
+  itens: z.array(itemSchema).max(3000),
+});
+
+export type Canto = z.infer<typeof cantoSchema>;
 export type Porta = z.infer<typeof portaSchema>;
 export type Fixo = z.infer<typeof fixoSchema>;
 export type Movel = z.infer<typeof movelSchema>;
 export type Evento = z.infer<typeof eventoSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type Lado = (typeof LADOS)[number];
+export type EstruturaPlanejada = z.infer<typeof estruturaPlanejadaSchema>;
+export type AreaPlanejada = z.infer<typeof areaPlanejadaSchema>;
+export type Explicacao = z.infer<typeof explicacaoSchema>;
 export type Plano = z.infer<typeof planoSchema>;
+export type Layout = z.infer<typeof layoutSchema>;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 
 export interface Problema {
   nivel: 'erro' | 'aviso';
   mensagem: string;
-  /** Itens envolvidos, pra tela pintar de vermelho. */
+  /** Itens envolvidos, pra tela destacar. */
   itens: string[];
 }
 
@@ -149,11 +237,15 @@ export interface Conferencia {
   ok: boolean;
   lugares: number;
   problemas: Problema[];
+  /** Tudo que foi checado, pra tela mostrar o que passou e o que não passou. */
+  checagens: { nome: string; situacao: 'ok' | 'aviso' | 'erro' }[];
 }
 
-/** Mensagens que o servidor manda enquanto a IA trabalha (uma por linha). */
+export type Etapa = 'preparando' | 'planejando' | 'conferindo' | 'ajustando' | 'refazendo';
+
+/** Mensagens que o servidor manda durante a geração (uma por linha). */
 export type Progresso =
-  | { tipo: 'etapa'; mensagem: string }
-  | { tipo: 'tentativa'; numero: number; plano: Plano; itens: Item[]; conferencia: Conferencia }
-  | { tipo: 'fim'; plano: Plano; itens: Item[]; conferencia: Conferencia; provedor: string; tentativas: number; segundos: number }
+  | { tipo: 'etapa'; etapa: Etapa }
+  | { tipo: 'previa'; itens: Item[] }
+  | { tipo: 'fim'; explicacao: Explicacao; itens: Item[]; conferencia: Conferencia; tentativas: number; ajustes: string[]; segundos: number }
   | { tipo: 'falha'; mensagem: string };

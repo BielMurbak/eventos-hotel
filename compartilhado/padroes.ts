@@ -1,48 +1,121 @@
-import type { Evento, Movel, TipoEvento } from './tipos.ts';
+import type { Canto, Evento, Movel, TipoEvento } from './tipos.ts';
 
 export const NOMES_TIPO: Record<TipoEvento, string> = {
-  banquete: 'Banquete / jantar',
-  auditorio: 'Auditório / palestra',
-  escolar: 'Escolar / curso',
-  formato_u: 'Formato em U / reunião',
+  banquete: 'Banquete ou jantar',
+  casamento: 'Casamento ou festa',
+  cafe: 'Café da manhã ou almoço',
   coquetel: 'Coquetel',
+  auditorio: 'Auditório ou palestra',
+  meia_lua: 'Meia-lua',
+  escolar: 'Escolar ou curso',
+  espinha_de_peixe: 'Espinha de peixe',
+  formato_u: 'Formato em U',
+  mesa_unica: 'Mesa única',
+  feira: 'Feira ou exposição',
 };
+
+export const DESCRICOES_TIPO: Record<TipoEvento, string> = {
+  banquete: 'Mesas redondas, boas pra servir jantar.',
+  casamento: 'Mesas redondas em volta da pista, com a mesa principal em destaque.',
+  cafe: 'Mesas pequenas e buffet fácil de alcançar.',
+  coquetel: 'A maioria em pé, com bistrôs e bar.',
+  auditorio: 'Cadeiras em fileiras, viradas pro palco.',
+  meia_lua: 'Mesas redondas com cadeiras só de um lado. Ninguém fica de costas pro palco.',
+  escolar: 'Mesas em fileiras, pra quem vai escrever ou usar notebook.',
+  espinha_de_peixe: 'Como o escolar, com as mesas inclinadas pro palco.',
+  formato_u: 'Todo mundo se vê, e a abertura fica virada pra apresentação.',
+  mesa_unica: 'Uma mesa grande pra reunião ou jantar pequeno.',
+  feira: 'Estandes com corredores largos entre eles.',
+};
+
+/** Referência de conforto, em m² por pessoa. Não é norma nem lotação oficial. */
+export const ESPACO_POR_PESSOA: Record<TipoEvento, number> = {
+  banquete: 1.3,
+  casamento: 1.5,
+  cafe: 1.4,
+  coquetel: 0.9,
+  auditorio: 0.9,
+  meia_lua: 1.6,
+  escolar: 1.6,
+  espinha_de_peixe: 1.8,
+  formato_u: 2.4,
+  mesa_unica: 2,
+  feira: 2,
+};
+
+/** O que cada tipo de evento costuma precisar. Dá pra mudar tudo no cadastro. */
+export const SUGESTOES: Record<TipoEvento, Record<string, number>> = {
+  banquete: { palco: 1, buffet: 1 },
+  casamento: { noivos: 1, pista: 1, bolo: 1, buffet: 1 },
+  cafe: { buffet: 2 },
+  coquetel: { bar: 1, bistro: 8 },
+  auditorio: { palco: 1 },
+  meia_lua: { palco: 1 },
+  escolar: { telao: 1 },
+  espinha_de_peixe: { telao: 1 },
+  formato_u: { telao: 1 },
+  mesa_unica: { telao: 1 },
+  feira: { estande: 8 },
+};
+
+type MovelCurto = Pick<Movel, 'id' | 'nome' | 'categoria' | 'largura' | 'profundidade' | 'estoque'> & Partial<Movel>;
+const movel = (dados: MovelCurto): Movel => ({ papel: 'nenhum', lugares: 0, circulavel: false, obrigatorio: 0, ...dados });
 
 /** Medidas de exemplo. Troque pelas do hotel. */
 export const MOVEIS_PADRAO: Movel[] = [
-  { id: 'redonda', nome: 'Mesa redonda 1,80', categoria: 'mesa_redonda', largura: 1.8, profundidade: 1.8, lugares: 10, estoque: 20, circulavel: false, obrigatorio: 0 },
-  { id: 'retangular', nome: 'Mesa retangular 1,80 x 0,60', categoria: 'mesa_retangular', largura: 1.8, profundidade: 0.6, lugares: 6, estoque: 40, circulavel: false, obrigatorio: 0 },
-  { id: 'cadeira', nome: 'Cadeira', categoria: 'cadeira', largura: 0.5, profundidade: 0.5, lugares: 0, estoque: 250, circulavel: false, obrigatorio: 0 },
-  { id: 'palco', nome: 'Palco', categoria: 'estrutura', largura: 4, profundidade: 2, lugares: 0, estoque: 1, circulavel: false, obrigatorio: 1 },
-  { id: 'buffet', nome: 'Buffet', categoria: 'estrutura', largura: 3, profundidade: 0.8, lugares: 0, estoque: 2, circulavel: false, obrigatorio: 0 },
-  { id: 'pista', nome: 'Pista de dança', categoria: 'estrutura', largura: 4, profundidade: 3, lugares: 0, estoque: 1, circulavel: true, obrigatorio: 0 },
+  movel({ id: 'redonda', nome: 'Mesa redonda 1,80', categoria: 'mesa_redonda', largura: 1.8, profundidade: 1.8, lugares: 10, estoque: 20 }),
+  movel({ id: 'retangular', nome: 'Mesa retangular 1,80 x 0,60', categoria: 'mesa_retangular', largura: 1.8, profundidade: 0.6, lugares: 8, estoque: 40 }),
+  movel({ id: 'quadrada', nome: 'Mesa quadrada 0,80', categoria: 'mesa_retangular', largura: 0.8, profundidade: 0.8, lugares: 4, estoque: 30 }),
+  movel({ id: 'bistro', nome: 'Mesa bistrô alta', categoria: 'mesa_redonda', largura: 0.6, profundidade: 0.6, estoque: 15 }),
+  movel({ id: 'cadeira', nome: 'Cadeira', categoria: 'cadeira', largura: 0.5, profundidade: 0.5, estoque: 250 }),
+  movel({ id: 'palco', nome: 'Palco', categoria: 'estrutura', papel: 'foco', largura: 4, profundidade: 2, estoque: 1 }),
+  movel({ id: 'telao', nome: 'Telão', categoria: 'estrutura', papel: 'foco', largura: 2.5, profundidade: 0.4, estoque: 1 }),
+  movel({ id: 'noivos', nome: 'Mesa principal', categoria: 'estrutura', papel: 'foco', largura: 2.4, profundidade: 1.2, estoque: 1 }),
+  movel({ id: 'pista', nome: 'Pista de dança', categoria: 'estrutura', papel: 'pista', largura: 4, profundidade: 3, estoque: 1, circulavel: true }),
+  movel({ id: 'buffet', nome: 'Buffet', categoria: 'estrutura', papel: 'comida', largura: 3, profundidade: 0.8, estoque: 2 }),
+  movel({ id: 'bar', nome: 'Bar', categoria: 'estrutura', papel: 'comida', largura: 2.5, profundidade: 1.2, estoque: 1 }),
+  movel({ id: 'bolo', nome: 'Mesa do bolo', categoria: 'estrutura', largura: 1.2, profundidade: 0.8, estoque: 1 }),
+  movel({ id: 'estande', nome: 'Estande 2 x 2', categoria: 'estrutura', largura: 2, profundidade: 2, estoque: 12 }),
 ];
+
+/** Ajusta os itens obrigatórios pro tipo de evento. */
+export function aplicarSugestoes(moveis: Movel[], tipo: TipoEvento): Movel[] {
+  const sugeridos = SUGESTOES[tipo];
+  return moveis.map((m) => ({ ...m, obrigatorio: Math.min(m.estoque, sugeridos[m.id] ?? 0) }));
+}
+
+const reto = (x: number, y: number): Canto => ({ x, y, curva: 0 });
 
 export function eventoExemplo(): Evento {
   return {
     nome: 'Jantar de confraternização',
     tipo: 'banquete',
+    data: '',
+    horario: '',
     pessoas: 80,
     lugaresSentados: 80,
-    pedido:
-      'Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.',
+    pedido: 'Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.',
+    recado: '',
     sala: {
       nome: 'Salão em L',
-      pontos: [
-        { x: 0, y: 0 },
-        { x: 18, y: 0 },
-        { x: 18, y: 9 },
-        { x: 12, y: 9 },
-        { x: 12, y: 15 },
-        { x: 0, y: 15 },
-      ],
+      pontos: [reto(0, 0), reto(18, 0), reto(18, 9), reto(12, 9), reto(12, 15), reto(0, 15)],
+      lotacao: 0,
     },
     portas: [
       { id: 'porta-1', nome: 'Entrada principal', parede: 4, posicao: 6, largura: 1.8, livre: 1.5 },
       { id: 'porta-2', nome: 'Serviço / cozinha', parede: 1, posicao: 6.5, largura: 1, livre: 1.2 },
     ],
-    fixos: [{ id: 'fixo-1', nome: 'Pilar', x: 12, y: 5, largura: 0.5, profundidade: 0.5 }],
-    moveis: structuredClone(MOVEIS_PADRAO),
-    regras: { corredor: 0.6, corredorPrincipal: 1.2, espacoCadeira: 0.5 },
+    fixos: [
+      { id: 'fixo-1', nome: 'Pilar', x: 12, y: 5, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true },
+    ],
+    moveis: aplicarSugestoes(MOVEIS_PADRAO, 'banquete'),
+    regras: {
+      corredor: 0.6,
+      corredorPrincipal: 1.2,
+      espacoCadeira: 0.5,
+      distanciaFoco: 1.5,
+      cadeirasSeguidas: 12,
+      lugaresAcessiveis: 2,
+    },
   };
 }

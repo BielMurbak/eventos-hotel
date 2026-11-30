@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { ErroDeIA, type Provedor } from './tipos.ts';
+import { ErroDoGerador, type Provedor } from './tipos.ts';
 
 const PASTA = fileURLToPath(new URL('../../pedidos/', import.meta.url));
 const TEMPO_MAXIMO = 15 * 60_000;
@@ -27,7 +27,7 @@ export function provedorConversa(): Provedor {
       );
       const limite = Date.now() + TEMPO_MAXIMO;
       while (Date.now() < limite) {
-        if (sinal.aborted) throw new ErroDeIA('Geração cancelada.');
+        if (sinal.aborted) throw new ErroDoGerador('Geração cancelada.');
         try {
           return JSON.parse(await readFile(resposta, 'utf8'));
         } catch {
@@ -35,7 +35,7 @@ export function provedorConversa(): Provedor {
         }
         await esperar(1000);
       }
-      throw new ErroDeIA('Ninguém respondeu o pedido em 15 minutos.');
+      throw new ErroDoGerador('Ninguém respondeu o pedido em 15 minutos.');
     },
   };
 }

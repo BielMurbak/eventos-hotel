@@ -1,0 +1,94 @@
+import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
+import { conferir } from './conferencia.ts';
+import { limites } from './geometria.ts';
+import { equilibrarLugares, numerar } from './montador.ts';
+import type { Conferencia, Evento, Item } from './tipos.ts';
+
+const TEMPO_MAXIMO = 2500;
+
+const contarErros = (c: Conferencia) => c.problemas.filter((p) => p.nivel === 'erro').length;
+const medida = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+
+export interface Arrumacao {
+  itens: Item[];
+  conferencia: Conferencia;
+  /** O que mudou, em frases curtas. */
+  ajustes: string[];
+}
+
+/**
+ * Conserta sozinho o que dá: empurra móveis, acerta cadeiras e completa lugares.
+ * Só aceita uma mudança se ela diminuir os erros. Não mexe em item travado.
+ */
+export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
+  const fim = Date.now() + TEMPO_MAXIMO;
+  let atual: Arrumacao = { itens: originais, conferencia: conferir(evento, originais), ajustes: [] };
+  const tentar = (itens: Item[], ajuste: string): boolean => {
+    const conferencia = conferir(evento, itens);
+    if (contarErros(conferencia) >= contarErros(atual.conferencia)) return false;
+    atual = { itens, conferencia, ajustes: [...atual.ajustes, ajuste] };
+    return true;
+  };
+  if (atual.conferencia.ok) return atual;
+
+  tentar(equilibrarLugares(atual.itens, evento), 'Acertei o número de cadeiras nas mesas.');
+
+  // Empurra, um por vez, os itens com erro de posição.
+  const naoDeu = new Set<string>();
+  while (Date.now() < fim && !atual.conferencia.ok) {
+    const comErro = atual.conferencia.problemas.filter((p) => p.nivel === 'erro').flatMap((p) => p.itens);
+    const id = comErro.find((x) => !naoDeu.has(x) && !atual.itens.find((i) => i.id === x)?.travado);
+    if (!id) break;
+    const item = atual.itens.find((i) => i.id === id);
+    const cena = new Cena(evento, atual.itens.filter((i) => i.id !== id));
+    const novo = item && cena.acharPerto(item, 2.5);
+    const mudou = novo && novo !== item && tentar(
+      atual.itens.map((i) => (i.id === id ? novo : i)),
+      `Movi ${novo.rotulo} ${medida(Math.hypot(novo.x - item.x, novo.y - item.y))}.`,
+    );
+    // Um item pode ser ajustado mais de uma vez, mas só enquanto os erros diminuírem.
+    if (!mudou) naoDeu.add(id);
+  }
+
+  const comMais = completarMesas(evento, atual.itens, fim);
+  if (comMais.length > atual.itens.length) {
+    tentar(comMais, `Coloquei mais ${comMais.length - atual.itens.length} mesa(s) pra completar os lugares.`);
+  }
+  return atual;
+}
+
+/** Se ainda faltam lugares, coloca mais mesas do tipo que o layout já usa. */
+function completarMesas(evento: Evento, itens: Item[], fim: number): Item[] {
+  const cena = new Cena(evento, itens);
+  let faltam = evento.lugaresSentados - cena.colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
+  const modelo = cena.colocados.find((c) => ehMesa(c.movel) && c.item.cadeiras > 0);
+  if (faltam <= 0 || !modelo) return itens;
+
+  const { movel } = modelo;
+  const novos: Item[] = [];
+  const b = limites(cena.sala);
+  for (let y = b.y0 + 0.5; y < b.y1; y += 0.25) {
+    for (let x = b.x0 + 0.5; x < b.x1; x += 0.25) {
+      if (faltam <= 0 || cena.usados(movel.id) >= movel.estoque || Date.now() > fim) return juntar(itens, novos, evento);
+      const item: Item = {
+        ...modelo.item,
+        id: `extra-${novos.length + 1}-${Math.round(x * 100)}-${Math.round(y * 100)}`,
+        rotulo: '',
+        grupo: '',
+        x,
+        y,
+        travado: false,
+        cadeiras: Math.min(maximoDeCadeiras(modelo.item, movel), Math.max(1, faltam)),
+      };
+      if (!cena.cabe(item)) continue;
+      cena.colocar(item);
+      novos.push(item);
+      faltam -= item.cadeiras;
+    }
+  }
+  return juntar(itens, novos, evento);
+}
+
+function juntar(itens: Item[], novos: Item[], evento: Evento): Item[] {
+  return novos.length === 0 ? itens : numerar(equilibrarLugares([...itens, ...novos], evento), evento);
+}

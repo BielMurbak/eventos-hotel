@@ -1,8 +1,5 @@
-# Banquete, jantar e casamento
-
-- Prefira mesas redondas, com cadeiras em `volta`.
-- Deixe as mesas alinhadas em grade. Em sala larga, abra um corredor central ligado à porta principal.
-- Palco ou mesa principal no foco, e a pista de dança logo na frente, entre o palco e as mesas.
-- Buffet perto da porta de serviço, se houver, e com espaço pra fila. Evite colocar na frente da porta principal.
-- Deixe caminho pros garçons chegarem em todas as mesas.
-- Distribua os lugares de forma parecida. É melhor várias mesas com 1 lugar a menos do que uma mesa quase vazia.
+# Banquete ou jantar
+- Use mesas redondas no arranjo `mesas`, numa área grande de frente pro foco.
+- Se o salão for em L ou tiver duas partes, concentre as mesas onde dá pra ver o foco. Use a outra parte pro que sobrar.
+- 8 ou 9 cadeiras por mesa é mais confortável que 10. Só use 10 se faltar espaço ou mesa.
+- Buffet perto da cozinha e longe do palco.

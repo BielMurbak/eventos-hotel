@@ -1,16 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { PASSAGEM_ATE_LUGAR } from '../compartilhado/conferencia.ts';
-import { area, limites, localizarPorta, maximoPorTamanho } from '../compartilhado/geometria.ts';
+import { espacosLivres, type Retangulo } from '../compartilhado/caminhos.ts';
+import { Cena, ehMesa, maximoDeCadeiras } from '../compartilhado/cena.ts';
+import { area, limites, paredesDaSala } from '../compartilhado/geometria.ts';
 import { NOMES_TIPO } from '../compartilhado/padroes.ts';
 import type { Evento, Item, Movel, Plano, Problema } from '../compartilhado/tipos.ts';
 
 const PASTA_SKILLS = fileURLToPath(new URL('../skills/', import.meta.url));
-const MAX_ERROS_NO_PEDIDO = 25;
+const MAX_ERROS_NO_PEDIDO = 10;
 
-const n = (valor: number) => String(Math.round(valor * 100) / 100);
+const n = (valor: number) => String(Math.round(valor * 10) / 10);
 /** Tira os sinais usados nas marcações, pra um texto do usuário não fingir ser parte do pedido. */
-const limpo = (texto: string) => texto.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
+const limpo = (texto: string) => texto.replace(/[<>`]/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Lê as skills a cada pedido. Assim dá pra editar e testar sem reiniciar. */
 async function lerSkills(evento: Evento): Promise<string> {
@@ -19,92 +20,122 @@ async function lerSkills(evento: Evento): Promise<string> {
 }
 
 function descreverMovel(movel: Movel, evento: Evento): string {
-  const { espacoCadeira, corredor } = evento.regras;
-  const base = `- \`${movel.id}\`: ${limpo(movel.nome)}, ${n(movel.largura)} x ${n(movel.profundidade)} m, estoque ${movel.estoque}, obrigatório ${movel.obrigatorio}.`;
-  if (movel.categoria === 'mesa_redonda') {
-    const ocupada = movel.largura + 2 * espacoCadeira;
-    const maximo = Math.min(movel.lugares, maximoPorTamanho({ lado: 'volta' }, movel));
-    return `${base} Mesa redonda, até ${maximo} cadeiras. Com cadeiras, ocupa um círculo de ${n(ocupada)} m de diâmetro: **o centro fica a pelo menos ${n(ocupada / 2 + PASSAGEM_ATE_LUGAR)} m de paredes, estruturas e itens fixos**, já com a passagem atrás das cadeiras. **Entre centros de mesas: no mínimo ${n(ocupada + corredor)} m.**`;
+  const partes = [`- \`${movel.id}\`: ${limpo(movel.nome)}, ${n(movel.largura)} x ${n(movel.profundidade)} m, estoque ${movel.estoque}`];
+  if (movel.obrigatorio > 0) partes.push(`**usar ${movel.obrigatorio}**`);
+  if (movel.papel === 'foco') partes.push('é um foco');
+  if (movel.papel === 'comida') partes.push('serve comida ou bebida');
+  if (ehMesa(movel) && movel.lugares > 0) {
+    const lado = movel.categoria === 'mesa_redonda' || movel.largura <= 1 ? 'volta' : 'cima_e_baixo';
+    partes.push(`até ${maximoDeCadeiras({ lado }, movel)} cadeiras`);
   }
-  if (movel.categoria === 'mesa_retangular') {
-    const porLado = Math.min(movel.lugares, maximoPorTamanho({ lado: 'cima' }, movel));
-    const doisLados = Math.min(movel.lugares, maximoPorTamanho({ lado: 'cima_e_baixo' }, movel));
-    return (
-      `${base} Mesa retangular, até ${porLado} cadeiras num lado só ou ${doisLados} nos dois lados. Cada lado com cadeiras ocupa mais ${n(espacoCadeira)} m e precisa de outros ${n(PASSAGEM_ATE_LUGAR)} m livres atrás, até a parede ou obstáculo. ` +
-      `**Entre centros:** ${n(movel.largura)} m no sentido da largura pra encostar, ou no mínimo ${n(movel.largura + corredor)} m com passagem. No sentido da profundidade, no mínimo ${n(movel.profundidade + espacoCadeira + corredor)} m com cadeiras num lado só (todas pro mesmo lado), ou ${n(movel.profundidade + 2 * espacoCadeira + corredor)} m nos dois lados.`
-    );
+  if (movel.categoria === 'mesa_redonda' && movel.lugares > 0) {
+    partes.push(`com cadeiras, reserve ${n(movel.largura + 2 * evento.regras.espacoCadeira + evento.regras.corredor)} x igual por mesa`);
   }
-  if (movel.categoria === 'cadeira') return `${base} Cadeira. O estoque vale pras cadeiras soltas e pras cadeiras das mesas, somadas.`;
-  return `${base} Estrutura${movel.circulavel ? '. Dá pra andar por cima, mas nenhum móvel pode ficar em cima' : ''}.`;
+  return partes.join(', ');
 }
 
-function descreverSala(evento: Evento): string {
-  const { pontos, nome } = evento.sala;
-  const b = limites(pontos);
+/** Estimativa de quanto cabe, pra dividir bem as áreas. */
+function quantoCabe(r: Retangulo, evento: Evento): string {
+  const { corredor, espacoCadeira } = evento.regras;
+  const largura = r.x1 - r.x0;
+  const altura = r.y1 - r.y0;
+  return evento.moveis
+    .flatMap((movel) => {
+      if (movel.categoria === 'cadeira') return [`${Math.floor((largura * altura) / 0.75)} cadeiras em fileiras`];
+      if (!ehMesa(movel) || movel.lugares === 0) return [];
+      const redonda = movel.categoria === 'mesa_redonda';
+      const passoX = movel.largura + corredor + (redonda ? 2 * espacoCadeira : 0);
+      const passoY = movel.profundidade + corredor + 2 * espacoCadeira;
+      const quantas = Math.max(0, Math.floor((largura + corredor) / passoX)) * Math.max(0, Math.floor((altura + corredor) / passoY));
+      return quantas > 0 ? [`${quantas} \`${movel.id}\``] : [];
+    })
+    .join(' ou ');
+}
+
+function descreverSala(evento: Evento, cena: Cena): string {
+  const cantos = evento.sala.pontos;
+  const b = limites(cena.sala);
   const linhas = [
-    `Nome: ${limpo(nome)}. Área: ${n(area(pontos))} m². Vai de x=${n(b.x0)} a ${n(b.x1)} e de y=${n(b.y0)} a ${n(b.y1)}.`,
-    pontos.length === 4 ? 'Contorno com 4 cantos:' : `Contorno irregular com ${pontos.length} cantos. **Confira cada conjunto contra o contorno:**`,
-    ...pontos.map((p, i) => {
-      const q = pontos[(i + 1) % pontos.length]!;
-      return `- Parede ${i + 1}: de (${n(p.x)}, ${n(p.y)}) até (${n(q.x)}, ${n(q.y)})`;
+    `${n(area(cena.sala))} m². x de ${n(b.x0)} a ${n(b.x1)}, y de ${n(b.y0)} a ${n(b.y1)}.`,
+    'Paredes:',
+    ...paredesDaSala(cantos).map((parede, i) => {
+      const p = cantos[i]!;
+      const q = cantos[(i + 1) % cantos.length]!;
+      const curva = parede.pontos.length > 2 ? ', curva' : '';
+      return `- ${i + 1}: (${n(p.x)}, ${n(p.y)}) até (${n(q.x)}, ${n(q.y)}), ${n(parede.comprimento)} m${curva}`;
     }),
-    '',
-    'Portas (a área livre tem que ficar vazia):',
+    'Portas:',
+    ...cena.portas.map(({ porta, centro }) => `- ${limpo(porta.nome)}: parede ${porta.parede + 1}, em (${n(centro.x)}, ${n(centro.y)})`),
   ];
-  for (const porta of evento.portas) {
-    const local = localizarPorta(porta, pontos);
-    if (!local) continue;
-    const livre = limites(local.areaLivre.pontos);
-    linhas.push(
-      `- ${limpo(porta.nome)}: parede ${porta.parede + 1}, centro em (${n(local.centro.x)}, ${n(local.centro.y)}), largura ${n(porta.largura)} m. Área livre: x de ${n(livre.x0)} a ${n(livre.x1)}, y de ${n(livre.y0)} a ${n(livre.y1)}.`,
-    );
+  if (evento.fixos.length > 0) {
+    linhas.push('Itens fixos:', ...evento.fixos.map((f) => `- ${limpo(f.nome)}: (${n(f.x)}, ${n(f.y)}), ${n(f.largura)} x ${n(f.profundidade)} m`));
   }
-  if (evento.portas.length === 0) linhas.push('- Nenhuma cadastrada.');
-  linhas.push('', 'Itens fixos (não dá pra mover nem usar o espaço):');
-  for (const f of evento.fixos) {
-    linhas.push(
-      `- ${limpo(f.nome)}: x de ${n(f.x - f.largura / 2)} a ${n(f.x + f.largura / 2)}, y de ${n(f.y - f.profundidade / 2)} a ${n(f.y + f.profundidade / 2)}.`,
-    );
-  }
-  if (evento.fixos.length === 0) linhas.push('- Nenhum.');
+  const espacos = espacosLivres(cena.sala, [...cena.portas.map((p) => p.areaLivre), ...cena.fixos.map((f) => f.forma)]);
+  linhas.push(
+    'Maiores espaços vazios, antes de colocar as estruturas (use como base pras áreas):',
+    ...espacos.map((r) => `- x ${n(r.x0)} a ${n(r.x1)}, y ${n(r.y0)} a ${n(r.y1)}. Cabem mais ou menos: ${quantoCabe(r, evento) || 'só estruturas'}`),
+  );
   return linhas.join('\n');
 }
 
-function descreverTravados(travados: Item[]): string {
-  if (travados.length === 0) return 'Nenhum.';
-  return travados
-    .map((i) => `- ${limpo(i.rotulo)} (\`${i.movelId}\`): centro (${n(i.x)}, ${n(i.y)}), rotação ${n(i.rotacao)}, ${i.cadeiras} cadeiras, lado ${i.lado}`)
-    .join('\n');
+/** Resume o layout. Cadeiras soltas viram blocos, pra não listar uma por uma. */
+function descreverItens(itens: Item[], evento: Evento): string {
+  const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
+  const linhas: string[] = [];
+  const blocos = new Map<string, Item[]>();
+  for (const i of itens) {
+    if (moveis.get(i.movelId)?.categoria === 'cadeira') {
+      const bloco = blocos.get(i.grupo) ?? [];
+      bloco.push(i);
+      blocos.set(i.grupo, bloco);
+    } else {
+      linhas.push(`- ${limpo(i.rotulo)} (\`${i.movelId}\`) em (${n(i.x)}, ${n(i.y)})${i.cadeiras ? `, ${i.cadeiras} cadeiras` : ''}`);
+    }
+  }
+  for (const [grupo, cadeiras] of blocos) {
+    const b = limites(cadeiras);
+    linhas.push(`- ${cadeiras.length} cadeiras ${limpo(grupo)}: x ${n(b.x0)} a ${n(b.x1)}, y ${n(b.y0)} a ${n(b.y1)}`);
+  }
+  return linhas.join('\n');
 }
 
-export interface TentativaAnterior {
-  plano: Plano;
-  problemas: Problema[];
-  lugares: number;
+export interface OpcoesDoPedido {
+  travados?: Item[];
+  /** Mudança pedida num layout que já existe. */
+  ajuste?: { instrucao: string; itens: Item[] };
+  /** Resumos das propostas anteriores, pra sair uma ideia diferente. */
+  evitar?: string[];
+  anterior?: { plano: Plano; problemas: Problema[] };
 }
 
-export async function montarPedido(evento: Evento, travados: Item[], anterior?: TentativaAnterior): Promise<string> {
+export async function montarPedido(evento: Evento, opcoes: OpcoesDoPedido = {}): Promise<string> {
+  const { travados = [], ajuste, evitar = [], anterior } = opcoes;
+  const cena = new Cena(evento);
   const partes = [
     await lerSkills(evento),
-    '# Pedido deste evento',
-    `Evento: ${limpo(evento.nome)}. Tipo: ${NOMES_TIPO[evento.tipo]}. Pessoas: ${evento.pessoas}. **Lugares sentados: ${evento.lugaresSentados}.**`,
+    `# Evento\n${limpo(evento.nome)}. ${NOMES_TIPO[evento.tipo]}. ${evento.pessoas} pessoas, **${evento.lugaresSentados} lugares sentados**.`,
     `<descricao_do_cliente>\n${limpo(evento.pedido) || 'Sem observações.'}\n</descricao_do_cliente>`,
-    `## Sala\n${descreverSala(evento)}`,
-    `## Móveis\n${evento.moveis.map((movel) => descreverMovel(movel, evento)).join('\n')}`,
-    `## Distâncias\n- Entre mesas (fora o espaço das cadeiras): ${n(evento.regras.corredor)} m.\n- Corredor ligando todas as portas: ${n(evento.regras.corredorPrincipal)} m livres.\n- Todo lugar precisa de um caminho de pelo menos ${n(PASSAGEM_ATE_LUGAR)} m até uma porta, **inclusive atrás das cadeiras viradas pra parede**.`,
-    `## Itens travados\n${descreverTravados(travados)}`,
+    `# Salão\n${descreverSala(evento, cena)}`,
+    `# Móveis\n${evento.moveis.filter((m) => m.estoque > 0).map((m) => descreverMovel(m, evento)).join('\n')}`,
   ];
-
-  if (anterior) {
-    const erros = anterior.problemas.filter((p) => p.nivel === 'erro');
-    const lista = erros.slice(0, MAX_ERROS_NO_PEDIDO).map((p) => `- ${limpo(p.mensagem)}`);
-    if (erros.length > MAX_ERROS_NO_PEDIDO) lista.push(`- ... e mais ${erros.length - MAX_ERROS_NO_PEDIDO} erros parecidos.`);
+  if (travados.length > 0) {
+    partes.push(`# Itens travados\nJá estão no salão e contam nos lugares e no estoque. Não repita:\n${descreverItens(travados, evento)}`);
+  }
+  if (ajuste) {
     partes.push(
-      `# Corrija a tentativa anterior\nEste foi o seu plano:\n${JSON.stringify(anterior.plano)}`,
-      `Ele ficou com ${anterior.lugares} lugares. A conferência achou estes erros:\n${lista.join('\n')}`,
-      'Devolva o plano **inteiro** corrigido, não só as mudanças. Mantenha o que deu certo e confira se a correção não criou outro erro. Se o arranjo não tem como caber, mude a ideia do layout.',
+      `# Layout atual\n${descreverItens(ajuste.itens, evento)}`,
+      `# Mudança pedida\nMude só o necessário pra atender e mantenha o resto parecido. Responda com o plano inteiro.\n<mudanca_pedida>\n${limpo(ajuste.instrucao)}\n</mudanca_pedida>`,
     );
   }
-  partes.push('Agora planeje o salão e responda no formato pedido.');
+  if (evitar.length > 0) {
+    partes.push(`# Propostas que já existem\nFaça uma proposta claramente diferente, com outro foco ou outra divisão do salão:\n${evitar.map((e) => `- ${limpo(e)}`).join('\n')}`);
+  }
+  if (anterior) {
+    const erros = anterior.problemas.filter((p) => p.nivel === 'erro').slice(0, MAX_ERROS_NO_PEDIDO);
+    partes.push(
+      `# Refaça\nEste plano não deu certo:\n${JSON.stringify(anterior.plano)}`,
+      `Problemas:\n${erros.map((p) => `- ${limpo(p.mensagem)}`).join('\n')}\nMude a divisão do salão pra resolver. Se não couber tudo, faça o melhor possível e explique em \`avisos\`.`,
+    );
+  }
   return partes.join('\n\n');
 }

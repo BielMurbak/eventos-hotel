@@ -1,4 +1,4 @@
-import type { Evento, Item, Movel, Ponto, Porta } from './tipos.ts';
+import type { Evento, Fixo, Item, Movel, Ponto, Porta } from './tipos.ts';
 
 /** Forma convexa: um contorno (1 ponto = círculo) engordado por um raio. */
 export interface Forma {
@@ -42,10 +42,20 @@ export function corpo(item: Item, movel: Movel): Forma {
   return formaRetangular(item.x, item.y, movel.largura, movel.profundidade, item.rotacao);
 }
 
-function ladosComCadeira(item: Item): { cima: boolean; baixo: boolean } {
-  if (item.cadeiras === 0 || item.lado === 'nenhum') return { cima: false, baixo: false };
+/** Um pilar, balcão ou outra coisa que não sai do lugar. */
+export function formaDoFixo(f: Fixo): Forma {
+  if (f.redondo) return { pontos: [{ x: f.x, y: f.y }], raio: f.largura / 2 };
+  return formaRetangular(f.x, f.y, f.largura, f.profundidade, f.rotacao);
+}
+
+function ladosComCadeira(item: Pick<Item, 'cadeiras' | 'lado'>): { cima: boolean; baixo: boolean; pontas: boolean } {
+  if (item.cadeiras === 0 || item.lado === 'nenhum') return { cima: false, baixo: false, pontas: false };
   const dois = item.lado === 'cima_e_baixo' || item.lado === 'volta';
-  return { cima: dois || item.lado === 'cima', baixo: dois || item.lado === 'baixo' };
+  return {
+    cima: dois || item.lado === 'cima',
+    baixo: dois || item.lado === 'baixo' || item.lado === 'meia_lua',
+    pontas: item.lado === 'volta',
+  };
 }
 
 /** O móvel mais o espaço das cadeiras com gente sentada. */
@@ -55,8 +65,8 @@ export function ocupacao(item: Item, movel: Movel, espacoCadeira: number): Forma
     return { pontos: [{ x: item.x, y: item.y }], raio: movel.largura / 2 + extra };
   }
   if (movel.categoria !== 'mesa_retangular') return corpo(item, movel);
-  const { cima, baixo } = ladosComCadeira(item);
-  const l = movel.largura / 2;
+  const { cima, baixo, pontas } = ladosComCadeira(item);
+  const l = movel.largura / 2 + (pontas ? espacoCadeira : 0);
   const p = movel.profundidade / 2;
   return retangulo(item, -l, -p - (cima ? espacoCadeira : 0), l, p + (baixo ? espacoCadeira : 0), item.rotacao);
 }
@@ -70,13 +80,19 @@ export function cadeirasDaMesa(item: Item, movel: Movel): { x: number; y: number
   if (movel.categoria === 'mesa_redonda') {
     const raio = movel.largura / 2 + afastamento;
     for (let i = 0; i < item.cadeiras; i++) {
-      const graus = (360 / item.cadeiras) * i;
+      // Na meia-lua, as cadeiras ficam na metade de baixo, e todo mundo olha pra cima.
+      const graus = item.lado === 'meia_lua' ? 90 + (180 / item.cadeiras) * (i + 0.5) : (360 / item.cadeiras) * i;
       const p = girar({ x: 0, y: -raio }, graus);
       locais.push({ ...p, rotacao: graus + 180 });
     }
   } else if (movel.categoria === 'mesa_retangular') {
-    const { cima, baixo } = ladosComCadeira(item);
-    const emCima = cima && baixo ? Math.ceil(item.cadeiras / 2) : cima ? item.cadeiras : 0;
+    const { cima, baixo, pontas } = ladosComCadeira(item);
+    const cabemPorLado = Math.max(1, Math.floor(movel.largura / LARGURA_POR_PESSOA + 1e-6));
+    // Com cadeiras em volta, primeiro enche os lados compridos e depois as pontas.
+    const nosLados = pontas ? Math.min(item.cadeiras, cabemPorLado * 2) : item.cadeiras;
+    const emCima = cima && baixo ? Math.ceil(nosLados / 2) : cima ? nosLados : 0;
+    const nasPontas = item.cadeiras - nosLados;
+    const naEsquerda = Math.ceil(nasPontas / 2);
     const distancia = movel.profundidade / 2 + afastamento;
     const fileira = (quantas: number, y: number, rotacao: number) => {
       for (let i = 0; i < quantas; i++) {
@@ -84,7 +100,14 @@ export function cadeirasDaMesa(item: Item, movel: Movel): { x: number; y: number
       }
     };
     fileira(emCima, -distancia, 180);
-    fileira(item.cadeiras - emCima, distancia, 0);
+    fileira(nosLados - emCima, distancia, 0);
+    const ponta = (quantas: number, x: number, rotacao: number) => {
+      for (let i = 0; i < quantas; i++) {
+        locais.push({ x, y: -movel.profundidade / 2 + (movel.profundidade / quantas) * (i + 0.5), rotacao });
+      }
+    };
+    ponta(naEsquerda, -movel.largura / 2 - afastamento, 90);
+    ponta(nasPontas - naEsquerda, movel.largura / 2 + afastamento, 270);
   }
 
   return locais.map((cadeira) => {
@@ -97,11 +120,15 @@ export function cadeirasDaMesa(item: Item, movel: Movel): { x: number; y: number
 export function maximoPorTamanho(item: Pick<Item, 'lado'>, movel: Movel): number {
   if (item.lado === 'nenhum') return 0;
   if (movel.categoria === 'mesa_redonda') {
-    return Math.floor((Math.PI * (movel.largura + LARGURA_CADEIRA)) / LARGURA_POR_PESSOA + 1e-6);
+    const volta = (Math.PI * (movel.largura + LARGURA_CADEIRA)) / LARGURA_POR_PESSOA;
+    return Math.floor((item.lado === 'meia_lua' ? volta / 2 : volta) + 1e-6);
   }
   if (movel.categoria !== 'mesa_retangular') return 0;
   const porLado = Math.floor(movel.largura / LARGURA_POR_PESSOA + 1e-6);
-  return item.lado === 'cima_e_baixo' || item.lado === 'volta' ? porLado * 2 : porLado;
+  if (item.lado === 'volta') {
+    return porLado * 2 + Math.floor(movel.profundidade / LARGURA_POR_PESSOA + 1e-6) * 2;
+  }
+  return item.lado === 'cima_e_baixo' ? porLado * 2 : porLado;
 }
 
 function distanciaPontoSegmento(p: Ponto, a: Ponto, b: Ponto): number {
@@ -175,6 +202,12 @@ export function distancia(a: Forma, b: Forma): number {
 
 /** Quanto a forma passa da parede (0 = está toda dentro da sala). */
 export function quantoSaiDaSala(forma: Forma, sala: Ponto[]): number {
+  // Atalho: se o centro está longe de todas as paredes, nem precisa olhar os cantos.
+  const meio = centroide(forma.pontos);
+  if (dentroDoPoligono(meio, sala)) {
+    const alcance = forma.raio + Math.max(...forma.pontos.map((p) => Math.hypot(p.x - meio.x, p.y - meio.y)));
+    if (arestas(sala).every(([a, b]) => distanciaPontoSegmento(meio, a, b) >= alcance)) return 0;
+  }
   let pior = 0;
   for (const ponto of forma.pontos) {
     const borda = Math.min(...arestas(sala).map(([a, b]) => distanciaPontoSegmento(ponto, a, b)));
@@ -186,8 +219,120 @@ export function quantoSaiDaSala(forma: Forma, sala: Ponto[]): number {
   return pior;
 }
 
+function centroide(pontos: Ponto[]): Ponto {
+  return {
+    x: pontos.reduce((s, p) => s + p.x, 0) / pontos.length,
+    y: pontos.reduce((s, p) => s + p.y, 0) / pontos.length,
+  };
+}
+
+/** Positiva quando os cantos seguem o sentido horário na tela. */
+function areaComSinal(poligono: Ponto[]): number {
+  return arestas(poligono).reduce((soma, [a, b]) => soma + a.x * b.y - b.x * a.y, 0) / 2;
+}
+
+type CantoDaSala = Ponto & { curva?: number };
+
+export interface Parede {
+  /** Uma parede reta tem 2 pontos. Uma curva tem vários trechos curtos. */
+  pontos: Ponto[];
+  comprimento: number;
+}
+
+/** Transforma os cantos em paredes, abrindo as curvas em trechos retos. */
+export function paredesDaSala(cantos: CantoDaSala[]): Parede[] {
+  const sentido = areaComSinal(cantos) >= 0 ? 1 : -1;
+  return cantos.map((a, i) => {
+    const b = cantos[(i + 1) % cantos.length]!;
+    const corda = Math.hypot(b.x - a.x, b.y - a.y);
+    // Passar da metade da corda faria a curva dar a volta nela mesma.
+    const flecha = Math.max(-corda / 2, Math.min(corda / 2, a.curva ?? 0));
+    if (corda === 0 || Math.abs(flecha) < 0.01) return { pontos: [a, b], comprimento: corda };
+
+    const direcao = { x: (b.x - a.x) / corda, y: (b.y - a.y) / corda };
+    const fora = { x: direcao.y * sentido, y: -direcao.x * sentido };
+    const altura = Math.abs(flecha);
+    const raio = (corda * corda) / (8 * altura) + altura / 2;
+    const abertura = 4 * Math.atan((2 * altura) / corda);
+    const trechos = Math.max(6, Math.min(24, Math.ceil((raio * abertura) / 0.5)));
+    const pontos: Ponto[] = [];
+    for (let k = 0; k <= trechos; k++) {
+      const angulo = -abertura / 2 + (abertura * k) / trechos;
+      const aoLongo = corda / 2 + raio * Math.sin(angulo);
+      const estufa = (raio * Math.cos(angulo) - (raio - altura)) * Math.sign(flecha);
+      pontos.push({
+        x: a.x + direcao.x * aoLongo + fora.x * estufa,
+        y: a.y + direcao.y * aoLongo + fora.y * estufa,
+      });
+    }
+    pontos[0] = { x: a.x, y: a.y };
+    pontos[trechos] = { x: b.x, y: b.y };
+    const comprimento = pontos.slice(1).reduce((s, p, k) => s + Math.hypot(p.x - pontos[k]!.x, p.y - pontos[k]!.y), 0);
+    return { pontos, comprimento };
+  });
+}
+
+/** O desenho da sala só com trechos retos, que é o que as contas usam. */
+export function contorno(cantos: CantoDaSala[]): Ponto[] {
+  return paredesDaSala(cantos).flatMap((p) => p.pontos.slice(0, -1).map(({ x, y }) => ({ x, y })));
+}
+
+/** O ponto que fica a essa distância do começo da parede. */
+export function pontoNaParede(parede: Parede, distanciaDoInicio: number): Ponto {
+  let resto = Math.max(0, distanciaDoInicio);
+  const ultimo = parede.pontos.length - 1;
+  for (let k = 1; k <= ultimo; k++) {
+    const p = parede.pontos[k - 1]!;
+    const q = parede.pontos[k]!;
+    const tamanho = Math.hypot(q.x - p.x, q.y - p.y);
+    if (resto <= tamanho || k === ultimo) {
+      const t = tamanho === 0 ? 0 : resto / tamanho;
+      return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+    }
+    resto -= tamanho;
+  }
+  return parede.pontos[0]!;
+}
+
+/**
+ * O lugar da parede mais perto de um ponto, com espaço pra porta inteira.
+ * É o que prende a porta na linha da parede quando alguém arrasta.
+ */
+export function encaixarNaParede(
+  ponto: Ponto,
+  cantos: CantoDaSala[],
+  largura: number,
+): { parede: number; posicao: number } | null {
+  let melhor: { parede: number; posicao: number } | null = null;
+  let menor = Infinity;
+  for (const [indice, parede] of paredesDaSala(cantos).entries()) {
+    if (parede.comprimento < largura) continue;
+    let andou = 0;
+    let perto = { posicao: 0, d: Infinity };
+    for (let k = 1; k < parede.pontos.length; k++) {
+      const p = parede.pontos[k - 1]!;
+      const q = parede.pontos[k]!;
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const tamanho = Math.hypot(dx, dy);
+      const t = tamanho === 0 ? 0 : Math.max(0, Math.min(1, ((ponto.x - p.x) * dx + (ponto.y - p.y) * dy) / tamanho ** 2));
+      const d = Math.hypot(ponto.x - (p.x + dx * t), ponto.y - (p.y + dy * t));
+      if (d < perto.d) perto = { posicao: andou + tamanho * t, d };
+      andou += tamanho;
+    }
+    const posicao = Math.max(largura / 2, Math.min(parede.comprimento - largura / 2, perto.posicao));
+    const centro = pontoNaParede(parede, posicao);
+    const d = Math.hypot(ponto.x - centro.x, ponto.y - centro.y);
+    if (d < menor) {
+      menor = d;
+      melhor = { parede: indice, posicao };
+    }
+  }
+  return melhor;
+}
+
 export function area(poligono: Ponto[]): number {
-  return Math.abs(arestas(poligono).reduce((soma, [a, b]) => soma + a.x * b.y - b.x * a.y, 0)) / 2;
+  return Math.abs(areaComSinal(poligono));
 }
 
 export function limites(pontos: Ponto[]): { x0: number; y0: number; x1: number; y1: number } {
@@ -207,64 +352,100 @@ export interface PortaNaSala {
   comprimentoParede: number;
 }
 
-export function localizarPorta(porta: Porta, sala: Ponto[]): PortaNaSala | null {
-  const a = sala[porta.parede];
-  const b = sala[(porta.parede + 1) % sala.length];
-  if (!a || !b) return null;
-  const comprimento = Math.hypot(b.x - a.x, b.y - a.y);
-  if (comprimento === 0) return null;
-  const direcao = { x: (b.x - a.x) / comprimento, y: (b.y - a.y) / comprimento };
-  const em = (d: number): Ponto => ({ x: a.x + direcao.x * d, y: a.y + direcao.y * d });
-  const centro = em(porta.posicao);
-  let paraDentro = { x: -direcao.y, y: direcao.x };
-  if (!dentroDoPoligono({ x: centro.x + paraDentro.x * 0.01, y: centro.y + paraDentro.y * 0.01 }, sala)) {
-    paraDentro = { x: -paraDentro.x, y: -paraDentro.y };
-  }
-  const inicio = em(porta.posicao - porta.largura / 2);
-  const fim = em(porta.posicao + porta.largura / 2);
+export function localizarPorta(porta: Porta, cantos: CantoDaSala[]): PortaNaSala | null {
+  const parede = paredesDaSala(cantos)[porta.parede];
+  if (!parede || parede.comprimento === 0) return null;
+  const inicio = pontoNaParede(parede, porta.posicao - porta.largura / 2);
+  const fim = pontoNaParede(parede, porta.posicao + porta.largura / 2);
+  const vao = Math.hypot(fim.x - inicio.x, fim.y - inicio.y);
+  if (vao === 0) return null;
+  const sentido = areaComSinal(cantos) >= 0 ? 1 : -1;
+  const paraDentro = { x: (-(fim.y - inicio.y) / vao) * sentido, y: ((fim.x - inicio.x) / vao) * sentido };
   const avancar = (p: Ponto): Ponto => ({ x: p.x + paraDentro.x * porta.livre, y: p.y + paraDentro.y * porta.livre });
   return {
-    centro,
+    centro: { x: (inicio.x + fim.x) / 2, y: (inicio.y + fim.y) / 2 },
     inicio,
     fim,
     paraDentro,
     areaLivre: { pontos: [inicio, fim, avancar(fim), avancar(inicio)], raio: 0 },
-    comprimentoParede: comprimento,
+    comprimentoParede: parede.comprimento,
   };
 }
 
-/** Problemas no cadastro. Se houver algum, nem vale a pena chamar a IA. */
+/** Problemas no cadastro. Se houver algum, nem vale a pena gerar. */
 export function conferirCadastro(evento: Evento): string[] {
   const erros: string[] = [];
-  const { pontos } = evento.sala;
-  if (area(pontos) < 1) erros.push('A sala está com menos de 1 m². Confira as medidas.');
-  if (area(pontos) > 5000) erros.push('A sala passa de 5.000 m², o limite desta versão.');
-  const paredes = arestas(pontos);
-  for (let i = 0; i < paredes.length; i++) {
-    const [a, b] = paredes[i]!;
-    if (Math.hypot(b.x - a.x, b.y - a.y) < 0.05) erros.push(`A parede ${i + 1} tem menos de 5 cm.`);
-    for (let j = i + 2; j < paredes.length; j++) {
-      if (i === 0 && j === paredes.length - 1) continue;
-      const [c, d] = paredes[j]!;
-      if (distancia({ pontos: [a, b], raio: 0 }, { pontos: [c, d], raio: 0 }) < 0.001) {
-        erros.push(`As paredes ${i + 1} e ${j + 1} se cruzam ou se encostam.`);
+  const cantos = evento.sala.pontos;
+  const sala = contorno(cantos);
+  const paredes = paredesDaSala(cantos);
+  if (area(sala) < 1) erros.push('O salão está com menos de 1 m². Confira as medidas.');
+  if (area(sala) > 5000) erros.push('O salão passa de 5.000 m², o limite desta versão.');
+  paredes.forEach((p, i) => {
+    if (p.comprimento < 0.05) erros.push(`A parede ${i + 1} tem menos de 5 cm.`);
+  });
+
+  // Em parede curva, vários trechos seguidos pertencem à mesma parede.
+  const dono = paredes.flatMap((p, i) => p.pontos.slice(1).map(() => i + 1));
+  const trechos = arestas(sala);
+  const cruzadas = new Set<string>();
+  const separados = (a: number, b: number, c: number, d: number) =>
+    Math.max(a, b) < Math.min(c, d) - 0.01 || Math.max(c, d) < Math.min(a, b) - 0.01;
+  for (let i = 0; i < trechos.length; i++) {
+    const [a, b] = trechos[i]!;
+    for (let j = i + 2; j < trechos.length; j++) {
+      if (i === 0 && j === trechos.length - 1) continue;
+      const [c, d] = trechos[j]!;
+      if (separados(a.x, b.x, c.x, d.x) || separados(a.y, b.y, c.y, d.y)) continue;
+      const entre = distancia({ pontos: [a, b], raio: 0 }, { pontos: [c, d], raio: 0 });
+      if (entre < 0.001) cruzadas.add(`${dono[i]} e ${dono[j]}`);
+    }
+  }
+  for (const par of cruzadas) erros.push(`As paredes ${par} se cruzam ou se encostam.`);
+
+  const portas = evento.portas.flatMap((porta) => {
+    const local = localizarPorta(porta, cantos);
+    if (!local) {
+      erros.push(`A porta "${porta.nome}" está numa parede que não existe.`);
+      return [];
+    }
+    const sobra = porta.posicao + porta.largura / 2 - local.comprimentoParede;
+    if (porta.posicao - porta.largura / 2 < -0.001 || sobra > 0.001) {
+      erros.push(
+        `A porta "${porta.nome}" não cabe na parede ${porta.parede + 1}, que tem ${local.comprimentoParede.toFixed(2)} m.`,
+      );
+    }
+    return [{ porta, local }];
+  });
+  portas.forEach(({ porta: a }, i) => {
+    for (const { porta: b } of portas.slice(i + 1)) {
+      const minimo = (a.largura + b.largura) / 2 - 0.001;
+      if (a.parede === b.parede && Math.abs(a.posicao - b.posicao) < minimo) {
+        erros.push(`As portas "${a.nome}" e "${b.nome}" estão uma em cima da outra.`);
+      }
+    }
+  });
+  for (const fixo of evento.fixos) {
+    const forma = formaDoFixo(fixo);
+    if (!dentroDoPoligono(fixo, sala)) erros.push(`"${fixo.nome}" está fora do salão.`);
+    for (const { porta, local } of portas) {
+      if (distancia(forma, local.areaLivre) < -0.01) {
+        erros.push(`"${fixo.nome}" está na frente da porta "${porta.nome}".`);
       }
     }
   }
-  for (const porta of evento.portas) {
-    const local = localizarPorta(porta, pontos);
-    if (!local) {
-      erros.push(`A porta "${porta.nome}" está numa parede que não existe.`);
-    } else if (porta.posicao - porta.largura / 2 < -0.001 || porta.posicao + porta.largura / 2 > local.comprimentoParede + 0.001) {
-      erros.push(`A porta "${porta.nome}" não cabe na parede ${porta.parede + 1}, que tem ${local.comprimentoParede.toFixed(2)} m.`);
-    }
-  }
+
   for (const movel of evento.moveis) {
-    if (movel.obrigatorio > movel.estoque) erros.push(`"${movel.nome}": o evento exige ${movel.obrigatorio}, mas há ${movel.estoque} no estoque.`);
+    if (movel.obrigatorio > movel.estoque) {
+      erros.push(`"${movel.nome}": o evento exige ${movel.obrigatorio}, mas há ${movel.estoque} no estoque.`);
+    }
   }
   const cadeiras = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((soma, m) => soma + m.estoque, 0);
   if (cadeiras < evento.lugaresSentados) {
     erros.push(`São ${evento.lugaresSentados} lugares sentados, mas há só ${cadeiras} cadeiras no estoque.`);
+  }
+  const { lotacao } = evento.sala;
+  if (lotacao > 0 && evento.pessoas > lotacao) {
+    erros.push(`São ${evento.pessoas} pessoas, mas a lotação cadastrada do salão é ${lotacao}.`);
   }
   return erros;
 }

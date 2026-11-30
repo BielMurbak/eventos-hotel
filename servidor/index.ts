@@ -4,30 +4,25 @@ import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import { z } from 'zod';
 import { conferirCadastro } from '../compartilhado/geometria.ts';
-import { eventoSchema, itemSchema, type Progresso } from '../compartilhado/tipos.ts';
+import { eventoSchema, itemSchema, layoutSchema, type Layout, type Progresso } from '../compartilhado/tipos.ts';
+import { criarProvedor, geradorAtual } from './configuracao.ts';
 import { planejarEvento } from './planejar.ts';
-import { provedorClaude, temClaude } from './provedores/claude.ts';
-import { provedorConversa } from './provedores/conversa.ts';
-import { chaveGemini, provedorGemini } from './provedores/gemini.ts';
-import { ErroDeIA, type Provedor } from './provedores/tipos.ts';
+import { ErroDoGerador, type Provedor } from './provedores/tipos.ts';
 
 const PORTA = 3340;
 const PASTA_EXEMPLOS = fileURLToPath(new URL('../exemplos/', import.meta.url));
 
 const pedidoSchema = z.object({
   evento: eventoSchema,
-  travados: z.array(itemSchema).max(500),
-  ia: z.enum(['gemini', 'haiku', 'sonnet', 'conversa']),
+  travados: z.array(itemSchema).max(500).default([]),
+  ajuste: z
+    .object({ instrucao: z.string().trim().min(3).max(500), itens: z.array(itemSchema).min(1).max(3000) })
+    .optional(),
+  evitar: z.array(z.string().max(1000)).max(5).default([]),
 });
 
-function escolherProvedor(ia: z.infer<typeof pedidoSchema>['ia']): Provedor {
-  if (ia === 'gemini') return provedorGemini();
-  if (ia === 'conversa') return provedorConversa();
-  return provedorClaude(ia);
-}
-
-const app = Fastify({ logger: { level: 'warn' }, bodyLimit: 1_000_000 });
-/** Uma geração por vez, pra um clique repetido não gastar o limite da assinatura. */
+const app = Fastify({ logger: { level: 'warn' }, bodyLimit: 3_000_000 });
+/** Uma geração por vez, pra um clique repetido não gastar à toa. */
 let gerando = false;
 
 // O servidor só atende este computador. Isto barra sites que tentem chegar nele pelo navegador.
@@ -40,12 +35,12 @@ app.addHook('onRequest', async (req, res) => {
 app.post('/api/planejar', async (req, res) => {
   const lido = pedidoSchema.safeParse(req.body);
   if (!lido.success) {
-    const detalhes = lido.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
+    const detalhes = lido.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`);
     return res.code(400).send({ erro: 'Confira o cadastro.', detalhes });
   }
-  const { evento, travados, ia } = lido.data;
+  const { evento, ...opcoes } = lido.data;
   const problemas = conferirCadastro(evento);
-  if (problemas.length > 0) return res.code(400).send({ erro: 'Confira o cadastro.', detalhes: problemas });
+  if (problemas.length > 0) return res.code(400).send({ erro: 'Antes de gerar, corrija:', detalhes: problemas });
   if (gerando) return res.code(409).send({ erro: 'Já tem um layout sendo gerado. Espere terminar.' });
 
   gerando = true;
@@ -56,13 +51,17 @@ app.post('/api/planejar', async (req, res) => {
   };
   res.raw.on('close', () => cancelar.abort());
 
-  void planejarEvento(evento, travados, escolherProvedor(ia), avisar, cancelar.signal)
+  const gerar = async () => {
+    const provedor: Provedor = criarProvedor(geradorAtual());
+    await planejarEvento(evento, opcoes, provedor, avisar, cancelar.signal);
+    if (provedor.uso) app.log.warn(`Uso (${provedor.nome}): ${provedor.uso.entrada} tokens de entrada, ${provedor.uso.saida} de saída.`);
+  };
+  void gerar()
     .catch((e: unknown) => {
-      if (!(e instanceof ErroDeIA)) app.log.error(e);
-      avisar({
-        tipo: 'falha',
-        mensagem: e instanceof ErroDeIA ? e.message : 'Deu um erro inesperado no servidor. Veja o terminal.',
-      });
+      const conhecido = e instanceof ErroDoGerador;
+      if (conhecido) app.log.warn(e.detalhe);
+      else app.log.error(e);
+      avisar({ tipo: 'falha', mensagem: conhecido ? e.message : 'Algo deu errado ao montar o layout. Tente de novo.' });
     })
     .finally(() => {
       gerando = false;
@@ -72,13 +71,21 @@ app.post('/api/planejar', async (req, res) => {
   return res.type('application/x-ndjson').header('cache-control', 'no-store').send(saida);
 });
 
-/** Diz quais IAs estão prontas neste computador, sem mostrar chave nenhuma. */
-app.get('/api/ias', async () => ({ gemini: chaveGemini() !== '', claude: temClaude() }));
+/** Diz se dá pra gerar neste computador, sem mostrar chave nem tecnologia. */
+app.get('/api/situacao', async () => ({ pronto: geradorAtual() !== null }));
 
-/** Layouts salvos, pra mostrar o sistema sem usar IA. */
+/** Modelos prontos. Um arquivo com defeito é ignorado e não derruba a lista. */
 app.get('/api/exemplos', async () => {
   const arquivos = (await readdir(PASTA_EXEMPLOS)).filter((a) => a.endsWith('.json')).sort();
-  return Promise.all(arquivos.map(async (a) => JSON.parse(await readFile(PASTA_EXEMPLOS + a, 'utf8')) as unknown));
+  const layouts: Layout[] = [];
+  for (const arquivo of arquivos) {
+    try {
+      layouts.push(layoutSchema.parse(JSON.parse(await readFile(PASTA_EXEMPLOS + arquivo, 'utf8'))));
+    } catch {
+      app.log.warn(`Modelo ignorado, porque está fora do formato: ${arquivo}`);
+    }
+  }
+  return layouts;
 });
 
 await app.listen({ host: '127.0.0.1', port: PORTA });
