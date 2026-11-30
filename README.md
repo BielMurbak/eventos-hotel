@@ -9,8 +9,8 @@ Protótipo que monta salões de evento com IA. Você cadastra a sala, as portas,
 Você precisa do [Node.js](https://nodejs.org) 22 ou mais novo e do Git.
 
 ```
-git clone LINK_DO_REPOSITORIO
-cd salao-ia
+git clone https://github.com/BielMurbak/eventos-hotel.git
+cd eventos-hotel
 npm install
 npm run dev
 ```
