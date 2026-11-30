@@ -1,21 +1,6 @@
 import type Konva from 'konva';
-import { cadeirasDaMesa } from '../compartilhado/geometria.ts';
+import { dataPorExtenso, montarFolha } from '../compartilhado/montagem.ts';
 import type { Evento, Item } from '../compartilhado/tipos.ts';
-
-/** Quantidades que a equipe precisa separar. */
-export function listaDeMoveis(evento: Evento, itens: Item[]): { nome: string; quantidade: number }[] {
-  const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
-  const nasMesas = itens.reduce((soma, i) => {
-    const movel = moveis.get(i.movelId);
-    return soma + (movel ? cadeirasDaMesa(i, movel).length : 0);
-  }, 0);
-  const lista = evento.moveis
-    .filter((m) => m.categoria !== 'cadeira')
-    .map((m) => ({ nome: m.nome, quantidade: itens.filter((i) => i.movelId === m.id).length }));
-  const soltas = itens.filter((i) => moveis.get(i.movelId)?.categoria === 'cadeira').length;
-  lista.push({ nome: 'Cadeiras', quantidade: nasMesas + soltas });
-  return lista.filter((l) => l.quantidade > 0);
-}
 
 export function baixar(conteudo: string, arquivo: string): void {
   const link = document.createElement('a');
@@ -29,41 +14,57 @@ export function nomeDeArquivo(texto: string): string {
   return semAcento.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'evento';
 }
 
-/** Monta a imagem que vai pra equipe: salão, quantidades, data e alertas. */
+/** Monta a imagem que vai pra equipe: planta, quantidades, data e alertas. */
 export function exportarImagem(palco: Konva.Stage, evento: Evento, itens: Item[], erros: number): void {
   const escala = 2;
+  const margem = 28;
   const desenho = palco.toCanvas({ pixelRatio: escala });
-  const margem = 24 * escala;
-  const lista = listaDeMoveis(evento, itens);
-  const topo = (erros > 0 ? 122 : 92) * escala;
-  const rodape = (56 + lista.length * 24) * escala;
+  const folha = montarFolha(evento, itens);
+  const quando = [dataPorExtenso(evento.data), evento.horario && `montar até ${evento.horario}`].filter(Boolean).join(', ');
 
+  const linhas: { texto: string; altura: number; fonte: string; cor?: string }[] = [
+    { texto: evento.nome, altura: 34, fonte: '700 25px' },
+    { texto: [evento.sala.nome, quando].filter(Boolean).join(' · '), altura: 26, fonte: '400 15px', cor: '#5d6f78' },
+  ];
+  if (erros > 0) linhas.push({ texto: `ATENÇÃO: há ${erros} ponto(s) pra corrigir antes de montar.`, altura: 28, fonte: '700 15px', cor: '#c8321f' });
+  const rodape: typeof linhas = [
+    { texto: 'Separar', altura: 30, fonte: '700 17px' },
+    ...folha.separar.map((s) => ({ texto: `${s.quantidade}x ${s.nome}`, altura: 24, fonte: '400 15px' })),
+  ];
+  const mesas = folha.resumoDasMesas.filter((r) => r.cadeiras > 0);
+  if (mesas.length > 0) {
+    rodape.push({ texto: 'Cadeiras por mesa', altura: 36, fonte: '700 17px' });
+    rodape.push(...mesas.map((r) => ({ texto: `${r.mesas}x ${r.nome} com ${r.cadeiras} cadeiras`, altura: 24, fonte: '400 15px' })));
+  }
+  rodape.push({
+    texto: `Versão de ${new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`,
+    altura: 34,
+    fonte: '400 13px',
+    cor: '#5d6f78',
+  });
+
+  const somar = (lista: typeof linhas) => lista.reduce((s, l) => s + l.altura, 0);
+  const topo = margem + somar(linhas);
   const tela = document.createElement('canvas');
-  tela.width = Math.max(desenho.width, 700 * escala) + margem * 2;
-  tela.height = topo + desenho.height + rodape;
+  tela.width = Math.max(desenho.width, 720 * escala) + margem * 2 * escala;
+  tela.height = (topo + somar(rodape) + margem) * escala + desenho.height;
   const ctx = tela.getContext('2d');
   if (!ctx) return;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, tela.width, tela.height);
 
-  const escrever = (texto: string, y: number, fonte: string, cor = '#17262b') => {
-    ctx.fillStyle = cor;
-    ctx.font = fonte.replace(/(\d+)px/, (_, px: string) => `${Number(px) * escala}px`);
-    ctx.fillText(texto, margem, y * escala, tela.width - margem * 2);
+  const escrever = (lista: typeof linhas, inicio: number) => {
+    let y = inicio;
+    for (const l of lista) {
+      y += l.altura * escala;
+      ctx.fillStyle = l.cor ?? '#1b2a33';
+      ctx.font = `${l.fonte.replace(/(\d+)px/, (_, px: string) => `${Number(px) * escala}px`)} "Segoe UI", sans-serif`;
+      ctx.fillText(l.texto, margem * escala, y, tela.width - margem * 2 * escala);
+    }
   };
-  escrever(evento.nome, 40, '700 24px "Segoe UI", sans-serif');
-  escrever(
-    `${evento.sala.nome} · ${evento.pessoas} pessoas · versão de ${new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`,
-    68,
-    '400 15px "Segoe UI", sans-serif',
-    '#52656b',
-  );
-  if (erros > 0) escrever(`ATENÇÃO: este layout tem ${erros} erro(s) pra corrigir antes de montar.`, 100, '700 15px "Segoe UI", sans-serif', '#b42318');
-
-  ctx.drawImage(desenho, (tela.width - desenho.width) / 2, topo);
-  const base = (topo + desenho.height) / escala;
-  escrever('Separar para a montagem', base + 26, '700 16px "Segoe UI", sans-serif');
-  lista.forEach((l, i) => escrever(`${l.quantidade} x ${l.nome}`, base + 52 + i * 24, '400 15px "Segoe UI", sans-serif'));
+  escrever(linhas, margem * 0.5 * escala);
+  ctx.drawImage(desenho, (tela.width - desenho.width) / 2, topo * escala);
+  escrever(rodape, topo * escala + desenho.height);
 
   baixar(tela.toDataURL('image/png'), `${nomeDeArquivo(evento.nome)}.png`);
 }

@@ -11,7 +11,6 @@ async function buscar<T>(caminho: string): Promise<T> {
 }
 
 export const buscarModelos = () => buscar<Layout[]>('/api/exemplos');
-export const buscarSituacao = () => buscar<{ pronto: boolean }>('/api/situacao');
 
 export interface PedidoDeGeracao {
   evento: Evento;

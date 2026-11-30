@@ -71,9 +71,6 @@ app.post('/api/planejar', async (req, res) => {
   return res.type('application/x-ndjson').header('cache-control', 'no-store').send(saida);
 });
 
-/** Diz se dá pra gerar neste computador, sem mostrar chave nem tecnologia. */
-app.get('/api/situacao', async () => ({ pronto: geradorAtual() !== null }));
-
 /** Modelos prontos. Um arquivo com defeito é ignorado e não derruba a lista. */
 app.get('/api/exemplos', async () => {
   const arquivos = (await readdir(PASTA_EXEMPLOS)).filter((a) => a.endsWith('.json')).sort();

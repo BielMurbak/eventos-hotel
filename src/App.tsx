@@ -1,328 +1,467 @@
-import type Konva from 'konva';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { z } from 'zod';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { arrumar } from '../compartilhado/arrumar.ts';
+import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
-import { limites, maximoPorTamanho } from '../compartilhado/geometria.ts';
-import { eventoExemplo } from '../compartilhado/padroes.ts';
-import { eventoSchema, itemSchema, planoSchema, type Evento, type Item, type Plano, type Progresso } from '../compartilhado/tipos.ts';
-import { buscarExemplos, buscarIAs, planejar, type EscolhaIA, type LayoutSalvo } from './api.ts';
+import { arredondar, dividirParede, mudarCantos, tirarCanto } from '../compartilhado/edicao.ts';
+import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
+import { numerar } from '../compartilhado/montador.ts';
+import type { Etapa, Explicacao, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
+import { buscarModelos, planejar } from './api.ts';
 import { Cadastro } from './componentes/Cadastro.tsx';
-import { Resultado } from './componentes/Resultado.tsx';
-import { Salao } from './componentes/Salao.tsx';
-import { baixar, exportarImagem, nomeDeArquivo } from './exportar.ts';
+import { Ferramentas, type AcoesDoLayout } from './componentes/Ferramentas.tsx';
+import { Gerando } from './componentes/Gerando.tsx';
+import { MeusEventos } from './componentes/MeusEventos.tsx';
+import { Montagem } from './componentes/Montagem.tsx';
+import { NADA, Planta, type Selecao } from './componentes/Planta.tsx';
+import { Resumo } from './componentes/Resumo.tsx';
+import { eventoNovo, useEditor, type Conteudo } from './estado.ts';
+import { baixar, nomeDeArquivo } from './exportar.ts';
+import { Icone, Marca, type NomeDoIcone } from './icones.tsx';
 
-const CHAVE = 'salao-ia';
-const salvoSchema = z.object({
-  evento: eventoSchema,
-  itens: z.array(itemSchema),
-  plano: planoSchema.nullable(),
-  origem: z.string(),
-});
-type Salvo = z.infer<typeof salvoSchema>;
+// O 3D é pesado, então só carrega quando alguém abre.
+const Vista3D = lazy(() => import('./componentes/Vista3D.tsx'));
 
-/** Abre o último trabalho deste navegador. Se estiver inválido, começa pelo exemplo. */
-function carregar(): Salvo {
-  try {
-    const lido = salvoSchema.safeParse(JSON.parse(localStorage.getItem(CHAVE) ?? 'null'));
-    if (lido.success) return lido.data;
-  } catch {
-    // Começa do exemplo.
-  }
-  return { evento: eventoExemplo(), itens: [], plano: null, origem: '' };
+type Visao = 'planta' | '3d' | 'montagem';
+const VISOES: { id: Visao; nome: string; icone: NomeDoIcone }[] = [
+  { id: 'planta', nome: 'Planta', icone: 'planta' },
+  { id: '3d', nome: '3D', icone: 'cubo' },
+  { id: 'montagem', nome: 'Montagem', icone: 'lista' },
+];
+
+interface Proposta {
+  itens: Item[];
+  explicacao: Explicacao | null;
 }
+type Modo = { tipo: 'novo' } | { tipo: 'outra' } | { tipo: 'ajuste'; instrucao: string };
+const TITULOS: Record<Modo['tipo'], string> = {
+  novo: 'Montando o seu layout',
+  outra: 'Criando outra proposta',
+  ajuste: 'Fazendo a mudança',
+};
+const MAX_PROPOSTAS = 5;
 
 export function App() {
-  const [inicial] = useState(carregar);
-  const [evento, setEvento] = useState<Evento>(inicial.evento);
-  const [itens, setItens] = useState<Item[]>(inicial.itens);
-  const [plano, setPlano] = useState<Plano | null>(inicial.plano);
-  const [origem, setOrigem] = useState(inicial.origem);
-  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const editor = useEditor();
+  const { evento, itens, explicacao, id } = editor.atual;
+  const [visao, setVisao] = useState<Visao>('planta');
+  const [selecao, setSelecao] = useState<Selecao>(NADA);
   const [editandoSala, setEditandoSala] = useState(false);
-  const [ia, setIa] = useState<EscolhaIA>('gemini');
-  const [prontas, setProntas] = useState({ gemini: false, claude: false });
-  const [gerando, setGerando] = useState(false);
-  const [passos, setPassos] = useState<string[]>([]);
+  const [mostrandoEventos, setMostrandoEventos] = useState(false);
+  const [modelos, setModelos] = useState<Layout[]>([]);
+  const [geracao, setGeracao] = useState<{ modo: Modo; etapa: Etapa; previa: Item[] | null } | null>(null);
   const [falha, setFalha] = useState('');
-  const [exemplos, setExemplos] = useState<LayoutSalvo[]>([]);
-  const palco = useRef<Konva.Stage>(null);
+  const [ajustes, setAjustes] = useState<string[]>([]);
+  const [mudanca, setMudanca] = useState('');
+  const [propostas, setPropostas] = useState<{ base: unknown; lista: Proposta[]; atual: number }>({ base: null, lista: [], atual: 0 });
   const cancelar = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    buscarExemplos().then(setExemplos, () => setFalha('O servidor não respondeu. Confira se o "npm run dev" está rodando.'));
-    buscarIAs().then(
-      (r) => {
-        setProntas(r);
-        // Começa pela IA que já funciona neste computador.
-        if (!r.gemini && r.claude) setIa('haiku');
-      },
-      () => {},
-    );
+    buscarModelos().then(setModelos, () => setFalha('Sem conexão com o servidor. Dá pra editar, mas não pra gerar layouts.'));
   }, []);
+  useEffect(() => () => cancelar.current?.abort(), []);
 
-  useEffect(() => {
-    if (!gerando) localStorage.setItem(CHAVE, JSON.stringify({ evento, itens, plano, origem } satisfies Salvo));
-  }, [evento, itens, plano, origem, gerando]);
+  // As contas só refazem quando muda algo que interfere nelas. Digitar o nome, por exemplo, não interfere.
+  const base = useMemo(
+    () => evento,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados],
+  );
+  const conferencia = useMemo(() => (itens.length > 0 ? conferir(base, itens) : null), [base, itens]);
+  const problemasDoCadastro = useMemo(() => conferirCadastro(base), [base]);
+  const [comErro, comAviso] = useMemo(() => {
+    const ids = (nivel: string) => new Set(conferencia?.problemas.filter((p) => p.nivel === nivel).flatMap((p) => p.itens));
+    return [ids('erro'), ids('aviso')];
+  }, [conferencia]);
+  const erros = conferencia?.problemas.filter((p) => p.nivel === 'erro').length ?? 0;
 
-  const conferencia = useMemo(() => (itens.length > 0 ? conferir(evento, itens) : null), [evento, itens]);
-  const errosAtuais = conferencia?.problemas.filter((p) => p.nivel === 'erro') ?? [];
-  const comErro = new Set(errosAtuais.flatMap((p) => p.itens));
-  const escolhidos = itens.filter((i) => selecionados.includes(i.id));
+  const gerando = geracao !== null;
+  const ids = selecao.tipo === 'itens' ? selecao.ids : [];
+  const escolhidos = itens.filter((i) => ids.includes(i.id));
   const travados = itens.filter((i) => i.travado);
+  // Propostas feitas pra outro salão ou outra quantidade de pessoas não valem mais.
+  const listaDePropostas = propostas.base === base ? propostas.lista : [];
 
-  const mudarEscolhidos = (mudar: (item: Item) => Item) =>
-    setItens((atuais) => atuais.map((i) => (selecionados.includes(i.id) ? mudar(i) : i)));
-  const girar = () => mudarEscolhidos((i) => (i.travado ? i : { ...i, rotacao: (i.rotacao + 15) % 360 }));
-  const mesas = escolhidos.filter((i) => i.lado !== 'nenhum');
-  const mudarCadeiras = (quantas: number) =>
-    mudarEscolhidos((i) => {
-      const movel = evento.moveis.find((m) => m.id === i.movelId);
-      if (!movel || i.lado === 'nenhum') return i;
-      const maximo = Math.min(movel.lugares, maximoPorTamanho(i, movel));
-      return { ...i, cadeiras: Math.max(0, Math.min(maximo, i.cadeiras + quantas)) };
-    });
-  const remover = () => {
-    setItens((atuais) => atuais.filter((i) => i.travado || !selecionados.includes(i.id)));
-    setSelecionados([]);
+  const mudarItens = (novos: Item[], grupo = '') => {
+    setAjustes([]);
+    editor.mudar({ itens: novos }, grupo);
+  };
+  const mudarEscolhidos = (mudar: (i: Item) => Item, grupo = '') => mudarItens(itens.map((i) => (ids.includes(i.id) ? mudar(i) : i)), grupo);
+  const mexer = (dx: number, dy: number) => {
+    const mover = <T extends { x: number; y: number }>(p: T): T => ({ ...p, x: arredondar(p.x + dx, 0.01), y: arredondar(p.y + dy, 0.01) });
+    if (selecao.tipo === 'itens') mudarEscolhidos((i) => (i.travado ? i : mover(i)), 'setas');
+    else if (selecao.tipo === 'fixo') editor.mudarEvento({ ...evento, fixos: evento.fixos.map((f) => (f.id === selecao.id ? mover(f) : f)) }, 'setas');
+    else {
+      const portas = evento.portas.map((p) => (p.id === selecao.id ? { ...p, posicao: Math.max(0, p.posicao + dx + dy) } : p));
+      editor.mudarEvento(mudarCantos(evento, evento.sala.pontos, portas), 'setas');
+    }
+  };
+
+  const acoes: AcoesDoLayout = {
+    girar() {
+      const girar = <T extends { rotacao: number }>(p: T): T => ({ ...p, rotacao: (p.rotacao + 15) % 360 });
+      if (selecao.tipo === 'itens') mudarEscolhidos((i) => (i.travado ? i : girar(i)), 'girar');
+      if (selecao.tipo === 'fixo') editor.mudarEvento({ ...evento, fixos: evento.fixos.map((f) => (f.id === selecao.id ? girar(f) : f)) }, 'girar');
+    },
+    travar() {
+      const travar = !escolhidos.every((i) => i.travado);
+      mudarEscolhidos((i) => ({ ...i, travado: travar }));
+    },
+    duplicar() {
+      if (escolhidos.length === 0) return;
+      const copias = escolhidos.map((i) => ({ ...i, id: `manual-${crypto.randomUUID()}`, rotulo: '', grupo: '', x: i.x + 0.5, y: i.y + 0.5, travado: false }));
+      mudarItens(numerar([...itens, ...copias], evento));
+      setSelecao({ tipo: 'itens', ids: copias.map((c) => c.id) });
+    },
+    remover() {
+      if (selecao.tipo === 'itens') mudarItens(itens.filter((i) => i.travado || !ids.includes(i.id)));
+      else if (selecao.tipo === 'porta') editor.mudarEvento({ ...evento, portas: evento.portas.filter((p) => p.id !== selecao.id) });
+      else editor.mudarEvento({ ...evento, fixos: evento.fixos.filter((f) => f.id !== selecao.id) });
+      setSelecao(NADA);
+    },
+    mudarCadeiras(quantas) {
+      mudarEscolhidos((i) => {
+        const movel = evento.moveis.find((m) => m.id === i.movelId);
+        if (!movel || movel.lugares === 0) return i;
+        // Uma mesa que estava sem cadeiras precisa de um lado pra recebê-las.
+        const lado: Lado = i.lado === 'nenhum' ? 'volta' : i.lado;
+        return { ...i, lado, cadeiras: Math.max(0, Math.min(maximoDeCadeiras({ lado }, movel), i.cadeiras + quantas)) };
+      }, 'cadeiras');
+    },
+    mudarLado(lado) {
+      mudarEscolhidos((i) => {
+        const movel = evento.moveis.find((m) => m.id === i.movelId);
+        return movel && movel.lugares > 0 ? { ...i, lado, cadeiras: Math.min(i.cadeiras, maximoDeCadeiras({ lado }, movel)) } : i;
+      });
+    },
+    alinhar(eixo) {
+      const media = escolhidos.reduce((s, i) => s + i[eixo], 0) / escolhidos.length;
+      mudarEscolhidos((i) => (i.travado ? i : { ...i, [eixo]: arredondar(media) }));
+    },
+    distribuir() {
+      const b = limites(escolhidos);
+      const eixo = b.x1 - b.x0 >= b.y1 - b.y0 ? 'x' : 'y';
+      const ordem = [...escolhidos].sort((p, q) => p[eixo] - q[eixo]);
+      const primeiro = ordem[0]![eixo];
+      const passo = (ordem.at(-1)![eixo] - primeiro) / (ordem.length - 1);
+      mudarEscolhidos((i) => (i.travado ? i : { ...i, [eixo]: arredondar(primeiro + passo * ordem.indexOf(i), 0.01) }));
+    },
   };
 
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
-      const alvo = e.target as HTMLElement;
-      if (gerando || selecionados.length === 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'r' || e.key === 'R') girar();
-      else if (e.key === 'Delete') remover();
-      else if (e.key === 'Escape') setSelecionados([]);
+      const alvo = e.target as HTMLElement | null;
+      if (gerando || mostrandoEventos || visao !== 'planta') return;
+      if (alvo && /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName)) return;
+      const tecla = e.key.toLowerCase();
+      const atalho = (fazer: () => void) => {
+        e.preventDefault();
+        fazer();
+      };
+      if (e.ctrlKey || e.metaKey) {
+        if (tecla === 'z') atalho(e.shiftKey ? editor.refazer : editor.desfazer);
+        else if (tecla === 'y') atalho(editor.refazer);
+        else if (editandoSala) return;
+        else if (tecla === 'd') atalho(acoes.duplicar);
+        else if (tecla === 'a') atalho(() => setSelecao({ tipo: 'itens', ids: itens.map((i) => i.id) }));
+        return;
+      }
+      if (tecla === 'escape') {
+        setSelecao(NADA);
+        setEditandoSala(false);
+        return;
+      }
+      const temAlgo = selecao.tipo !== 'itens' || escolhidos.length > 0;
+      if (e.altKey || editandoSala || !temAlgo) return;
+      const passo = e.shiftKey ? 0.5 : 0.05;
+      if (tecla === 'r') acoes.girar();
+      else if (tecla === 'delete') acoes.remover();
+      else if (tecla === 'arrowleft') atalho(() => mexer(-passo, 0));
+      else if (tecla === 'arrowright') atalho(() => mexer(passo, 0));
+      else if (tecla === 'arrowup') atalho(() => mexer(0, -passo));
+      else if (tecla === 'arrowdown') atalho(() => mexer(0, passo));
     };
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
   });
 
-  async function gerar() {
-    const antes = { itens, plano, origem };
-    let recebeuLayout = false;
+  async function gerar(modo: Modo) {
     const controle = new AbortController();
     cancelar.current = controle;
-    setGerando(true);
+    const anteriores = modo.tipo === 'outra' ? guardarProposta() : [];
+    setGeracao({ modo, etapa: 'preparando', previa: null });
+    setVisao('planta');
     setEditandoSala(false);
-    setSelecionados([]);
+    setSelecao(NADA);
     setFalha('');
-    setPassos([]);
-    const anotar = (texto: string) => setPassos((p) => [...p, texto]);
 
     const aoReceber = (p: Progresso) => {
-      if (p.tipo === 'etapa') anotar(p.mensagem);
+      if (p.tipo === 'etapa') setGeracao((g) => g && { ...g, etapa: p.etapa });
+      if (p.tipo === 'previa') setGeracao((g) => g && { ...g, previa: p.itens });
       if (p.tipo === 'falha') setFalha(p.mensagem);
-      if (p.tipo === 'tentativa') {
-        const erros = p.conferencia.problemas.filter((x) => x.nivel === 'erro').length;
-        anotar(`Tentativa ${p.numero}: ${p.conferencia.lugares} lugares, ${erros ? `${erros} erro(s)` : 'passou na conferência'}.`);
-        setItens(p.itens);
-        setPlano(p.plano);
-      }
       if (p.tipo === 'fim') {
-        recebeuLayout = true;
-        setItens(p.itens);
-        setPlano(p.plano);
-        setOrigem(`${p.provedor}, ${p.tentativas} tentativa(s), ${p.segundos}s`);
-        anotar(p.conferencia.ok ? 'Pronto.' : 'Parei no limite de tentativas. Este é o melhor layout, mas ainda precisa de ajuste.');
+        editor.mudar({ itens: p.itens, explicacao: p.explicacao });
+        setAjustes(p.ajustes);
+        if (modo.tipo === 'ajuste') setMudanca('');
+        const lista = [...anteriores, { itens: p.itens, explicacao: p.explicacao }].slice(-MAX_PROPOSTAS);
+        setPropostas({ base, lista, atual: lista.length - 1 });
+        if (!p.conferencia.ok) setFalha('Este é o melhor layout que encontrei, mas ainda há pontos pra corrigir. Veja a lista abaixo.');
       }
     };
-
     try {
-      await planejar(evento, travados, ia, aoReceber, controle.signal);
+      await planejar(
+        {
+          evento,
+          travados,
+          ajuste: modo.tipo === 'ajuste' ? { instrucao: modo.instrucao, itens } : undefined,
+          evitar: anteriores.flatMap((p) => (p.explicacao ? [p.explicacao.resumo.slice(0, 1000)] : [])),
+        },
+        aoReceber,
+        controle.signal,
+      );
     } catch (e) {
-      setFalha(controle.signal.aborted ? 'Geração cancelada.' : e instanceof Error ? e.message : 'Não deu pra gerar.');
+      if (!controle.signal.aborted) setFalha(e instanceof Error ? e.message : 'Não deu pra gerar. Tente de novo.');
     } finally {
-      // Se não chegou ao fim, volta pro layout que estava na tela.
-      if (!recebeuLayout) {
-        setItens(antes.itens);
-        setPlano(antes.plano);
-        setOrigem(antes.origem);
-      }
-      setGerando(false);
+      setGeracao(null);
       cancelar.current = null;
     }
   }
 
-  function abrirExemplo(indice: number) {
-    const exemplo = exemplos[indice];
-    if (!exemplo) return;
-    setEvento(exemplo.evento);
-    setItens(exemplo.itens);
-    setPlano(exemplo.plano);
-    setOrigem(`Exemplo salvo. Feito com: ${exemplo.origem}`);
-    setSelecionados([]);
-    setPassos([]);
-    setFalha('');
+  /** Guarda o que foi editado na proposta atual antes de sair dela. */
+  function guardarProposta(): Proposta[] {
+    return listaDePropostas.map((p, i) => (i === propostas.atual ? { itens, explicacao } : p));
+  }
+
+  function verProposta(indice: number) {
+    const lista = guardarProposta();
+    const escolhida = lista[indice];
+    if (!escolhida || indice === propostas.atual) return;
+    setPropostas({ base, lista, atual: indice });
+    setSelecao(NADA);
+    setAjustes([]);
+    editor.mudar(escolhida);
+  }
+
+  function corrigir() {
+    const r = arrumar(evento, itens);
+    if (r.ajustes.length > 0) editor.mudar({ itens: r.itens });
+    setAjustes(r.ajustes);
+    setSelecao(NADA);
+    setFalha(
+      r.conferencia.ok
+        ? ''
+        : r.ajustes.length > 0
+          ? 'Corrigi uma parte. O resto precisa de mais espaço, menos lugares ou um ajuste seu.'
+          : 'Não achei uma correção automática. Tente mover os itens destacados, usar menos lugares ou gerar outra proposta.',
+    );
   }
 
   function adicionar(movelId: string) {
     const movel = evento.moveis.find((m) => m.id === movelId);
     if (!movel) return;
-    const b = limites(evento.sala.pontos);
-    const prefixo = movel.categoria === 'cadeira' ? 'C' : movel.categoria === 'estrutura' ? `${movel.nome} ` : 'M';
-    const rotulos = new Set(itens.map((i) => i.rotulo));
-    let n = 1;
-    while (rotulos.has(`${prefixo}${n}`)) n++;
+    const b = limites(contorno(evento.sala.pontos));
+    const lado: Lado = movel.lugares === 0 ? 'nenhum' : movel.categoria === 'mesa_redonda' || movel.largura <= 1 ? 'volta' : 'cima_e_baixo';
     const novo: Item = {
       id: `manual-${crypto.randomUUID()}`,
-      rotulo: `${prefixo}${n}`,
+      rotulo: '',
+      grupo: '',
       movelId,
-      x: (b.x0 + b.x1) / 2,
-      y: (b.y0 + b.y1) / 2,
+      x: arredondar((b.x0 + b.x1) / 2),
+      y: arredondar((b.y0 + b.y1) / 2),
       rotacao: 0,
-      cadeiras: movel.lugares,
-      lado: movel.categoria === 'mesa_redonda' ? 'volta' : movel.categoria === 'mesa_retangular' ? 'cima_e_baixo' : 'nenhum',
+      cadeiras: lado === 'nenhum' ? 0 : maximoDeCadeiras({ lado }, movel),
+      lado,
       travado: false,
     };
-    setItens([...itens, novo]);
-    setSelecionados([novo.id]);
+    mudarItens(numerar([...itens, novo], evento));
+    setSelecao({ tipo: 'itens', ids: [novo.id] });
   }
 
-  function exportar() {
-    // Tira as marcas de edição antes de desenhar a imagem.
-    flushSync(() => {
-      setSelecionados([]);
-      setEditandoSala(false);
-    });
-    if (palco.current) exportarImagem(palco.current, evento, itens, errosAtuais.length);
+  /** Começa limpo ao trocar de evento. */
+  function trocarEvento(fazer: () => void) {
+    fazer();
+    setSelecao(NADA);
+    setEditandoSala(false);
+    setAjustes([]);
+    setFalha('');
+    setMudanca('');
+    setPropostas({ base: null, lista: [], atual: 0 });
+    setMostrandoEventos(false);
   }
 
   function salvarArquivo() {
-    const layout: LayoutSalvo = { nome: evento.nome, origem: origem || 'montado à mão', evento, plano, itens };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(layout, null, 2)], { type: 'application/json' }));
+    const layout: Layout = { nome: evento.nome || 'Evento', evento, explicacao, itens };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(layout, null, 1)], { type: 'application/json' }));
     baixar(url, `${nomeDeArquivo(evento.nome)}.json`);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const pedirMudanca = (e: FormEvent) => {
+    e.preventDefault();
+    const instrucao = mudanca.trim();
+    if (instrucao.length >= 3) void gerar({ tipo: 'ajuste', instrucao });
+  };
+
   return (
-    <div className="app">
+    <div className="app" data-visao={visao}>
       <header className="topo">
-        <div>
-          <h1>Salão IA</h1>
-          <small>{ia === 'gemini' ? 'Gemini grátis: use só dados inventados' : 'protótipo de teste'}</small>
+        <div className="identidade">
+          <Marca />
+          <b>Eventos Hotel</b>
+          <button type="button" className="trocar-evento" disabled={gerando} onClick={() => setMostrandoEventos(true)}>
+            <Icone nome="pasta" />
+            <span>{evento.nome || 'Sem nome'}</span>
+          </button>
         </div>
-        <div className="acoes">
-          <select aria-label="Abrir um exemplo" value="" disabled={gerando || exemplos.length === 0} onChange={(e) => abrirExemplo(Number(e.target.value))}>
-            <option value="" disabled>
-              Exemplos prontos
-            </option>
-            {exemplos.map((x, i) => (
-              <option key={x.nome} value={i}>
-                {x.nome}
-              </option>
-            ))}
-          </select>
-          <button type="button" disabled={gerando || itens.length === 0} onClick={salvarArquivo}>
-            Salvar arquivo
-          </button>
-          <button
-            type="button"
-            disabled={gerando || itens.length === 0}
-            onClick={exportar}
-          >
-            Imagem pra montagem
-          </button>
-          <select aria-label="Qual IA usar" value={ia} disabled={gerando} onChange={(e) => setIa(e.target.value as EscolhaIA)}>
-            <option value="gemini">Gemini 3.8 Flash{prontas.gemini ? '' : ' (falta a chave)'}</option>
-            <option value="haiku">Haiku 5.5{prontas.claude ? ' (assinatura)' : ' (sem Claude Code)'}</option>
-            <option value="sonnet">Sonnet 5.5{prontas.claude ? ' (assinatura)' : ' (sem Claude Code)'}</option>
-            <option value="conversa">Conversa com o Claude</option>
-          </select>
-          {gerando ? (
-            <button type="button" onClick={() => cancelar.current?.abort()}>
-              Cancelar
+        <nav className="alternar" aria-label="Formas de ver o evento">
+          {VISOES.map((v) => (
+            <button key={v.id} type="button" aria-pressed={visao === v.id} disabled={gerando} onClick={() => setVisao(v.id)}>
+              <Icone nome={v.icone} /> {v.nome}
             </button>
-          ) : (
-            <button type="button" className="principal" onClick={() => void gerar()}>
-              {travados.length > 0 ? `Gerar (mantém ${travados.length} travado${travados.length > 1 ? 's' : ''})` : 'Gerar com IA'}
-            </button>
-          )}
+          ))}
+        </nav>
+        <div className="topo-acoes">
+          <button type="button" className="so-icone" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled={gerando || !editor.podeDesfazer} onClick={editor.desfazer}>
+            <Icone nome="desfazer" />
+          </button>
+          <button type="button" className="so-icone" aria-label="Refazer (Ctrl+Y)" title="Refazer (Ctrl+Y)" disabled={gerando || !editor.podeRefazer} onClick={editor.refazer}>
+            <Icone nome="refazer" />
+          </button>
+          <button type="button" className="so-icone" aria-label="Salvar arquivo" title="Salvar arquivo" disabled={gerando} onClick={salvarArquivo}>
+            <Icone nome="baixar" />
+          </button>
+          <button type="button" className="principal" disabled={gerando || problemasDoCadastro.length > 0} onClick={() => void gerar({ tipo: 'novo' })}>
+            {itens.length === 0 ? 'Gerar layout' : travados.length > 0 ? `Gerar (mantém ${travados.length})` : 'Gerar de novo'}
+          </button>
         </div>
       </header>
+      {editor.semEspaco && (
+        <p className="faixa erro sem-espaco" role="alert">
+          <span>O navegador ficou sem espaço pra salvar. Use Salvar arquivo pra não perder o evento e apague os eventos antigos.</span>
+        </p>
+      )}
 
-      <Cadastro evento={evento} bloqueado={gerando} editandoSala={editandoSala} aoMudar={setEvento} aoEditarSala={setEditandoSala} />
+      {visao === 'montagem' ? (
+        <main className="centro">
+          <Montagem key={id} id={id} evento={evento} itens={itens} erros={erros} />
+        </main>
+      ) : (
+        <>
+          <Cadastro
+            key={id}
+            evento={evento}
+            bloqueado={gerando}
+            editandoSala={editandoSala}
+            selecao={selecao}
+            aoMudar={editor.mudarEvento}
+            aoEditarSala={(editando) => {
+              setEditandoSala(editando);
+              setSelecao(NADA);
+              if (editando) setVisao('planta');
+            }}
+            aoSelecionar={setSelecao}
+          />
+          <main className="centro">
+            {visao === '3d' ? (
+              <Suspense fallback={<p className="aviso-3d">Abrindo o salão em 3D...</p>}>
+                <Vista3D evento={base} itens={itens} />
+              </Suspense>
+            ) : (
+              <>
+                <Ferramentas
+                  evento={evento}
+                  escolhidos={escolhidos}
+                  selecao={selecao}
+                  bloqueado={gerando}
+                  editandoSala={editandoSala}
+                  acoes={acoes}
+                  aoAdicionar={adicionar}
+                  aoTerminarSala={() => setEditandoSala(false)}
+                />
+                <Planta
+                  key={id}
+                  evento={evento}
+                  itens={geracao?.previa ?? (geracao?.modo.tipo === 'novo' ? travados : itens)}
+                  comErro={gerando ? undefined : comErro}
+                  comAviso={gerando ? undefined : comAviso}
+                  selecao={selecao}
+                  somenteVer={gerando}
+                  editandoSala={editandoSala}
+                  aoSelecionar={setSelecao}
+                  aoMover={(movidos, dx, dy) =>
+                    mudarItens(itens.map((i) => (movidos.includes(i.id) && !i.travado ? { ...i, x: arredondar(i.x + dx, 0.01), y: arredondar(i.y + dy, 0.01) } : i)))
+                  }
+                  aoMudarEvento={editor.mudarEvento}
+                  aoDividirParede={(i) => editor.mudarEvento(dividirParede(evento, i))}
+                  aoTirarCanto={(i) => editor.mudarEvento(tirarCanto(evento, i))}
+                >
+                  {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} aoCancelar={() => cancelar.current?.abort()} />}
+                </Planta>
+                {itens.length > 0 && !editandoSala && (
+                  <div className="rodape">
+                    {listaDePropostas.length > 0 && (
+                      <div className="propostas" role="group" aria-label="Propostas">
+                        {listaDePropostas.map((_, i) => (
+                          <button key={i} type="button" aria-pressed={i === propostas.atual} disabled={gerando} onClick={() => verProposta(i)}>
+                            Proposta {i + 1}
+                          </button>
+                        ))}
+                        <button type="button" disabled={gerando || problemasDoCadastro.length > 0} onClick={() => void gerar({ tipo: 'outra' })}>
+                          <Icone nome="outra" tamanho={16} /> Ver outra
+                        </button>
+                      </div>
+                    )}
+                    <form className="mudanca" onSubmit={pedirMudanca}>
+                      <input
+                        aria-label="Pedir uma mudança no layout"
+                        maxLength={500}
+                        value={mudanca}
+                        disabled={gerando}
+                        placeholder='Peça uma mudança. Ex.: "leve o buffet pra perto da entrada"'
+                        onChange={(e) => setMudanca(e.target.value)}
+                      />
+                      <button type="submit" className="so-icone" aria-label="Fazer a mudança" disabled={gerando || mudanca.trim().length < 3 || problemasDoCadastro.length > 0}>
+                        <Icone nome="enviar" />
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </>
+            )}
+          </main>
+          <Resumo
+            evento={evento}
+            itens={itens}
+            explicacao={explicacao}
+            conferencia={conferencia}
+            problemasDoCadastro={problemasDoCadastro}
+            ajustes={ajustes}
+            falha={falha}
+            ocupado={gerando}
+            aoMostrar={(mostrar) => {
+              setVisao('planta');
+              setSelecao({ tipo: 'itens', ids: mostrar });
+            }}
+            aoCorrigir={corrigir}
+            aoFecharFalha={() => setFalha('')}
+          />
+        </>
+      )}
 
-      <main className="centro">
-        <div className="ferramentas">
-          <select aria-label="Adicionar móvel ao salão" value="" disabled={gerando} onChange={(e) => adicionar(e.target.value)}>
-            <option value="" disabled>
-              + Colocar móvel
-            </option>
-            {evento.moveis.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nome}
-              </option>
-            ))}
-          </select>
-          {escolhidos.length > 0 ? (
-            <>
-              <strong>{escolhidos.length === 1 ? escolhidos[0]!.rotulo : `${escolhidos.length} itens`}</strong>
-              {mesas.length > 0 && (
-                <span className="botoes">
-                  <button type="button" aria-label="Tirar uma cadeira" disabled={gerando} onClick={() => mudarCadeiras(-1)}>
-                    −
-                  </button>
-                  cadeiras
-                  <button type="button" aria-label="Colocar uma cadeira" disabled={gerando} onClick={() => mudarCadeiras(1)}>
-                    +
-                  </button>
-                </span>
-              )}
-              <button type="button" disabled={gerando} onClick={girar}>
-                Girar (R)
-              </button>
-              <button
-                type="button"
-                disabled={gerando}
-                onClick={() => {
-                  const travar = !escolhidos.every((i) => i.travado);
-                  mudarEscolhidos((i) => ({ ...i, travado: travar }));
-                }}
-              >
-                {escolhidos.every((i) => i.travado) ? 'Destravar' : 'Travar'}
-              </button>
-              <button type="button" disabled={gerando || escolhidos.every((i) => i.travado)} onClick={remover}>
-                Remover (Del)
-              </button>
-            </>
-          ) : (
-            <span className="dica">
-              {editandoSala ? 'Arraste os círculos azuis pra mudar a sala.' : 'Arraste pra mover. Use Shift + clique pra escolher vários.'}
-            </span>
-          )}
-        </div>
-        <Salao
-          evento={evento}
-          itens={itens}
-          comErro={comErro}
-          selecionados={selecionados}
-          bloqueado={gerando}
-          editandoSala={editandoSala}
-          palcoRef={palco}
-          aoSelecionar={setSelecionados}
-          aoMover={(ids, dx, dy) =>
-            setItens((atuais) => atuais.map((i) => (ids.includes(i.id) && !i.travado ? { ...i, x: i.x + dx, y: i.y + dy } : i)))
-          }
-          aoMoverCanto={(indice, ponto) =>
-            setEvento((e) => ({ ...e, sala: { ...e.sala, pontos: e.sala.pontos.map((p, i) => (i === indice ? ponto : p)) } }))
-          }
+      {mostrandoEventos && (
+        <MeusEventos
+          documentos={editor.documentos}
+          aberto={id}
+          modelos={modelos}
+          aoAbrir={(escolhido) => trocarEvento(() => editor.abrir(escolhido))}
+          // Um evento novo aproveita o salão, as regras e o estoque do evento aberto.
+          aoCriar={(conteudo: Conteudo | null) => trocarEvento(() => editor.criar(conteudo ?? eventoNovo(evento)))}
+          aoApagar={(escolhido) => {
+            if (escolhido === id) trocarEvento(() => editor.apagar(escolhido));
+            else editor.apagar(escolhido);
+          }}
+          aoFechar={() => setMostrandoEventos(false)}
         />
-      </main>
-
-      <Resultado
-        evento={evento}
-        itens={itens}
-        plano={plano}
-        origem={origem}
-        conferencia={conferencia}
-        passos={passos}
-        gerando={gerando}
-        falha={falha}
-        aoMostrar={setSelecionados}
-      />
+      )}
     </div>
   );
 }
