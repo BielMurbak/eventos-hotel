@@ -22,6 +22,10 @@ export const ESPACO_DA_FILA = 1;
 /** Passagem usada pra contar os lugares com acesso largo. */
 export const PASSAGEM_ACESSIVEL = 0.9;
 
+/** A mesa de DJ pode ficar em cima do palco. */
+export const vaiEmCima = (a: Movel, b: Movel) =>
+  (a.visual === 'dj' && b.visual === 'palco') || (a.visual === 'palco' && b.visual === 'dj');
+
 export const ehMesa = (movel: Movel) => movel.categoria === 'mesa_redonda' || movel.categoria === 'mesa_retangular';
 
 export interface Colocado {
@@ -139,6 +143,7 @@ export class Cena {
     const { corredor, distanciaFoco } = this.evento.regras;
     const entreCentros = Math.hypot(a.item.x - b.item.x, a.item.y - b.item.y);
     if (entreCentros > a.alcance + b.alcance + Math.max(corredor, distanciaFoco)) return true;
+    if (vaiEmCima(a.movel, b.movel)) return true;
     if (distancia(a.corpo, b.corpo) < -TOLERANCIA) return false;
     if (distancia(a.ocupacao, b.corpo) < -TOLERANCIA || distancia(a.corpo, b.ocupacao) < -TOLERANCIA) return false;
 

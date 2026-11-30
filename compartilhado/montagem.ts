@@ -106,7 +106,7 @@ export function montarFolha(evento: Evento, itens: Item[]): FolhaDeMontagem {
 
   const separar = evento.moveis
     .filter((m) => m.categoria !== 'cadeira')
-    .map((m) => ({ nome: m.nome, quantidade: linhas.filter((l) => l.movel.id === m.id).length }));
+    .map((m) => ({ nome: m.foraDoEstoque ? `${m.nome} (fora do estoque)` : m.nome, quantidade: linhas.filter((l) => l.movel.id === m.id).length }));
   separar.push({ nome: 'Cadeiras', quantidade: totalCadeiras });
 
   const mesas = linhas.filter((l) => ehMesa(l.movel));

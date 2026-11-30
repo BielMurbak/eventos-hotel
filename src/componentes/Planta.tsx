@@ -13,7 +13,7 @@ import {
 } from '../../compartilhado/geometria.ts';
 import { distanciasAteParedes, emMetros } from '../../compartilhado/montagem.ts';
 import type { Canto, Evento, Item, Movel, Ponto, Porta } from '../../compartilhado/tipos.ts';
-import { CORES } from '../cores.ts';
+import { CORES, CORES_DO_VISUAL } from '../cores.ts';
 
 /** Espaço em volta do salão pros textos. No celular, eles são mais curtos. */
 const MARGEM = 54;
@@ -669,14 +669,21 @@ function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
   }
 
   const estrutura = movel.categoria === 'estrutura';
-  const corEstrutura = movel.circulavel ? CORES.pista : movel.papel === 'foco' ? CORES.foco : movel.papel === 'comida' ? CORES.comida : CORES.estrutura;
+  const doVisual = CORES_DO_VISUAL[movel.visual];
+  const corEstrutura =
+    doVisual?.fundo ?? (movel.circulavel ? CORES.pista : movel.papel === 'foco' ? CORES.foco : movel.papel === 'comida' ? CORES.comida : CORES.estrutura);
   const fundo = erro ? CORES.erroFundo : estrutura ? corEstrutura : CORES.mesa;
-  const corTexto = estrutura && !movel.circulavel && !erro ? '#ffffff' : CORES.tinta;
+  const corTexto = erro ? CORES.tinta : estrutura ? (doVisual?.texto ?? (movel.circulavel ? CORES.tinta : '#ffffff')) : CORES.tinta;
   // As cadeiras são desenhadas nas posições locais, porque o grupo já está girado.
   const cadeiras = cadeirasDaMesa({ ...item, x: 0, y: 0, rotacao: 0 }, movel);
   const fonte = Math.max(8, Math.min(15, escala * 0.32));
   const cabemDuasLinhas = Math.min(largura, profundidade) > fonte * 2.6;
-  const texto = !estrutura && cadeiras.length > 0 && cabemDuasLinhas ? `${item.rotulo}\n${cadeiras.length} lug.` : item.rotulo;
+  const texto =
+    !estrutura && cadeiras.length > 0 && cabemDuasLinhas
+      ? `${item.rotulo}\n${cadeiras.length} lug.`
+      : estrutura && movel.foraDoEstoque && cabemDuasLinhas
+        ? `${item.rotulo}\nalugar`
+        : item.rotulo;
   const linhas = texto.split('\n').length;
   // Texto na horizontal, limitado ao espaço que o móvel ocupa na tela.
   const deitado = Math.abs(Math.sin((item.rotacao * Math.PI) / 180)) > 0.7;

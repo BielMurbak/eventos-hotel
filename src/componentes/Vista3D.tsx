@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { lugaresDoItem } from '../../compartilhado/cena.ts';
 import { contorno, dentroDoPoligono, limites, localizarPorta, paredesDaSala } from '../../compartilhado/geometria.ts';
 import type { Evento, Item, Movel, Ponto } from '../../compartilhado/tipos.ts';
+import { CORES_DO_VISUAL } from '../cores.ts';
 import { Icone } from '../icones.tsx';
 
 const ALTURA_PAREDE = 2.8;
@@ -106,6 +107,52 @@ function etiqueta(texto: string): THREE.Sprite {
   return sprite;
 }
 
+/** Nome de uma estrutura (palco, backstage...), sempre virado pra câmera. */
+function placa(texto: string, cor: string): THREE.Sprite {
+  const t = textura(512, (c, s) => {
+    const altura = s / 4;
+    c.clearRect(0, 0, s, s);
+    c.font = '600 56px system-ui, sans-serif';
+    const largura = Math.min(s - 8, c.measureText(texto).width + 64);
+    c.fillStyle = cor;
+    c.beginPath();
+    c.roundRect((s - largura) / 2, (s - altura) / 2, largura, altura, altura / 2);
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(texto, s / 2, s / 2 + 3, s - 40);
+  });
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false }));
+  sprite.scale.set(0.16, 0.16, 1);
+  sprite.renderOrder = 11;
+  return sprite;
+}
+
+/** Painel de LED: faixas de cor que lembram a tela de um show. */
+const painelDeLed = () =>
+  textura(256, (c, s) => {
+    const g = c.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, '#2b0b5e');
+    g.addColorStop(0.5, '#a3127a');
+    g.addColorStop(1, '#0b6aa8');
+    c.fillStyle = g;
+    c.fillRect(0, 0, s, s);
+    c.strokeStyle = 'rgb(255 255 255 / 10%)';
+    for (let k = 0; k < s; k += 8) {
+      c.beginPath();
+      c.moveTo(k, 0);
+      c.lineTo(k, s);
+      c.moveTo(0, k);
+      c.lineTo(s, k);
+      c.stroke();
+    }
+  });
+
+/** Altura do piso de cada estrutura que tem gente em cima. */
+const ALTURA_DO_PALCO = 1;
+const ALTURA_DO_CAMAROTE = 0.9;
+
 interface Cenario {
   grupo: THREE.Group;
   paredes: { malha: THREE.Mesh; meio: THREE.Vector3; paraFora: THREE.Vector3 }[];
@@ -148,6 +195,21 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     bolo: material('#f6efe6', { roughness: 0.7 }),
     estande: material('#eef1f3'),
     estrutura: material('#7b8a92'),
+    preto: material('#121318', { roughness: 0.95 }),
+    trelica: material('#b9c1c6', { metalness: 0.85, roughness: 0.3 }),
+    ledCiano: material('#7fe3ff', { emissive: '#36c9ff', emissiveIntensity: 1.6 }),
+    ledRosa: material('#ff7ad9', { emissive: '#ff2fb3', emissiveIntensity: 1.6 }),
+    painel: new THREE.MeshStandardMaterial({ map: painelDeLed(), emissive: '#ffffff', emissiveMap: painelDeLed(), emissiveIntensity: 0.9 }),
+    feixe: new THREE.MeshBasicMaterial({ color: '#ffd9fb', transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }),
+    feixeAzul: new THREE.MeshBasicMaterial({ color: '#b9e8ff', transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false }),
+    madeiraClara: material('#c8a273', { roughness: 0.5 }),
+    vidro: material('#cfe8f2', { transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1 }),
+    sofa: material('#2a2f3a', { roughness: 0.9 }),
+    almofada: material('#a8741a', { roughness: 0.9 }),
+    carpeteVip: material('#7a1638', { roughness: 1 }),
+    dourado: material('#d4a83a', { metalness: 0.8, roughness: 0.3 }),
+    cordao: material('#9b1030', { roughness: 0.7 }),
+    areaPiso: material('#9fb8c4', { transparent: true, opacity: 0.35, roughness: 1 }),
   };
 
   // Geometrias repetidas são criadas uma vez só.
@@ -263,14 +325,30 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
         etiquetas.add(e);
       }
     } else if (movel.categoria === 'estrutura') {
-      estrutura(g, movel);
-      if (movel.papel === 'foco' && !palco) {
-        const ate = { x: centro.x - item.x, y: centro.y - item.y };
-        const d = Math.hypot(ate.x, ate.y) || 1;
-        // Na beira do palco, na altura de quem está em pé nele, olhando pro salão.
-        const frente = Math.min(movel.profundidade / 2 + 0.2, d * 0.3);
-        const p = { x: item.x + (ate.x / d) * frente, y: item.y + (ate.y / d) * frente };
-        palco = { posicao: new THREE.Vector3(p.x, 2.4, p.y), alvo: new THREE.Vector3(centro.x + ate.x * 0.4, 0.6, centro.y + ate.y * 0.4) };
+      // A mesa de DJ em cima do palco sobe junto.
+      const sobrePalco =
+        movel.visual === 'dj' &&
+        itens.some((outro) => {
+          const m = moveis.get(outro.movelId);
+          return m?.visual === 'palco' && Math.abs(outro.x - item.x) < m.largura / 2 && Math.abs(outro.y - item.y) < m.largura / 2;
+        });
+      estrutura(g, movel, sobrePalco ? ALTURA_DO_PALCO : 0);
+      if (movel.visual !== 'padrao' || movel.foraDoEstoque) {
+        const cor = CORES_DO_VISUAL[movel.visual]?.fundo ?? '#24475a';
+        const p = placa(item.rotulo || movel.nome, movel.circulavel ? '#5d6f78' : cor);
+        const alto = { palco: 6.6, dj: 2.6, backstage: 3.2, camarote: 2.6, telao: 3.8 }[movel.visual as string] ?? 1.4;
+        p.position.set(item.x, alto + (movel.visual === 'dj' ? 0.6 : 0), item.y);
+        etiquetas.add(p);
+      }
+      if (movel.papel === 'foco' && (!palco || movel.visual === 'palco')) {
+        // Na beira do palco, na altura de quem está em pé nele, olhando pra frente do palco.
+        // A frente é o +y da peça girada (o montador vira o palco pro salão).
+        const giro = (item.rotacao * Math.PI) / 180;
+        const frente = { x: -Math.sin(giro), y: Math.cos(giro) };
+        const alto = movel.visual === 'palco' ? ALTURA_DO_PALCO + 1.7 : 2.4;
+        const recuo = movel.visual === 'palco' ? Math.max(0, movel.profundidade / 2 - 2.2) : movel.profundidade / 2 + 0.2;
+        const p = { x: item.x + frente.x * recuo, y: item.y + frente.y * recuo };
+        palco = { posicao: new THREE.Vector3(p.x, alto, p.y), alvo: new THREE.Vector3(p.x + frente.x * 10, 0.8, p.y + frente.y * 10) };
       }
     }
   }
@@ -308,15 +386,167 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     por(g, geo(`folha${escala}`, () => new THREE.IcosahedronGeometry(0.1 * escala, 0)), m.folhas, x + 0.07 * escala, ALTURA_MESA + 0.24 * escala, z + 0.05 * escala);
   }
 
-  function estrutura(g: THREE.Group, movel: Movel) {
+  /** Treliça de alumínio em pé, com 4 tubos e travessas. */
+  function trelica(pai: THREE.Object3D, x: number, z: number, altura: number) {
+    const t = new THREE.Group();
+    t.position.set(x, 0, z);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      por(t, cilindro(0.025, 0.025, altura, 8), m.trelica, dx * 0.14, altura / 2, dz * 0.14);
+    }
+    for (let y = 0.4; y < altura; y += 0.5) {
+      por(t, caixa(0.3, 0.02, 0.02), m.trelica, 0, y, -0.14, false);
+      por(t, caixa(0.3, 0.02, 0.02), m.trelica, 0, y, 0.14, false);
+      por(t, caixa(0.02, 0.02, 0.3), m.trelica, -0.14, y, 0, false);
+      por(t, caixa(0.02, 0.02, 0.3), m.trelica, 0.14, y, 0, false);
+    }
+    pai.add(t);
+  }
+
+  /** Treliça deitada, de uma ponta à outra no eixo x do grupo. */
+  function viga(pai: THREE.Object3D, z: number, y: number, comprimento: number) {
+    for (const [dy, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const tubo = por(pai, cilindro(0.025, 0.025, comprimento, 8), m.trelica, 0, y + dy * 0.14, z + dz * 0.14);
+      tubo.rotation.z = Math.PI / 2;
+    }
+    for (let x = -comprimento / 2 + 0.25; x < comprimento / 2; x += 0.5) {
+      por(pai, caixa(0.02, 0.3, 0.02), m.trelica, x, y, z - 0.14, false);
+      por(pai, caixa(0.02, 0.3, 0.02), m.trelica, x, y, z + 0.14, false);
+    }
+  }
+
+  /** Palco de show: tablado alto, treliça, painel de LED, refletores com feixe de luz e escada. */
+  function palcoDeShow(g: THREE.Group, l: number, p: number) {
+    const h = ALTURA_DO_PALCO;
+    por(g, caixa(l, h - 0.04, p), m.preto, 0, (h - 0.04) / 2, 0);
+    por(g, caixa(l - 0.04, 0.04, p - 0.04), m.palco, 0, h - 0.02, 0);
+    // Faixa de LED na frente do palco (a frente é o +z do grupo).
+    por(g, caixa(l, 0.06, 0.04), m.ledCiano, 0, h - 0.12, p / 2 + 0.01, false);
+    const alto = 6;
+    for (const sx of [-1, 1]) {
+      trelica(g, sx * (l / 2 - 0.15), -p / 2 + 0.15, alto);
+      trelica(g, sx * (l / 2 - 0.15), p / 2 - 0.15, alto);
+    }
+    viga(g, p / 2 - 0.15, alto - 0.15, l);
+    viga(g, -p / 2 + 0.15, alto - 0.15, l);
+    // Painel de LED no fundo.
+    const telaAlta = Math.min(4, alto - h - 0.6);
+    por(g, caixa(l - 1, telaAlta, 0.12), m.painel, 0, h + telaAlta / 2 + 0.2, -p / 2 + 0.35, false);
+    // Refletores pendurados na viga da frente, com o feixe descendo.
+    const quantos = Math.max(3, Math.round(l / 2));
+    for (let i = 0; i < quantos; i++) {
+      const x = -l / 2 + 0.8 + ((l - 1.6) / Math.max(1, quantos - 1)) * i;
+      const cor = i % 2 ? m.ledRosa : m.ledCiano;
+      por(g, caixa(0.28, 0.3, 0.28), m.preto, x, alto - 0.5, p / 2 - 0.15, false);
+      por(g, cilindro(0.1, 0.1, 0.06, 16), cor, x, alto - 0.68, p / 2 - 0.15, false);
+      const comprimento = alto - 0.7;
+      const feixe = por(g, cilindro(0.08, 1.1, comprimento, 24, true), i % 2 ? m.feixe : m.feixeAzul, x, alto - 0.7 - comprimento / 2, p / 2 + 0.6, false);
+      feixe.rotation.x = -0.22;
+      feixe.castShadow = false;
+      feixe.receiveShadow = false;
+    }
+    // Escada na lateral.
+    for (let k = 0; k < 4; k++) {
+      por(g, caixa(1.2, h * ((k + 1) / 4), 0.3), m.preto, l / 2 + 0.6, (h * ((k + 1) / 4)) / 2, -p / 2 + 1 + (3 - k) * 0.3);
+    }
+  }
+
+  /** Mesa de DJ: frente iluminada, tampo, dois toca-discos e o mixer. */
+  function mesaDeDj(g: THREE.Group, l: number, p: number, base: number) {
+    const alto = 1.05;
+    por(g, caixa(l, alto, p), m.preto, 0, base + alto / 2, 0);
+    por(g, caixa(l - 0.1, alto - 0.2, 0.02), m.painel, 0, base + alto / 2, p / 2 + 0.011, false);
+    por(g, caixa(l + 0.06, 0.04, p + 0.06), m.moldura, 0, base + alto + 0.02, 0);
+    const y = base + alto + 0.09;
+    for (const x of [-0.55, 0.55]) {
+      por(g, caixa(0.34, 0.1, 0.42), m.preto, x, y, 0);
+      por(g, cilindro(0.12, 0.12, 0.015, 24), m.inox, x, y + 0.06, -0.02, false);
+    }
+    por(g, caixa(0.32, 0.1, 0.38), m.moldura, 0, y, 0);
+    por(g, caixa(0.3, 0.012, 0.22), m.ledCiano, 0, y + 0.06, -0.03, false);
+  }
+
+  /** Backstage: cortina preta em volta, com uma passagem, e um sofá dentro. */
+  function areaDeBackstage(g: THREE.Group, l: number, p: number) {
+    const alto = 2.6;
+    const vao = Math.min(1.2, l / 3);
+    por(g, caixa(l, alto, 0.06), m.preto, 0, alto / 2, -p / 2);
+    por(g, caixa(0.06, alto, p), m.preto, -l / 2, alto / 2, 0);
+    por(g, caixa(0.06, alto, p), m.preto, l / 2, alto / 2, 0);
+    const lado = (l - vao) / 2;
+    por(g, caixa(lado, alto, 0.06), m.preto, -l / 2 + lado / 2, alto / 2, p / 2);
+    por(g, caixa(lado, alto, 0.06), m.preto, l / 2 - lado / 2, alto / 2, p / 2);
+    por(g, caixa(l - 0.2, 0.02, p - 0.2), m.carpete, 0, 0.01, 0, false);
+    por(g, caixa(Math.min(2, l - 0.6), 0.45, 0.8), m.sofa, 0, 0.23, -p / 2 + 0.6);
+    por(g, caixa(Math.min(2, l - 0.6), 0.5, 0.2), m.sofa, 0, 0.6, -p / 2 + 0.25);
+  }
+
+  /** Camarote: deck elevado, guarda-corpo de vidro, sofás e escada atrás. */
+  function camarote(g: THREE.Group, l: number, p: number) {
+    const h = ALTURA_DO_CAMAROTE;
+    por(g, caixa(l, h, p), m.preto, 0, h / 2, 0);
+    por(g, caixa(l, 0.05, p), m.madeiraClara, 0, h + 0.025, 0);
+    // Vidro na frente e nos lados (a frente, +z, olha pro palco ou pro salão).
+    por(g, caixa(l, 1, 0.03), m.vidro, 0, h + 0.55, p / 2 - 0.02, false);
+    por(g, caixa(0.03, 1, p), m.vidro, -l / 2 + 0.02, h + 0.55, 0, false);
+    por(g, caixa(0.03, 1, p), m.vidro, l / 2 - 0.02, h + 0.55, 0, false);
+    por(g, caixa(l, 0.04, 0.06), m.dourado, 0, h + 1.05, p / 2 - 0.02, false);
+    const sofas = Math.max(1, Math.floor(l / 2));
+    for (let i = 0; i < sofas; i++) {
+      const x = -l / 2 + (l / sofas) * (i + 0.5);
+      por(g, caixa(1.6, 0.4, 0.75), m.sofa, x, h + 0.25, -p / 2 + 0.7);
+      por(g, caixa(1.6, 0.45, 0.18), m.sofa, x, h + 0.55, -p / 2 + 0.3);
+      por(g, caixa(0.45, 0.12, 0.45), m.almofada, x - 0.45, h + 0.5, -p / 2 + 0.6, false);
+      por(g, cilindro(0.3, 0.3, 0.45, 20), m.dourado, x, h + 0.27, -p / 2 + 1.6);
+    }
+    for (let k = 0; k < 3; k++) {
+      por(g, caixa(1, h * ((k + 1) / 3), 0.3), m.preto, -l / 2 + 0.8, (h * ((k + 1) / 3)) / 2, -p / 2 - 0.15 - (2 - k) * 0.3);
+    }
+  }
+
+  /** Área VIP: carpete, pedestais dourados e cordão, com a entrada na frente. */
+  function areaVip(g: THREE.Group, l: number, p: number) {
+    por(g, caixa(l, 0.02, p), m.carpeteVip, 0, 0.01, 0, false);
+    const postes: [number, number][] = [];
+    const passo = 1.5;
+    const nx = Math.max(2, Math.round(l / passo));
+    const nz = Math.max(2, Math.round(p / passo));
+    for (let i = 0; i <= nx; i++) postes.push([-l / 2 + (l / nx) * i, -p / 2]);
+    for (let k = 1; k <= nz; k++) postes.push([l / 2, -p / 2 + (p / nz) * k]);
+    for (let i = nx - 1; i >= 0; i--) postes.push([-l / 2 + (l / nx) * i, p / 2]);
+    for (let k = nz - 1; k >= 1; k--) postes.push([-l / 2, -p / 2 + (p / nz) * k]);
+    postes.forEach(([x, z], i) => {
+      por(g, cilindro(0.025, 0.025, 0.95, 10), m.dourado, x, 0.48, z);
+      por(g, cilindro(0.15, 0.17, 0.04, 16), m.dourado, x, 0.02, z, false);
+      const seguinte = postes[(i + 1) % postes.length]!;
+      // Deixa a passagem no meio da frente.
+      const meioDaFrente = Math.abs(z - p / 2) < 0.01 && Math.abs(seguinte[1] - p / 2) < 0.01 && Math.abs((x + seguinte[0]) / 2) < passo * 0.6;
+      if (meioDaFrente) return;
+      const dx = seguinte[0] - x;
+      const dz = seguinte[1] - z;
+      const corda = por(g, cilindro(0.015, 0.015, Math.hypot(dx, dz), 6), m.cordao, (x + seguinte[0]) / 2, 0.82, (z + seguinte[1]) / 2, false);
+      corda.rotation.z = Math.PI / 2;
+      corda.rotation.y = -Math.atan2(dz, dx);
+    });
+  }
+
+  function estrutura(g: THREE.Group, movel: Movel, base = 0) {
     const { largura: l, profundidade: p } = movel;
     const nome = semAcento(`${movel.id} ${movel.nome}`);
+    if (movel.visual === 'palco') return palcoDeShow(g, l, p);
+    if (movel.visual === 'dj') return mesaDeDj(g, l, p, base);
+    if (movel.visual === 'backstage') return areaDeBackstage(g, l, p);
+    if (movel.visual === 'camarote') return camarote(g, l, p);
+    if (movel.visual === 'vip') return areaVip(g, l, p);
+    if (movel.visual === 'area') {
+      por(g, caixa(l, 0.015, p), m.areaPiso, 0, 0.008, 0, false);
+      return;
+    }
     if (movel.circulavel) {
       const pista = new THREE.MeshStandardMaterial({ map: quadriculado(l, p), roughness: 0.15, metalness: 0.1 });
       por(g, caixa(l, 0.03, p), pista, 0, 0.015, 0, false);
       return;
     }
-    if (movel.papel === 'foco' && p < 0.6) {
+    if (movel.visual === 'telao' || (movel.papel === 'foco' && p < 0.6)) {
       // Telão sobre pés, com a imagem acesa dos dois lados.
       const altura = Math.min(l * 0.5625, 2.4);
       const base = 0.9;
@@ -361,7 +591,7 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       por(g, caixa(Math.min(1.2, l * 0.6), 1, 0.5), m.balcao, 0, 0.5, p / 2 - 0.35);
       return;
     }
-    if (movel.papel === 'comida' && nome.includes('bar')) {
+    if (movel.papel === 'comida' && (movel.visual === 'bar' || nome.includes('bar'))) {
       por(g, caixa(l, 1.1, p), m.balcao, 0, 0.55, 0);
       por(g, caixa(l + 0.06, 0.05, p + 0.06), m.tampo, 0, 1.12, 0);
       for (let i = 0; i < Math.max(2, Math.round(l * 2)); i++) {
@@ -640,7 +870,7 @@ export default function Vista3D({ evento, itens }: { evento: Evento; itens: Item
         ))}
         <span className="vista3d-separador" aria-hidden="true" />
         <button type="button" aria-pressed={numeros} onClick={() => setNumeros((n) => !n)}>
-          Números
+          Nomes
         </button>
         <button type="button" className="so-icone" aria-label="Baixar imagem do 3D" title="Baixar imagem do 3D" onClick={() => comandos.current?.baixar()}>
           <Icone nome="baixar" />

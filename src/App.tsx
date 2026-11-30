@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
@@ -7,11 +7,11 @@ import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.
 import { planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar, numerar } from '../compartilhado/montador.ts';
 import type { Etapa, Explicacao, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
-import { buscarModelos, planejar } from './api.ts';
+import { buscarModelos, conversar, planejar, type MensagemDaConversa } from './api.ts';
 import { Cadastro } from './componentes/Cadastro.tsx';
+import { Conversa } from './componentes/Conversa.tsx';
 import { Ferramentas, type AcoesDoLayout } from './componentes/Ferramentas.tsx';
 import { Gerando } from './componentes/Gerando.tsx';
-import { juntarFala, Microfone } from './componentes/Microfone.tsx';
 import { MeusEventos } from './componentes/MeusEventos.tsx';
 import { Montagem } from './componentes/Montagem.tsx';
 import { NADA, Planta, type Selecao } from './componentes/Planta.tsx';
@@ -34,12 +34,23 @@ interface Proposta {
   itens: Item[];
   explicacao: Explicacao | null;
 }
-type Modo = { tipo: 'novo' } | { tipo: 'outra' } | { tipo: 'ajuste'; instrucao: string };
+type Modo = { tipo: 'novo' } | { tipo: 'outra' } | { tipo: 'conversa' };
 const TITULOS: Record<Modo['tipo'], string> = {
   novo: 'Montando o seu layout',
   outra: 'Criando outra proposta',
-  ajuste: 'Fazendo a mudança',
+  conversa: 'Montando o que você pediu',
 };
+
+const CHAVE_CONVERSAS = 'eventos-hotel:conversas';
+type Conversas = Record<string, MensagemDaConversa[]>;
+function lerConversas(): Conversas {
+  try {
+    const lido = JSON.parse(localStorage.getItem(CHAVE_CONVERSAS) ?? '{}') as unknown;
+    return lido && typeof lido === 'object' && !Array.isArray(lido) ? (lido as Conversas) : {};
+  } catch {
+    return {};
+  }
+}
 const MAX_PROPOSTAS = 5;
 
 export function App() {
@@ -53,7 +64,7 @@ export function App() {
   const [geracao, setGeracao] = useState<{ modo: Modo; etapa: Etapa; previa: Item[] | null } | null>(null);
   const [falha, setFalha] = useState('');
   const [ajustes, setAjustes] = useState<string[]>([]);
-  const [mudanca, setMudanca] = useState('');
+  const [conversas, setConversas] = useState<Conversas>(lerConversas);
   const [propostas, setPropostas] = useState<{ base: unknown; lista: Proposta[]; atual: number }>({ base: null, lista: [], atual: 0 });
   const cancelar = useRef<AbortController | null>(null);
 
@@ -222,15 +233,9 @@ export function App() {
       if (p.tipo === 'fim') {
         editor.mudar({ itens: p.itens, explicacao: p.explicacao });
         setAjustes(p.ajustes);
-        if (modo.tipo === 'ajuste') setMudanca('');
         const nova = { itens: p.itens, explicacao: p.explicacao };
-        if (modo.tipo === 'ajuste' && listaDePropostas.length > 0) {
-          // Uma mudança mexe só na proposta aberta.
-          setPropostas({ base, lista: listaDePropostas.map((x, i) => (i === propostas.atual ? nova : x)), atual: propostas.atual });
-        } else {
-          const lista = [...anteriores, nova].slice(-MAX_PROPOSTAS);
-          setPropostas({ base, lista, atual: lista.length - 1 });
-        }
+        const lista = [...anteriores, nova].slice(-MAX_PROPOSTAS);
+        setPropostas({ base, lista, atual: lista.length - 1 });
         if (!p.conferencia.ok) setFalha('Este é o melhor layout que encontrei, mas ainda há pontos pra corrigir. Veja a lista abaixo.');
       }
     };
@@ -239,7 +244,6 @@ export function App() {
         {
           evento,
           travados,
-          ajuste: modo.tipo === 'ajuste' ? { instrucao: modo.instrucao, itens } : undefined,
           evitar: anteriores.flatMap((p) => (p.explicacao ? [p.explicacao.resumo.slice(0, 1000)] : [])),
         },
         aoReceber,
@@ -322,7 +326,6 @@ export function App() {
     setEditandoSala(false);
     setAjustes([]);
     setFalha('');
-    setMudanca('');
     setPropostas({ base: null, lista: [], atual: 0 });
     setMostrandoEventos(false);
   }
@@ -334,11 +337,65 @@ export function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const pedirMudanca = (e: FormEvent) => {
-    e.preventDefault();
-    const instrucao = mudanca.trim();
-    if (instrucao.length >= 3) void gerar({ tipo: 'ajuste', instrucao });
-  };
+  /** Guarda a conversa de um evento, neste navegador. */
+  function mudarConversa(documento: string, mensagens: MensagemDaConversa[]) {
+    setConversas((atual) => {
+      const nova = { ...atual, [documento]: mensagens.slice(-60) };
+      if (mensagens.length === 0) delete nova[documento];
+      try {
+        localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(nova));
+      } catch {
+        // Sem espaço: a conversa continua na tela, só não fica salva.
+      }
+      return nova;
+    });
+  }
+
+  /** Manda a mensagem pro assistente. Ele responde, pergunta ou monta o layout. */
+  async function falarComAssistente(texto: string) {
+    const documento = id;
+    const historico = conversas[documento] ?? [];
+    const comPergunta: MensagemDaConversa[] = [...historico, { papel: 'pessoa', texto }];
+    mudarConversa(documento, comPergunta);
+    const controle = new AbortController();
+    cancelar.current = controle;
+    setGeracao({ modo: { tipo: 'conversa' }, etapa: 'preparando', previa: null });
+    setVisao((v) => (v === 'montagem' ? 'planta' : v));
+    setEditandoSala(false);
+    setSelecao(NADA);
+    setFalha('');
+    let resposta = null as MensagemDaConversa | null;
+    try {
+      await conversar(
+        { evento, itens, historico, mensagem: texto },
+        (l) => {
+          if (l.tipo === 'etapa') setGeracao((g) => g && { ...g, etapa: l.etapa });
+          else if (l.tipo === 'previa') setGeracao((g) => g && { ...g, previa: l.itens });
+          else if (l.tipo === 'falha') resposta = { papel: 'assistente', texto: l.mensagem, erro: true };
+          else if (l.tipo === 'conversa') {
+            const r = l.resultado;
+            if (r.tipo === 'layout') {
+              // Mesmo salão: a planta baixa de fundo continua.
+              const mesmoSalao = JSON.stringify(r.evento.sala.pontos) === JSON.stringify(evento.sala.pontos);
+              const novoEvento = mesmoSalao ? { ...r.evento, sala: { ...r.evento.sala, planta: evento.sala.planta } } : r.evento;
+              editor.mudar({ evento: novoEvento, itens: r.itens, explicacao: r.explicacao });
+              setAjustes(r.ajustes);
+            }
+            resposta = { papel: 'assistente', texto: r.mensagem, perguntas: r.perguntas, montou: r.tipo === 'layout' };
+          }
+        },
+        controle.signal,
+      );
+    } catch (e) {
+      resposta = controle.signal.aborted
+        ? { papel: 'assistente', texto: 'Cancelado.', erro: true }
+        : { papel: 'assistente', texto: e instanceof Error ? e.message : 'Não deu pra responder. Tente de novo.', erro: true };
+    } finally {
+      setGeracao(null);
+      cancelar.current = null;
+    }
+    if (resposta) mudarConversa(documento, [...comPergunta, resposta]);
+  }
 
   return (
     <div className="app" data-visao={visao}>
@@ -436,9 +493,9 @@ export function App() {
                 >
                   {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} aoCancelar={() => cancelar.current?.abort()} />}
                 </Planta>
-                {itens.length > 0 && !editandoSala && (
+                {!editandoSala && (
                   <div className="rodape">
-                    {listaDePropostas.length > 0 && (
+                    {itens.length > 0 && listaDePropostas.length > 0 && (
                       <div className="propostas" role="group" aria-label="Propostas">
                         {listaDePropostas.map((_, i) => (
                           <button key={i} type="button" aria-pressed={i === propostas.atual} disabled={gerando} onClick={() => verProposta(i)}>
@@ -450,25 +507,20 @@ export function App() {
                         </button>
                       </div>
                     )}
-                    <form className="mudanca" onSubmit={pedirMudanca}>
-                      <input
-                        aria-label="Pedir uma mudança no layout"
-                        maxLength={500}
-                        value={mudanca}
-                        disabled={gerando}
-                        placeholder='Peça uma mudança. Ex.: "leve o buffet pra perto da entrada"'
-                        onChange={(e) => setMudanca(e.target.value)}
-                      />
-                      <Microfone
-                        rotulo="Falar a mudança"
-                        desativado={gerando}
-                        aoFalar={(texto) => setMudanca((atual) => juntarFala(atual, texto, 500))}
-                        aoErrar={setFalha}
-                      />
-                      <button type="submit" className="so-icone" aria-label="Fazer a mudança" disabled={gerando || mudanca.trim().length < 3 || problemasDoCadastro.length > 0}>
-                        <Icone nome="enviar" />
-                      </button>
-                    </form>
+                    <Conversa
+                      key={id}
+                      mensagens={conversas[id] ?? []}
+                      ocupado={geracao?.modo.tipo === 'conversa'}
+                      bloqueio={
+                        gerando && geracao?.modo.tipo !== 'conversa'
+                          ? 'Espere o layout terminar de gerar.'
+                          : problemasDoCadastro.length > 0
+                            ? `Antes, corrija no cadastro: ${problemasDoCadastro[0]}`
+                            : undefined
+                      }
+                      aoEnviar={(texto) => void falarComAssistente(texto)}
+                      aoLimpar={() => mudarConversa(id, [])}
+                    />
                   </div>
                 )}
               </>

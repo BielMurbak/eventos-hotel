@@ -1,4 +1,4 @@
-import type { Evento, Item, Layout, Progresso } from '../compartilhado/tipos.ts';
+import type { Evento, Explicacao, Item, Layout, Progresso } from '../compartilhado/tipos.ts';
 
 /** Busca do servidor. Tenta por uns segundos, porque a tela pode abrir antes dele. */
 async function buscar<T>(caminho: string): Promise<T> {
@@ -32,11 +32,15 @@ export async function planejar(
     body: JSON.stringify({ ...pedido, evento: { ...pedido.evento, sala: { ...pedido.evento.sala, planta: null } } }),
     signal: sinal,
   });
+  await lerLinhas<Progresso>(resposta, aoReceber, (p) => p.tipo === 'fim' || p.tipo === 'falha');
+}
+
+/** Lê a resposta linha a linha (um JSON por linha) até a última mensagem. */
+async function lerLinhas<T>(resposta: Response, aoReceber: (linha: T) => void, ehFim: (linha: T) => boolean): Promise<void> {
   if (!resposta.ok || !resposta.body) {
     const corpo = (await resposta.json().catch(() => null)) as { erro?: string; detalhes?: string[] } | null;
     throw new Error(corpo?.erro ? [corpo.erro, ...(corpo.detalhes ?? [])].join('\n') : 'Sem conexão com o servidor. Tente de novo.');
   }
-
   const leitor = resposta.body.pipeThrough(new TextDecoderStream()).getReader();
   let resto = '';
   let terminou = false;
@@ -46,10 +50,53 @@ export async function planejar(
     const linhas = (resto + value).split('\n');
     resto = linhas.pop() ?? '';
     for (const linha of linhas.filter(Boolean)) {
-      const p = JSON.parse(linha) as Progresso;
-      if (p.tipo === 'fim' || p.tipo === 'falha') terminou = true;
-      aoReceber(p);
+      const lida = JSON.parse(linha) as T;
+      if (ehFim(lida)) terminou = true;
+      aoReceber(lida);
     }
   }
   if (!terminou) throw new Error('A conexão caiu antes de terminar. Tente de novo.');
+}
+
+export interface MensagemDaConversa {
+  papel: 'pessoa' | 'assistente';
+  texto: string;
+  perguntas?: string[];
+  /** A resposta trouxe um layout novo. */
+  montou?: boolean;
+  erro?: boolean;
+}
+
+export type ResultadoDaConversa =
+  | { tipo: 'resposta'; mensagem: string; perguntas: string[] }
+  | {
+      tipo: 'layout';
+      mensagem: string;
+      perguntas: string[];
+      evento: Evento;
+      itens: Item[];
+      explicacao: Explicacao;
+      ajustes: string[];
+    };
+
+export type LinhaDaConversa = Progresso | { tipo: 'conversa'; resultado: ResultadoDaConversa };
+
+/** Manda uma mensagem pro assistente e avisa a cada passo. */
+export async function conversar(
+  pedido: { evento: Evento; itens: Item[]; historico: MensagemDaConversa[]; mensagem: string },
+  aoReceber: (linha: LinhaDaConversa) => void,
+  sinal: AbortSignal,
+): Promise<void> {
+  const historico = pedido.historico
+    .filter((m) => !m.erro)
+    .map((m) => ({ papel: m.papel, texto: [m.texto, ...(m.perguntas ?? [])].join('\n').slice(0, 4000) }))
+    .slice(-30);
+  const resposta = await fetch('/api/conversar', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    // Sem a imagem da planta baixa: o assistente não precisa dela.
+    body: JSON.stringify({ ...pedido, historico, evento: { ...pedido.evento, sala: { ...pedido.evento.sala, planta: null } } }),
+    signal: sinal,
+  });
+  await lerLinhas<LinhaDaConversa>(resposta, aoReceber, (l) => l.tipo === 'conversa' || l.tipo === 'falha');
 }

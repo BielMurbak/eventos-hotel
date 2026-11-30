@@ -689,6 +689,8 @@ function AbaMoveis({ evento, aoMudar }: Props) {
               estoque: 10,
               circulavel: false,
               obrigatorio: 0,
+              visual: 'padrao',
+              foraDoEstoque: false,
             };
             aoMudar({ ...evento, moveis: [...evento.moveis, novo] });
           }}

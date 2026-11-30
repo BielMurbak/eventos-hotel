@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { conferirCadastro } from '../compartilhado/geometria.ts';
 import { eventoSchema, itemSchema, layoutSchema, type Layout, type Progresso } from '../compartilhado/tipos.ts';
 import { criarProvedor, geradorAtual } from './configuracao.ts';
+import { conversar } from './assistente.ts';
 import { medirPlanta } from './medirPlanta.ts';
 import { planejarEvento } from './planejar.ts';
 import { lerPlantaComClaude, pastaDoClaude } from './provedores/claude.ts';
@@ -70,6 +71,47 @@ app.post('/api/planejar', async (req, res) => {
       saida.end();
     });
 
+  return res.type('application/x-ndjson').header('cache-control', 'no-store').send(saida);
+});
+
+const conversaSchema = z.object({
+  evento: eventoSchema,
+  itens: z.array(itemSchema).max(3000),
+  historico: z.array(z.object({ papel: z.enum(['pessoa', 'assistente']), texto: z.string().max(4000) })).max(40),
+  mensagem: z.string().trim().min(2).max(2000),
+});
+
+/** Conversa com o assistente: responde, pergunta o que falta ou monta o layout. */
+app.post('/api/conversar', async (req, res) => {
+  const lido = conversaSchema.safeParse(req.body);
+  if (!lido.success) return res.code(400).send({ erro: 'Mensagem inválida.' });
+  const { evento, itens, historico, mensagem } = lido.data;
+  const problemas = conferirCadastro(evento);
+  if (problemas.length > 0) return res.code(400).send({ erro: 'Antes de conversar, corrija:', detalhes: problemas });
+  if (gerando) return res.code(409).send({ erro: 'Já tem um layout sendo gerado. Espere terminar.' });
+
+  gerando = true;
+  const cancelar = new AbortController();
+  const saida = new PassThrough();
+  const enviar = (linha: object) => {
+    if (!saida.destroyed) saida.write(`${JSON.stringify(linha)}\n`);
+  };
+  res.raw.on('close', () => cancelar.abort());
+  void (async () => {
+    try {
+      const provedor = criarProvedor(geradorAtual());
+      const resultado = await conversar(evento, itens, historico, mensagem, provedor, enviar, cancelar.signal);
+      enviar({ tipo: 'conversa', resultado });
+    } catch (e) {
+      const conhecido = e instanceof ErroDoGerador;
+      if (conhecido) app.log.warn(e.detalhe);
+      else app.log.error(e);
+      enviar({ tipo: 'falha', mensagem: conhecido ? e.message : 'Algo deu errado na conversa. Tente de novo.' });
+    } finally {
+      gerando = false;
+      saida.end();
+    }
+  })();
   return res.type('application/x-ndjson').header('cache-control', 'no-store').send(saida);
 });
 

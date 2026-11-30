@@ -98,8 +98,24 @@ Na aba **Evento**, em **Mesas e cadeiras**:
 
 Com **Eu escolho**, o botão **Montar estas mesas agora** monta o layout na hora, **sem gerador e sem chave**. As estruturas obrigatórias (palco, buffet...) vão pras paredes e as mesas ocupam o resto. O **Gerar layout** também respeita a escolha. Se não couber tudo, o resumo mostra quantas mesas faltaram.
 
+### Conversar com o assistente
+Embaixo da planta fica o **Assistente**. Escreva ou fale (microfone) o que precisa, como numa conversa:
+
+- *"Show de DJ pra 400 pessoas, palco no meio, backstage e 2 camarotes. Me recomenda o tamanho do salão."*
+- *"Leve o buffet pra perto da entrada e aumente a pista."*
+
+O assistente:
+- **pergunta** o que faltar (quantas pessoas, tamanho do local...) antes de montar;
+- **cria estruturas que o hotel não tem**: palco de show, mesa de DJ, backstage, camarote, área VIP, bar, pista. Elas aparecem com cor própria na planta, com "alugar", e como **fora do estoque** na lista do que vai ser usado;
+- **sugere o tamanho do salão** e já desenha;
+- **monta e muda o layout**. Ctrl+Z desfaz.
+
+No 3D, o palco de show tem treliça, painel de LED e refletores, a mesa de DJ fica em cima do palco, o backstage tem cortina preta e o camarote é elevado, com guarda-corpo de vidro. A câmera **Do palco** mostra o que o DJ vê.
+
+Precisa de um gerador configurado (veja acima). A conversa fica salva neste navegador; **Nova conversa** começa do zero.
+
 ### Falar em vez de digitar
-Clique no **microfone** ao lado de **O que o cliente quer** ou de **Peça uma mudança** e fale. O texto aparece no campo e você pode corrigir antes de gerar. Clique de novo pra parar.
+Clique no **microfone** ao lado de **O que o cliente quer** ou no **Assistente** e fale. O texto aparece no campo e você pode corrigir antes de gerar. Clique de novo pra parar.
 
 Usa o reconhecimento de voz do próprio navegador: **não precisa de chave e não gasta tokens**. Funciona no Chrome e no Edge (no Firefox o botão não aparece). Na primeira vez, o navegador pede permissão pro microfone. Pra virar texto, o áudio vai pro serviço do navegador (Google no Chrome, Microsoft no Edge).
 
@@ -119,7 +135,7 @@ Usa o reconhecimento de voz do próprio navegador: **não precisa de chave e nã
 ### Depois de gerar
 - **Corrigir pra mim** afasta móveis, acerta as cadeiras e coloca o que falta. Não mexe no que está travado.
 - **Ver outra** cria uma proposta diferente. Dá pra comparar até 5.
-- **Peça uma mudança** aceita pedidos como "leve o buffet pra perto da entrada".
+- **Assistente** (embaixo da planta) aceita pedidos como "leve o buffet pra perto da entrada".
 - **3D** mostra o salão pronto, com toalhas, pratos, palco, telão e pista. As paredes do lado da câmera ficam transparentes. Dá pra ir direto pra **Visão geral**, **De cima**, **Da entrada** e **Do palco**, ligar os números das mesas e baixar a imagem.
 - **Montagem** mostra a folha da equipe, inclusive como ela fica no celular. Dá pra imprimir, baixar a imagem ou copiar o texto pro WhatsApp.
 

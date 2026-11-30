@@ -1,3 +1,5 @@
+import type { Visual } from '../compartilhado/tipos.ts';
+
 /** Cores do desenho, usadas na planta e no 3D. As da interface ficam em estilo.css. */
 export const CORES = {
   tinta: '#1b2a33',
@@ -21,4 +23,21 @@ export const CORES = {
   aviso: '#c98a12',
   selecao: '#2563eb',
   guia: '#d6336c',
+};
+
+/**
+ * Cor de cada tipo de estrutura na planta (e base do 3D). Os de piso (VIP,
+ * área, pista) são claros, pra dar pra ver as mesas em cima.
+ */
+export const CORES_DO_VISUAL: Partial<Record<Visual, { fundo: string; texto: string }>> = {
+  palco: { fundo: '#24475a', texto: '#ffffff' },
+  dj: { fundo: '#151826', texto: '#ffffff' },
+  backstage: { fundo: '#5b3a8e', texto: '#ffffff' },
+  camarote: { fundo: '#a8741a', texto: '#ffffff' },
+  vip: { fundo: '#f6dce6', texto: '#8a1f4b' },
+  telao: { fundo: '#24475a', texto: '#ffffff' },
+  bar: { fundo: '#6b4226', texto: '#ffffff' },
+  buffet: { fundo: '#9a5b2c', texto: '#ffffff' },
+  pista: { fundo: '#ece4f5', texto: '#1b2a33' },
+  area: { fundo: '#e6eef2', texto: '#1b2a33' },
 };

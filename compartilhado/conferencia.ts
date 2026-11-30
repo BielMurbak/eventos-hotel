@@ -11,6 +11,7 @@ import {
   PASSAGEM_ACESSIVEL,
   PASSAGEM_ATE_LUGAR,
   TOLERANCIA,
+  vaiEmCima,
 } from './cena.ts';
 import { area, distancia, girar, quantoSaiDaSala, type Forma } from './geometria.ts';
 import { mesasEscolhidas } from './mesas.ts';
@@ -72,6 +73,7 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
       const b = colocados[j]!;
       const entreCentros = Math.hypot(a.item.x - b.item.x, a.item.y - b.item.y);
       if (entreCentros > a.alcance + b.alcance + regras.corredor) continue;
+      if (vaiEmCima(a.movel, b.movel)) continue;
 
       const entreCorpos = distancia(a.corpo, b.corpo);
       if (entreCorpos < -TOLERANCIA) {

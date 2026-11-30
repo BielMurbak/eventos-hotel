@@ -164,6 +164,12 @@ function colocarEstrutura(e: EstruturaPlanejada, cena: Cena, criar: Criar): bool
 }
 
 function vagaDaEstrutura(e: EstruturaPlanejada, movel: Movel, cena: Cena): Omit<Vaga, 'lado'> {
+  // A mesa de DJ vai em cima do palco, no meio e mais pra frente.
+  const palco = movel.visual === 'dj' ? cena.colocados.find((c) => c.movel.visual === 'palco') : undefined;
+  if (palco) {
+    const frente = girar({ x: 0, y: Math.max(0, palco.movel.profundidade / 2 - movel.profundidade / 2 - 0.6) }, palco.item.rotacao);
+    return { x: arredondar(palco.item.x + frente.x), y: arredondar(palco.item.y + frente.y), rotacao: palco.item.rotacao };
+  }
   const foco = cena.foco();
   if (e.onde === 'frente_do_foco' && foco && foco.movel.id !== movel.id) {
     const avanco = girar({ x: 0, y: (foco.movel.profundidade + movel.profundidade) / 2 }, foco.item.rotacao);

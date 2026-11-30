@@ -70,6 +70,9 @@ export const CATEGORIAS = ['mesa_redonda', 'mesa_retangular', 'cadeira', 'estrut
 /** Pra que serve a estrutura. As checagens de visão e de fila usam isto. */
 export const PAPEIS = ['nenhum', 'foco', 'comida', 'pista'] as const;
 
+/** Como a estrutura aparece no desenho e no 3D. "padrao" usa o papel (foco, comida, pista). */
+export const VISUAIS = ['padrao', 'palco', 'dj', 'backstage', 'camarote', 'vip', 'telao', 'bar', 'buffet', 'pista', 'area'] as const;
+
 export const movelSchema = z.object({
   id: texto(60).min(1),
   nome: texto(60),
@@ -84,6 +87,9 @@ export const movelSchema = z.object({
   circulavel: z.boolean(),
   /** Quantas unidades este evento exige (ex.: 1 palco). */
   obrigatorio: z.number().int().min(0).max(50),
+  visual: z.enum(VISUAIS).default('padrao'),
+  /** Criado pelo assistente pra este evento: o hotel precisa alugar ou montar. */
+  foraDoEstoque: z.boolean().default(false),
 });
 
 export const TIPOS_EVENTO = [
@@ -248,6 +254,7 @@ export type Movel = z.infer<typeof movelSchema>;
 export type Evento = z.infer<typeof eventoSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type Lado = (typeof LADOS)[number];
+export type Visual = (typeof VISUAIS)[number];
 export type EstruturaPlanejada = z.infer<typeof estruturaPlanejadaSchema>;
 export type AreaPlanejada = z.infer<typeof areaPlanejadaSchema>;
 export type Explicacao = z.infer<typeof explicacaoSchema>;

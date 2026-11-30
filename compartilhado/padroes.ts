@@ -59,7 +59,15 @@ export const SUGESTOES: Record<TipoEvento, Record<string, number>> = {
 };
 
 type MovelCurto = Pick<Movel, 'id' | 'nome' | 'categoria' | 'largura' | 'profundidade' | 'estoque'> & Partial<Movel>;
-const movel = (dados: MovelCurto): Movel => ({ papel: 'nenhum', lugares: 0, circulavel: false, obrigatorio: 0, ...dados });
+const movel = (dados: MovelCurto): Movel => ({
+  papel: 'nenhum',
+  lugares: 0,
+  circulavel: false,
+  obrigatorio: 0,
+  visual: 'padrao',
+  foraDoEstoque: false,
+  ...dados,
+});
 
 /** Medidas de exemplo. Troque pelas do hotel. */
 export const MOVEIS_PADRAO: Movel[] = [
