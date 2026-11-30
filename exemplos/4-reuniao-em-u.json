@@ -1,0 +1,251 @@
+{
+  "nome": "Reunião da diretoria",
+  "origem": "Claude Haiku 5.5 (assinatura), 1 tentativa(s), 39s",
+  "evento": {
+    "nome": "Reunião da diretoria",
+    "tipo": "formato_u",
+    "pessoas": 18,
+    "lugaresSentados": 18,
+    "pedido": "Reunião em U, com a abertura virada pra parede 1, onde fica a TV.",
+    "sala": {
+      "nome": "Sala de reunião",
+      "pontos": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 9,
+          "y": 0
+        },
+        {
+          "x": 9,
+          "y": 9
+        },
+        {
+          "x": 0,
+          "y": 9
+        }
+      ]
+    },
+    "portas": [
+      {
+        "id": "porta-1",
+        "nome": "Entrada",
+        "parede": 1,
+        "posicao": 1.2,
+        "largura": 1,
+        "livre": 1
+      }
+    ],
+    "fixos": [
+      {
+        "id": "fixo-1",
+        "nome": "TV",
+        "x": 4.5,
+        "y": 0.2,
+        "largura": 2,
+        "profundidade": 0.4
+      }
+    ],
+    "moveis": [
+      {
+        "id": "redonda",
+        "nome": "Mesa redonda 1,80",
+        "categoria": "mesa_redonda",
+        "largura": 1.8,
+        "profundidade": 1.8,
+        "lugares": 10,
+        "estoque": 20,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "retangular",
+        "nome": "Mesa retangular 1,80 x 0,60",
+        "categoria": "mesa_retangular",
+        "largura": 1.8,
+        "profundidade": 0.6,
+        "lugares": 6,
+        "estoque": 40,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "cadeira",
+        "nome": "Cadeira",
+        "categoria": "cadeira",
+        "largura": 0.5,
+        "profundidade": 0.5,
+        "lugares": 0,
+        "estoque": 250,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "palco",
+        "nome": "Palco",
+        "categoria": "estrutura",
+        "largura": 4,
+        "profundidade": 2,
+        "lugares": 0,
+        "estoque": 1,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "buffet",
+        "nome": "Buffet",
+        "categoria": "estrutura",
+        "largura": 3,
+        "profundidade": 0.8,
+        "lugares": 0,
+        "estoque": 2,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "pista",
+        "nome": "Pista de dança",
+        "categoria": "estrutura",
+        "largura": 4,
+        "profundidade": 3,
+        "lugares": 0,
+        "estoque": 1,
+        "circulavel": true,
+        "obrigatorio": 0
+      }
+    ],
+    "regras": {
+      "corredor": 0.6,
+      "corredorPrincipal": 1.2,
+      "espacoCadeira": 0.5
+    }
+  },
+  "plano": {
+    "estrategia": "Formato em U com a abertura virada para a TV, na parede 1, e a base no fundo da sala. São 6 mesas retangulares com 3 cadeiras por mesa, somando 18 lugares.",
+    "decisoes": [
+      "A abertura do U fica virada para a TV (parede 1), que é o foco da reunião, e a base fica no lado oposto, longe da TV.",
+      "Os braços ficam em x=3.0 (esquerda) e x=5.1 (direita), com 1.5 m livres entre as mesas, que é o mínimo pedido para o interior do U.",
+      "Cada braço tem duas mesas encostadas (centros a 1.8 m no eixo y). As cadeiras ficam só do lado de fora: à esquerda no braço esquerdo e à direita no braço direito.",
+      "A base tem duas mesas lado a lado, com cadeiras só embaixo, e encosta na ponta de baixo dos braços sem sobrepor. Assim as cadeiras de um lado não batem nas mesas do outro.",
+      "O braço direito fica a cerca de 1,1 m abaixo do rodapé da TV, e a entrada (parede 2, y 0.7 a 1.7) continua livre, com caminho até todos os lugares.",
+      "Com 6 mesas e 3 cadeiras por mesa, são 18 lugares sentados, exatamente o pedido, e o estoque de mesas e cadeiras é mais que suficiente."
+    ],
+    "conjuntos": [
+      {
+        "nome": "Braço esquerdo",
+        "movelId": "retangular",
+        "x": 3,
+        "y": 2.4,
+        "rotacao": 90,
+        "colunas": 1,
+        "linhas": 2,
+        "espacoX": 0,
+        "espacoY": 1.8,
+        "cadeiras": 3,
+        "lado": "baixo"
+      },
+      {
+        "nome": "Braço direito",
+        "movelId": "retangular",
+        "x": 5.1,
+        "y": 2.4,
+        "rotacao": 90,
+        "colunas": 1,
+        "linhas": 2,
+        "espacoX": 0,
+        "espacoY": 1.8,
+        "cadeiras": 3,
+        "lado": "cima"
+      },
+      {
+        "nome": "Base do U",
+        "movelId": "retangular",
+        "x": 3.05,
+        "y": 5.4,
+        "rotacao": 0,
+        "colunas": 2,
+        "linhas": 1,
+        "espacoX": 1.8,
+        "espacoY": 0,
+        "cadeiras": 3,
+        "lado": "baixo"
+      }
+    ],
+    "avisos": [
+      "A base fica um pouco mais estreita que a distância externa entre os braços (cerca de 0,1 a 0,2 m de diferença em cada lado). Confira no local se a base alinha com as cadeiras externas dos braços.",
+      "A TV fica a cerca de 1,1 m da ponta de cima do braço direito. Confirme se a visão da tela está boa para quem senta nas cadeiras mais próximas da parede 1.",
+      "Não há palco, buffet ou pista neste pedido. Se a equipe quiser mesa de apoio ou bebidas, precisa sair do interior do U ou ser colocada fora dele.",
+      "Com 18 lugares, o U fica com exatamente 1,5 m livres por dentro. Se o grupo crescer, não dá para adicionar mais cadeiras sem mexer no layout."
+    ]
+  },
+  "itens": [
+    {
+      "id": "item-1",
+      "rotulo": "M1",
+      "movelId": "retangular",
+      "x": 3,
+      "y": 2.4,
+      "rotacao": 90,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-2",
+      "rotulo": "M2",
+      "movelId": "retangular",
+      "x": 3,
+      "y": 4.2,
+      "rotacao": 90,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-3",
+      "rotulo": "M3",
+      "movelId": "retangular",
+      "x": 5.1,
+      "y": 2.4,
+      "rotacao": 90,
+      "cadeiras": 3,
+      "lado": "cima",
+      "travado": false
+    },
+    {
+      "id": "item-4",
+      "rotulo": "M4",
+      "movelId": "retangular",
+      "x": 5.1,
+      "y": 4.2,
+      "rotacao": 90,
+      "cadeiras": 3,
+      "lado": "cima",
+      "travado": false
+    },
+    {
+      "id": "item-5",
+      "rotulo": "M5",
+      "movelId": "retangular",
+      "x": 3.05,
+      "y": 5.4,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-6",
+      "rotulo": "M6",
+      "movelId": "retangular",
+      "x": 4.85,
+      "y": 5.4,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    }
+  ]
+}

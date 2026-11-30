@@ -1,0 +1,400 @@
+{
+  "nome": "Jantar de confraternização",
+  "origem": "Claude Haiku 5.5 (assinatura), 1 tentativa(s), 123s",
+  "evento": {
+    "nome": "Jantar de confraternização",
+    "tipo": "banquete",
+    "pessoas": 80,
+    "lugaresSentados": 80,
+    "pedido": "Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.",
+    "sala": {
+      "nome": "Salão em L",
+      "pontos": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 18,
+          "y": 0
+        },
+        {
+          "x": 18,
+          "y": 9
+        },
+        {
+          "x": 12,
+          "y": 9
+        },
+        {
+          "x": 12,
+          "y": 15
+        },
+        {
+          "x": 0,
+          "y": 15
+        }
+      ]
+    },
+    "portas": [
+      {
+        "id": "porta-1",
+        "nome": "Entrada principal",
+        "parede": 4,
+        "posicao": 6,
+        "largura": 1.8,
+        "livre": 1.5
+      },
+      {
+        "id": "porta-2",
+        "nome": "Serviço / cozinha",
+        "parede": 1,
+        "posicao": 6.5,
+        "largura": 1,
+        "livre": 1.2
+      }
+    ],
+    "fixos": [
+      {
+        "id": "fixo-1",
+        "nome": "Pilar",
+        "x": 12,
+        "y": 5,
+        "largura": 0.5,
+        "profundidade": 0.5
+      }
+    ],
+    "moveis": [
+      {
+        "id": "redonda",
+        "nome": "Mesa redonda 1,80",
+        "categoria": "mesa_redonda",
+        "largura": 1.8,
+        "profundidade": 1.8,
+        "lugares": 10,
+        "estoque": 20,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "retangular",
+        "nome": "Mesa retangular 1,80 x 0,60",
+        "categoria": "mesa_retangular",
+        "largura": 1.8,
+        "profundidade": 0.6,
+        "lugares": 6,
+        "estoque": 40,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "cadeira",
+        "nome": "Cadeira",
+        "categoria": "cadeira",
+        "largura": 0.5,
+        "profundidade": 0.5,
+        "lugares": 0,
+        "estoque": 250,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "palco",
+        "nome": "Palco",
+        "categoria": "estrutura",
+        "largura": 4,
+        "profundidade": 2,
+        "lugares": 0,
+        "estoque": 1,
+        "circulavel": false,
+        "obrigatorio": 1
+      },
+      {
+        "id": "buffet",
+        "nome": "Buffet",
+        "categoria": "estrutura",
+        "largura": 3,
+        "profundidade": 0.8,
+        "lugares": 0,
+        "estoque": 2,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "pista",
+        "nome": "Pista de dança",
+        "categoria": "estrutura",
+        "largura": 4,
+        "profundidade": 3,
+        "lugares": 0,
+        "estoque": 1,
+        "circulavel": true,
+        "obrigatorio": 0
+      }
+    ],
+    "regras": {
+      "corredor": 0.6,
+      "corredorPrincipal": 1.2,
+      "espacoCadeira": 0.5
+    }
+  },
+  "plano": {
+    "estrategia": "O palco fica no centro da parede do fundo, longe da entrada principal, com a pista logo na frente. As mesas redondas ficam em colunas e fileiras alinhadas nas laterais, e um corredor em L liga a entrada principal à porta de serviço.",
+    "decisoes": [
+      "O palco vai no centro da parede do fundo (y=0), longe da entrada, para que quem chega atrasado não passe na frente dele.",
+      "A pista fica encostada na frente do palco, e nenhuma mesa invade o espaço de 1,8 m ao redor dela.",
+      "O corredor sai da entrada principal, sobe pelo centro (x 5,4 a 6,6) e segue à direita até a porta de serviço, sem passar por pilar nem por mesas.",
+      "As mesas redondas de 9 lugares ficam em colunas e fileiras com 3,4 m entre centros, e o centro de cada uma fica a pelo menos 1,8 m de paredes, palco, pista e pilar.",
+      "O buffet fica na faixa entre o corredor e a parede do fundo da ala direita, perto da porta de serviço e fora da frente da entrada, com cerca de 0,9 m livres para a fila.",
+      "São 9 mesas: 8 com 9 lugares e 1 com 8, totalizando 80 lugares sentados sem passar do pedido."
+    ],
+    "conjuntos": [
+      {
+        "nome": "Palco",
+        "movelId": "palco",
+        "x": 9,
+        "y": 1,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 0,
+        "lado": "nenhum"
+      },
+      {
+        "nome": "Pista de dança",
+        "movelId": "pista",
+        "x": 9,
+        "y": 3.5,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 0,
+        "lado": "nenhum"
+      },
+      {
+        "nome": "Buffet",
+        "movelId": "buffet",
+        "x": 15,
+        "y": 8.5,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 0,
+        "lado": "nenhum"
+      },
+      {
+        "nome": "Coluna esquerda de mesas (9 lugares)",
+        "movelId": "redonda",
+        "x": 1.8,
+        "y": 1.8,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 4,
+        "espacoX": 0,
+        "espacoY": 3.4,
+        "cadeiras": 9,
+        "lado": "volta"
+      },
+      {
+        "nome": "Mesa ao lado do palco à esquerda (9 lugares)",
+        "movelId": "redonda",
+        "x": 5.2,
+        "y": 1.8,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 9,
+        "lado": "volta"
+      },
+      {
+        "nome": "Fileira superior direita (9 lugares)",
+        "movelId": "redonda",
+        "x": 12.8,
+        "y": 1.8,
+        "rotacao": 0,
+        "colunas": 2,
+        "linhas": 1,
+        "espacoX": 3.4,
+        "espacoY": 0,
+        "cadeiras": 9,
+        "lado": "volta"
+      },
+      {
+        "nome": "Mesa inferior central (9 lugares)",
+        "movelId": "redonda",
+        "x": 8.2,
+        "y": 8.6,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 9,
+        "lado": "volta"
+      },
+      {
+        "nome": "Mesa inferior central, última (8 lugares)",
+        "movelId": "redonda",
+        "x": 8.2,
+        "y": 12,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 8,
+        "lado": "volta"
+      }
+    ],
+    "avisos": [
+      "Total de 80 lugares sentados: 8 mesas com 9 lugares e 1 mesa com 8 (a da posição x 8,2, y 12).",
+      "Estoque: 9 mesas redondas (de 20 disponíveis), 80 cadeiras (de 250), 1 palco, 1 pista e 1 buffet.",
+      "A mesa do fundo à esquerda (x 5,2, y 1,8) e as duas do fundo à direita ficam de lado ou de costas para o palco, então quem senta nelas vê o palco de ângulo. Confirmar com o cliente se isso é aceitável.",
+      "As cadeiras da mesa x 8,2, y 8,6 encostam exatamente na borda do corredor (y 7,2). Confirmar que o corredor continua com 1,2 m livres na montagem.",
+      "A fila do buffet tem cerca de 0,9 m entre o buffet e o corredor. Se a fila for grande, ela pode avançar sobre o corredor; sugiro sinalizar.",
+      "A pista não tem mesas em cima e fica com 1,8 m livres das mesas vizinhas. Se a equipe precisar de mais lugares, a pista é a primeira coisa a retirar."
+    ]
+  },
+  "itens": [
+    {
+      "id": "item-1",
+      "rotulo": "Palco",
+      "movelId": "palco",
+      "x": 9,
+      "y": 1,
+      "rotacao": 0,
+      "cadeiras": 0,
+      "lado": "nenhum",
+      "travado": false
+    },
+    {
+      "id": "item-2",
+      "rotulo": "Pista de dança",
+      "movelId": "pista",
+      "x": 9,
+      "y": 3.5,
+      "rotacao": 0,
+      "cadeiras": 0,
+      "lado": "nenhum",
+      "travado": false
+    },
+    {
+      "id": "item-3",
+      "rotulo": "Buffet",
+      "movelId": "buffet",
+      "x": 15,
+      "y": 8.5,
+      "rotacao": 0,
+      "cadeiras": 0,
+      "lado": "nenhum",
+      "travado": false
+    },
+    {
+      "id": "item-4",
+      "rotulo": "M1",
+      "movelId": "redonda",
+      "x": 1.8,
+      "y": 1.8,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-5",
+      "rotulo": "M2",
+      "movelId": "redonda",
+      "x": 1.8,
+      "y": 5.2,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-6",
+      "rotulo": "M3",
+      "movelId": "redonda",
+      "x": 1.8,
+      "y": 8.6,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-7",
+      "rotulo": "M4",
+      "movelId": "redonda",
+      "x": 1.8,
+      "y": 12,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-8",
+      "rotulo": "M5",
+      "movelId": "redonda",
+      "x": 5.2,
+      "y": 1.8,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-9",
+      "rotulo": "M6",
+      "movelId": "redonda",
+      "x": 12.8,
+      "y": 1.8,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-10",
+      "rotulo": "M7",
+      "movelId": "redonda",
+      "x": 16.2,
+      "y": 1.8,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-11",
+      "rotulo": "M8",
+      "movelId": "redonda",
+      "x": 8.2,
+      "y": 8.6,
+      "rotacao": 0,
+      "cadeiras": 9,
+      "lado": "volta",
+      "travado": false
+    },
+    {
+      "id": "item-12",
+      "rotulo": "M9",
+      "movelId": "redonda",
+      "x": 8.2,
+      "y": 12,
+      "rotacao": 0,
+      "cadeiras": 8,
+      "lado": "volta",
+      "travado": false
+    }
+  ]
+}

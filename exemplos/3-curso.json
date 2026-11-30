@@ -1,0 +1,320 @@
+{
+  "nome": "Curso de capacitação",
+  "origem": "Claude Haiku 5.5 (assinatura), 2 tentativa(s), 78s",
+  "evento": {
+    "nome": "Curso de capacitação",
+    "tipo": "escolar",
+    "pessoas": 36,
+    "lugaresSentados": 36,
+    "pedido": "Curso de dia inteiro, com todo mundo virado pro palco e um corredor no meio.",
+    "sala": {
+      "nome": "Sala de treinamento",
+      "pontos": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 12,
+          "y": 0
+        },
+        {
+          "x": 12,
+          "y": 11
+        },
+        {
+          "x": 0,
+          "y": 11
+        }
+      ]
+    },
+    "portas": [
+      {
+        "id": "porta-1",
+        "nome": "Entrada",
+        "parede": 2,
+        "posicao": 10,
+        "largura": 1.4,
+        "livre": 1.2
+      }
+    ],
+    "fixos": [],
+    "moveis": [
+      {
+        "id": "redonda",
+        "nome": "Mesa redonda 1,80",
+        "categoria": "mesa_redonda",
+        "largura": 1.8,
+        "profundidade": 1.8,
+        "lugares": 10,
+        "estoque": 20,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "retangular",
+        "nome": "Mesa retangular 1,80 x 0,60",
+        "categoria": "mesa_retangular",
+        "largura": 1.8,
+        "profundidade": 0.6,
+        "lugares": 6,
+        "estoque": 40,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "cadeira",
+        "nome": "Cadeira",
+        "categoria": "cadeira",
+        "largura": 0.5,
+        "profundidade": 0.5,
+        "lugares": 0,
+        "estoque": 250,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "palco",
+        "nome": "Palco",
+        "categoria": "estrutura",
+        "largura": 4,
+        "profundidade": 2,
+        "lugares": 0,
+        "estoque": 1,
+        "circulavel": false,
+        "obrigatorio": 1
+      },
+      {
+        "id": "buffet",
+        "nome": "Buffet",
+        "categoria": "estrutura",
+        "largura": 3,
+        "profundidade": 0.8,
+        "lugares": 0,
+        "estoque": 2,
+        "circulavel": false,
+        "obrigatorio": 0
+      },
+      {
+        "id": "pista",
+        "nome": "Pista de dança",
+        "categoria": "estrutura",
+        "largura": 4,
+        "profundidade": 3,
+        "lugares": 0,
+        "estoque": 1,
+        "circulavel": true,
+        "obrigatorio": 0
+      }
+    ],
+    "regras": {
+      "corredor": 0.6,
+      "corredorPrincipal": 1.2,
+      "espacoCadeira": 0.5
+    }
+  },
+  "plano": {
+    "estrategia": "Palco centralizado na parede do fundo (y=0), com 12 mesas retangulares em dois blocos de 2 colunas por 3 linhas, todas com cadeiras só do lado de trás (lado baixo). Um corredor central de 2,4 m liga as fileiras a uma faixa de circulação horizontal que leva à entrada.",
+    "decisoes": [
+      "O palco fica em x=6, y=1, encostado na parede do fundo e longe da porta de entrada (y=11), para quem chega atrasado não passar na frente.",
+      "A primeira fileira está em y=3,9, com a borda da mesa a 1,6 m do palco, acima do mínimo de 1,5 m.",
+      "Doze mesas retangulares com 3 cadeiras cada dão 36 lugares, todas as cadeiras do lado oposto ao palco, como pede o formato de curso.",
+      "Os dois blocos têm espaçamento de 2,4 m entre centros na horizontal (passagem de 0,6 m entre mesas) e 1,7 m na vertical (faixa de 0,6 m entre as cadeiras de uma fileira e a mesa da seguinte).",
+      "O corredor central fica livre entre x 4,8 e 7,2 (2,4 m) e a faixa horizontal de circulação, de y 8,1 a 9,8, liga tudo à porta sem invadir a área livre da entrada (x 1,3 a 2,7, y 9,8 a 11).",
+      "O placeholder de mesa redonda com quantidade zero foi retirado, porque a conferência exige pelo menos 1 coluna e 1 linha e o layout não usa mesas redondas."
+    ],
+    "conjuntos": [
+      {
+        "nome": "Palco",
+        "movelId": "palco",
+        "x": 6,
+        "y": 1,
+        "rotacao": 0,
+        "colunas": 1,
+        "linhas": 1,
+        "espacoX": 0,
+        "espacoY": 0,
+        "cadeiras": 0,
+        "lado": "nenhum"
+      },
+      {
+        "nome": "Bloco esquerdo",
+        "movelId": "retangular",
+        "x": 1.5,
+        "y": 3.9,
+        "rotacao": 0,
+        "colunas": 2,
+        "linhas": 3,
+        "espacoX": 2.4,
+        "espacoY": 1.7,
+        "cadeiras": 3,
+        "lado": "baixo"
+      },
+      {
+        "nome": "Bloco direito",
+        "movelId": "retangular",
+        "x": 8.1,
+        "y": 3.9,
+        "rotacao": 0,
+        "colunas": 2,
+        "linhas": 3,
+        "espacoX": 2.4,
+        "espacoY": 1.7,
+        "cadeiras": 3,
+        "lado": "baixo"
+      }
+    ],
+    "avisos": [
+      "Total de lugares sentados: 36 (12 mesas retangulares com 3 cadeiras cada, todas do lado de trás).",
+      "Estoque usado: 1 palco de 1, 12 mesas retangulares de 40 e 36 cadeiras de 250. Nenhuma mesa redonda e nenhuma cadeira solta.",
+      "O palco encosta na parede do fundo (y=0). Confirme que a parede comporta 4 x 2 m nessa posição antes de montar.",
+      "A área livre da entrada (x 1,3 a 2,7, y 9,8 a 11) deve ficar sem móveis. A faixa de circulação entre y 8,1 e 9,8 é o caminho principal até a porta.",
+      "A última fileira deixa 0,4 m livres atrás das cadeiras (até y 8,5), e o corredor central de 2,4 m deve ficar desobstruído durante todo o curso."
+    ]
+  },
+  "itens": [
+    {
+      "id": "item-1",
+      "rotulo": "Palco",
+      "movelId": "palco",
+      "x": 6,
+      "y": 1,
+      "rotacao": 0,
+      "cadeiras": 0,
+      "lado": "nenhum",
+      "travado": false
+    },
+    {
+      "id": "item-2",
+      "rotulo": "M1",
+      "movelId": "retangular",
+      "x": 1.5,
+      "y": 3.9,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-3",
+      "rotulo": "M2",
+      "movelId": "retangular",
+      "x": 3.9,
+      "y": 3.9,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-4",
+      "rotulo": "M3",
+      "movelId": "retangular",
+      "x": 1.5,
+      "y": 5.6,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-5",
+      "rotulo": "M4",
+      "movelId": "retangular",
+      "x": 3.9,
+      "y": 5.6,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-6",
+      "rotulo": "M5",
+      "movelId": "retangular",
+      "x": 1.5,
+      "y": 7.3,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-7",
+      "rotulo": "M6",
+      "movelId": "retangular",
+      "x": 3.9,
+      "y": 7.3,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-8",
+      "rotulo": "M7",
+      "movelId": "retangular",
+      "x": 8.1,
+      "y": 3.9,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-9",
+      "rotulo": "M8",
+      "movelId": "retangular",
+      "x": 10.5,
+      "y": 3.9,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-10",
+      "rotulo": "M9",
+      "movelId": "retangular",
+      "x": 8.1,
+      "y": 5.6,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-11",
+      "rotulo": "M10",
+      "movelId": "retangular",
+      "x": 10.5,
+      "y": 5.6,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-12",
+      "rotulo": "M11",
+      "movelId": "retangular",
+      "x": 8.1,
+      "y": 7.3,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    },
+    {
+      "id": "item-13",
+      "rotulo": "M12",
+      "movelId": "retangular",
+      "x": 10.5,
+      "y": 7.3,
+      "rotacao": 0,
+      "cadeiras": 3,
+      "lado": "baixo",
+      "travado": false
+    }
+  ]
+}
