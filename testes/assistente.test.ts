@@ -28,6 +28,7 @@ const base: RespostaDoAssistente = {
   pessoas: null,
   lugares_sentados: null,
   novos_moveis: [],
+  setores: [],
   plano: null,
 };
 
@@ -46,6 +47,10 @@ describe('assistente da conversa', () => {
         tipo_evento: 'coquetel',
         pessoas: 400,
         lugares_sentados: 0,
+        setores: [
+          { nome: 'Pista geral', x0: 5, y0: 12, x1: 25, y1: 24 },
+          { nome: 'Área VIP', x0: -3, y0: 0, x1: 5, y1: 6 },
+        ],
         novos_moveis: [
           { id: 'palco_show', nome: 'Palco de show', tipo: 'palco', largura: 10, profundidade: 6, quantidade: 1 },
           { id: 'dj', nome: 'Mesa de DJ', tipo: 'dj', largura: 2.4, profundidade: 1, quantidade: 1 },
@@ -86,6 +91,11 @@ describe('assistente da conversa', () => {
     expect(Math.hypot(palco.x - 15, palco.y - 12)).toBeLessThan(1.5);
     expect(Math.abs(dj.x - palco.x)).toBeLessThan(3.5);
     expect(Math.abs(dj.y - palco.y)).toBeLessThan(3);
+    // Os setores pedidos viram áreas com nome e cor, presas dentro do salão.
+    expect(r.evento.setores.map((st) => [st.nome, st.cor, st.largura, st.profundidade])).toEqual([
+      ['Pista geral', '#2f7fc1', 20, 12],
+      ['Área VIP', '#c2185b', 5, 6],
+    ]);
     const problemas = conferir(r.evento, r.itens).problemas.filter((p) => p.nivel === 'erro').map((p) => p.mensagem);
     expect(problemas.filter((p) => p.includes('em cima'))).toEqual([]);
   });

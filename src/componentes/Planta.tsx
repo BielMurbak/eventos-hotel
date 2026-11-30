@@ -12,7 +12,7 @@ import {
   paredesDaSala,
 } from '../../compartilhado/geometria.ts';
 import { distanciasAteParedes, emMetros } from '../../compartilhado/montagem.ts';
-import type { Canto, Evento, Item, Movel, Ponto, Porta } from '../../compartilhado/tipos.ts';
+import type { Canto, Evento, Item, Movel, Ponto, Porta, Setor } from '../../compartilhado/tipos.ts';
 import { CORES, CORES_DO_VISUAL } from '../cores.ts';
 
 /** Espaço em volta do salão pros textos. No celular, eles são mais curtos. */
@@ -65,6 +65,8 @@ export function Planta({
   const [portaSolta, setPortaSolta] = useState<Porta | null>(null);
   const portaSoltaRef = useRef<Porta | null>(null);
   const [cantosSoltos, setCantosSoltos] = useState<Canto[] | null>(null);
+  // Setor sendo arrastado ou redimensionado: só vai pro evento quando solta.
+  const [setorSolto, setSetorSolto] = useState<Setor | null>(null);
   const [laco, setLaco] = useState<{ de: Ponto; ate: Ponto } | null>(null);
   // Os eventos do mouse podem chegar antes de a tela atualizar, então leem daqui.
   const lacoRef = useRef<{ de: Ponto; ate: Ponto } | null>(null);
@@ -88,6 +90,7 @@ export function Planta({
   const imagemDoFundo = useImagem(fundo?.imagem);
 
   const cantos = cantosSoltos ?? evento.sala.pontos;
+  const setores = evento.setores.map((st) => (setorSolto?.id === st.id ? setorSolto : st));
   const sala = useMemo(() => contorno(cantos), [cantos]);
   const paredes = useMemo(() => paredesDaSala(cantos), [cantos]);
   const b = limites(sala);
@@ -322,6 +325,20 @@ export function Planta({
                 opacity={fundo.opacidade}
               />
             )}
+            {setores.map((st) => (
+              <Rect
+                key={st.id}
+                x={px(st.x - st.largura / 2)}
+                y={py(st.y - st.profundidade / 2)}
+                width={st.largura * escala}
+                height={st.profundidade * escala}
+                fill={`${st.cor}26`}
+                stroke={st.cor}
+                strokeWidth={2}
+                dash={[10, 6]}
+                cornerRadius={4}
+              />
+            ))}
             {portas.map((porta) => {
               const local = localizarPorta(porta, cantos);
               return local && <Line key={porta.id} points={achatar(local.areaLivre.pontos)} closed fill={CORES.portaLivre} />;
@@ -333,6 +350,22 @@ export function Planta({
           </Layer>
 
           <Layer>
+            {setores.map((st) => (
+              <EtiquetaDoSetor
+                key={st.id}
+                setor={st}
+                escala={escala}
+                px={px}
+                py={py}
+                podeMexer={podeMexer}
+                naSala={naSala}
+                aoMexer={setSetorSolto}
+                aoSoltar={(novo) => {
+                  setSetorSolto(null);
+                  acoes.aoMudarEvento?.({ ...evento, setores: evento.setores.map((x) => (x.id === novo.id ? novo : x)) });
+                }}
+              />
+            ))}
             {evento.fixos.map((f) => {
               const largura = f.largura * escala;
               const profundidade = (f.redondo ? f.largura : f.profundidade) * escala;
@@ -753,4 +786,97 @@ function useImagem(src: string | undefined): HTMLImageElement | null {
     };
   }, [src]);
   return imagem;
+}
+
+const area = (st: Setor) => Math.round(st.largura * st.profundidade);
+
+/**
+ * Nome do setor (arrasta pra mover) e o canto de baixo (arrasta pra mudar o
+ * tamanho). O retângulo em si fica no fundo e não pega clique.
+ */
+function EtiquetaDoSetor({
+  setor,
+  escala,
+  px,
+  py,
+  podeMexer,
+  naSala,
+  aoMexer,
+  aoSoltar,
+}: {
+  setor: Setor;
+  escala: number;
+  px: (x: number) => number;
+  py: (y: number) => number;
+  podeMexer: boolean;
+  naSala: (p: Ponto) => Ponto;
+  aoMexer: (s: Setor) => void;
+  aoSoltar: (s: Setor) => void;
+}) {
+  const x0 = px(setor.x - setor.largura / 2);
+  const y0 = py(setor.y - setor.profundidade / 2);
+  const texto = `${setor.nome} · ${area(setor)} m²`;
+  const fonte = 12;
+  const largura = Math.min(setor.largura * escala - 8, texto.length * 6.6 + 16);
+  const arredondar = (v: number) => Math.round(v * 20) / 20;
+  const cursor = (e: Konva.KonvaEventObject<MouseEvent>, nome: string) => {
+    const palco = e.target.getStage();
+    if (palco && podeMexer) palco.container().style.cursor = nome;
+  };
+  // Pega a posição do mouse em metros, a partir do nó arrastado.
+  const ondeEsta = (no: Konva.Node) => naSala({ x: no.x(), y: no.y() });
+
+  return (
+    <>
+      <Group
+        x={x0 + 4}
+        y={y0 + 4}
+        draggable={podeMexer}
+        onMouseEnter={(e) => cursor(e, 'move')}
+        onMouseLeave={(e) => cursor(e, 'default')}
+        onDragMove={(e) => {
+          const p = ondeEsta(e.target);
+          aoMexer({ ...setor, x: arredondar(p.x - 4 / escala + setor.largura / 2), y: arredondar(p.y - 4 / escala + setor.profundidade / 2) });
+        }}
+        onDragEnd={(e) => {
+          const p = ondeEsta(e.target);
+          aoSoltar({ ...setor, x: arredondar(p.x - 4 / escala + setor.largura / 2), y: arredondar(p.y - 4 / escala + setor.profundidade / 2) });
+        }}
+      >
+        <Rect width={Math.max(24, largura)} height={fonte + 10} fill={setor.cor} cornerRadius={(fonte + 10) / 2} opacity={0.92} />
+        <Text x={8} y={5} width={Math.max(10, largura - 16)} text={texto} fontSize={fonte} fontStyle="bold" fill="#ffffff" wrap="none" ellipsis listening={false} />
+      </Group>
+      {podeMexer && (
+        <Rect
+          x={x0 + setor.largura * escala - 7}
+          y={y0 + setor.profundidade * escala - 7}
+          width={14}
+          height={14}
+          cornerRadius={3}
+          fill="#ffffff"
+          stroke={setor.cor}
+          strokeWidth={2}
+          draggable
+          onMouseEnter={(e) => cursor(e, 'nwse-resize')}
+          onMouseLeave={(e) => cursor(e, 'default')}
+          onDragMove={(e) => {
+            const p = naSala({ x: e.target.x() + 7, y: e.target.y() + 7 });
+            const x1 = setor.x - setor.largura / 2;
+            const y1 = setor.y - setor.profundidade / 2;
+            const largura = Math.max(1, arredondar(p.x - x1));
+            const profundidade = Math.max(1, arredondar(p.y - y1));
+            aoMexer({ ...setor, largura, profundidade, x: x1 + largura / 2, y: y1 + profundidade / 2 });
+          }}
+          onDragEnd={(e) => {
+            const p = naSala({ x: e.target.x() + 7, y: e.target.y() + 7 });
+            const x1 = setor.x - setor.largura / 2;
+            const y1 = setor.y - setor.profundidade / 2;
+            const largura = Math.max(1, arredondar(p.x - x1));
+            const profundidade = Math.max(1, arredondar(p.y - y1));
+            aoSoltar({ ...setor, largura, profundidade, x: x1 + largura / 2, y: y1 + profundidade / 2 });
+          }}
+        />
+      )}
+    </>
+  );
 }

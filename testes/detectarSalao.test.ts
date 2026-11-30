@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectarSalao, type Imagem } from '../compartilhado/detectarSalao.ts';
-import { converterPlanta, endireitar, metrosPorPixel, paredesEmPixels } from '../compartilhado/plantaBaixa.ts';
+import { cantoPerto, converterPlanta, endireitar, inserirCanto, metrosPorPixel, paredesEmPixels } from '../compartilhado/plantaBaixa.ts';
 
 /** Desenha uma planta de mentira: fundo branco, paredes pretas grossas e traços finos. */
 function planta(largura: number, altura: number) {
@@ -137,5 +137,29 @@ describe('salão com cozinha ao lado', () => {
     const xs = achado.pontos.map((p) => p.x);
     expect(Math.max(...xs)).toBeLessThan(820);
     expect(Math.min(...xs)).toBeLessThan(120);
+  });
+});
+
+describe('editar o contorno', () => {
+  const quadrado = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+    { x: 100, y: 100 },
+    { x: 0, y: 100 },
+  ];
+
+  it('acha o canto perto, ou nenhum', () => {
+    expect(cantoPerto(quadrado, { x: 97, y: 4 }, 6)).toBe(1);
+    expect(cantoPerto(quadrado, { x: 50, y: 50 }, 6)).toBe(-1);
+  });
+
+  it('cria um canto em cima da parede, no lugar certo da lista', () => {
+    const r = inserirCanto(quadrado, { x: 100.5, y: 40 }, 5)!;
+    expect(r.indice).toBe(2);
+    expect(r.pontos[2]).toEqual({ x: 100, y: 40 });
+    expect(r.pontos).toHaveLength(5);
+    // Na parede que fecha o contorno (do último canto pro primeiro).
+    expect(inserirCanto(quadrado, { x: -1, y: 30 }, 5)!.indice).toBe(4);
+    expect(inserirCanto(quadrado, { x: 50, y: 50 }, 5)).toBeNull();
   });
 });

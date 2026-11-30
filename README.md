@@ -74,7 +74,20 @@ Esta versão ainda não tem um gerador que use chave de API da Anthropic. Ele es
 ### Importar a planta baixa
 Na aba **Salão**, clique em **Importar planta baixa** e escolha o **PDF ou a imagem** (PNG, JPG) da planta.
 
-1. **Salão.** Numa planta simples, o sistema acha o contorno do salão sozinho. Numa prancha com o prédio inteiro, ele pede pra você **arrastar um retângulo em volta do salão** e procura as paredes ali dentro. Se o salão for aberto (pro corredor, pro deck), ele usa o retângulo. Dá pra **arrastar os cantos**, **contornar à mão** clicando nos cantos e **girar** a planta.
+1. **Salão.** Numa planta simples, o sistema acha o contorno do salão sozinho. Numa prancha com o prédio inteiro, ele pede pra você **arrastar um retângulo em volta do salão** e procura as paredes ali dentro. Se o salão for aberto (pro corredor, pro deck), ele usa o retângulo. Pra formatos irregulares, clique em **Contornar à mão** e clique nos cantos, um por um.
+
+   | Quero | Como fazer |
+   |---|---|
+   | Aproximar e afastar | Rodinha do mouse, ou os botões + e − |
+   | Mover a planta | Arraste (ou botão direito, ou espaço + arrastar) |
+   | Ver a planta inteira | Botão de enquadrar, ou a tecla 0 |
+   | Fechar o contorno | Clique no primeiro canto, ou Enter |
+   | Apagar o último canto | Backspace |
+   | Criar um canto numa parede | Duplo clique na parede |
+   | Apagar um canto | Duplo clique no canto |
+   | Mover um canto | Arraste o canto (Shift solta a parede reta) |
+   | Desfazer e refazer | Ctrl+Z e Ctrl+Y |
+
 2. **Tamanho.** Com `GERADOR=haiku` ou `sonnet`, a IA lê as medidas escritas na planta. Num PDF de projeto, basta digitar a **escala** (ex.: 1:125, escrita perto do título da planta). Sem nada disso, digite a largura do salão.
 3. **Nome.** Digite o nome (ex.: "Restaurante Allegro") e clique em **Salvar e usar**.
 
@@ -110,6 +123,8 @@ O assistente:
 - **sugere o tamanho do salão** e já desenha;
 - **monta e muda o layout**. Ctrl+Z desfaz.
 
+Pra eventos grandes, o assistente segue proporções por pessoa (ex.: 3.000 pessoas em pé pedem uns 3.000 m², uma área VIP de 300 a 450 m² e 10 a 15 bares) e separa o salão em setores.
+
 No 3D, o palco de show tem treliça, painel de LED e refletores, a mesa de DJ fica em cima do palco, o backstage tem cortina preta e o camarote é elevado, com guarda-corpo de vidro. A câmera **Do palco** mostra o que o DJ vê.
 
 Precisa de um gerador configurado (veja acima). A conversa fica salva neste navegador; **Nova conversa** começa do zero.
@@ -118,6 +133,9 @@ Precisa de um gerador configurado (veja acima). A conversa fica salva neste nave
 Clique no **microfone** ao lado de **O que o cliente quer** ou no **Assistente** e fale. O texto aparece no campo e você pode corrigir antes de gerar. Clique de novo pra parar.
 
 Usa o reconhecimento de voz do próprio navegador: **não precisa de chave e não gasta tokens**. Funciona no Chrome e no Edge (no Firefox o botão não aparece). Na primeira vez, o navegador pede permissão pro microfone. Pra virar texto, o áudio vai pro serviço do navegador (Google no Chrome, Microsoft no Edge).
+
+### Setores (mapa de áreas)
+Na aba **Salão**, em **Setores**, dá pra marcar áreas com nome e cor por cima da planta: pista geral, VIP, camarotes, bares, backstage, entrada. Cada setor mostra a área em m². Arraste o nome pra mover e o quadradinho do canto pra mudar o tamanho. O assistente também cria setores quando monta um evento. Os setores não aparecem no 3D.
 
 ### Editar a planta
 
@@ -136,7 +154,7 @@ Usa o reconhecimento de voz do próprio navegador: **não precisa de chave e nã
 - **Corrigir pra mim** afasta móveis, acerta as cadeiras e coloca o que falta. Não mexe no que está travado.
 - **Ver outra** cria uma proposta diferente. Dá pra comparar até 5.
 - **Assistente** (embaixo da planta) aceita pedidos como "leve o buffet pra perto da entrada".
-- **3D** mostra o salão pronto, com toalhas, pratos, palco, telão e pista. As paredes do lado da câmera ficam transparentes. Dá pra ir direto pra **Visão geral**, **De cima**, **Da entrada** e **Do palco**, ligar os números das mesas e baixar a imagem.
+- **3D** mostra o salão pronto, com toalhas, pratos, palco, telão e pista. Em **Piso**, escolha madeira clara ou escura, porcelanato, mármore, carpete, concreto ou granito. As paredes do lado da câmera ficam transparentes. Dá pra ir direto pra **Visão geral**, **De cima**, **Da entrada** e **Do palco**, ligar os números das mesas e baixar a imagem.
 - **Montagem** mostra a folha da equipe, inclusive como ela fica no celular. Dá pra imprimir, baixar a imagem ou copiar o texto pro WhatsApp.
 
 Os eventos ficam salvos só no navegador. Use **Salvar arquivo**, no topo, pra levar um evento a outro computador, e **Abrir arquivo**, em Meus eventos, pra abrir lá.

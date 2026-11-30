@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { trocarSala } from '../compartilhado/edicao.ts';
 import { montar } from '../compartilhado/montador.ts';
+import { corDoSetor } from '../compartilhado/padroes.ts';
 import { planoSchema, TIPOS_EVENTO, type Evento, type Item, type Movel, type Progresso, type Visual } from '../compartilhado/tipos.ts';
 import { montarPedido } from './pedido.ts';
 import { ErroDoGerador, type Provedor } from './provedores/tipos.ts';
@@ -26,6 +27,14 @@ const novoMovelSchema = z.object({
   quantidade: z.number().int(),
 });
 
+const setorPedidoSchema = z.object({
+  nome: z.string(),
+  x0: z.number(),
+  y0: z.number(),
+  x1: z.number(),
+  y1: z.number(),
+});
+
 export const respostaSchema = z.object({
   /** O que aparece no chat, em português, curto. */
   mensagem: z.string(),
@@ -38,6 +47,8 @@ export const respostaSchema = z.object({
   pessoas: z.number().int().nullable(),
   lugares_sentados: z.number().int().nullable(),
   novos_moveis: z.array(novoMovelSchema),
+  /** Áreas com nome por cima da planta (pista, VIP, camarotes...). Vazio = mantém as que existem. */
+  setores: z.array(setorPedidoSchema),
   plano: planoSchema.nullable(),
 });
 export type RespostaDoAssistente = z.infer<typeof respostaSchema>;
@@ -77,6 +88,15 @@ Você conversa com a equipe de eventos do hotel. Responda em português do Brasi
 - **Estruturas que não existem no cadastro** (palco de show, mesa de DJ, backstage, camarote, área VIP, bar extra...): crie em "novos_moveis" e use o "id" delas no plano. Elas entram como "fora do estoque", pro hotel alugar. Ids em minúsculas, sem espaço (ex.: "palco_show"). Medidas realistas:
   - palco de show: 8 x 5 m a 12 x 6 m; mesa de DJ: 2,4 x 1 m (vai sozinha em cima do palco, mais pra frente); backstage: 4 x 3 m a 6 x 4 m, atrás ou do lado do palco; camarote: 4 x 3 m cada, elevado, na lateral ou no fundo, de frente pro palco; área VIP: 6 x 4 m ou mais (é piso, dá pra pôr mesas em cima); pista: na frente do palco.
 - **"Palco no meio":** use onde "ponto" com x e y do centro do salão.
+- **Setores:** sempre que montar um evento com áreas diferentes (show, festa, feira, evento grande), mande "setores": retângulos com nome que dividem o salão, como um mapa (ex.: "Pista geral", "Área VIP", "Camarotes", "Bares", "Backstage (restrito)", "Entrada e revista"). Use as coordenadas do salão (x0, y0 é o canto de cima à esquerda; x1, y1 o de baixo à direita). Os setores não podem se sobrepor muito e precisam caber no salão. Pra só mudar o layout, mande [] e os setores atuais continuam.
+- **Proporção pelo número de pessoas** (siga mesmo em evento grande; 3.000 pessoas pede áreas grandes):
+  - Show ou festa em pé: pista geral com 0,5 a 0,7 m² por pessoa da pista.
+  - Área VIP: 10% a 15% do público, com 1 m² por pessoa VIP. Ex.: 3.000 pessoas = 300 a 450 VIP = 300 a 450 m² de VIP (uma área VIP de uns 20 x 18 m, ou duas menores). Faça a área VIP em "novos_moveis" (tipo "vip") com esse tamanho, ou com várias unidades.
+  - Camarotes: 1 a cada 300 a 500 pessoas, com 15 a 25 pessoas cada; 4 x 4 m a 6 x 5 m.
+  - Bares: 1 bar de 3 a 4 m de balcão a cada 200 a 300 pessoas (3.000 pessoas = 10 a 15 bares, ou bares de balcão longo), espalhados e longe da frente do palco.
+  - Palco de show: até 1.000 pessoas, 8 x 5 m a 10 x 6 m; de 1.000 a 5.000, 12 x 8 m a 16 x 10 m; acima, 20 x 12 m. Backstage: 6 x 4 m até 1.000 pessoas; 10 x 6 m acima.
+  - Salão: some tudo isso e 25% de circulação. Ex.: 3.000 pessoas em pé pedem uns 3.000 a 3.500 m² (ex.: 60 x 55 m).
+  - Lembre em "avisos" que saídas de emergência, banheiros e lotação precisam ser conferidos com os bombeiros.
 - **Tamanho do salão:** se a pessoa pedir recomendação, ou se o salão atual não comportar, mande "salao" com largura e profundidade (retangular). Conta: show em pé 1 m² por pessoa, jantar em mesas 1,5 m², auditório 0,8 m²; some o palco, o backstage, os camarotes e 25% de circulação. Com "salao", as coordenadas do plano usam o salão novo: x de 0 até a largura e y de 0 até a profundidade, com a porta principal no meio da parede de baixo.
 - Se a pessoa mudar o número de pessoas ou de lugares sentados, mande em "pessoas" e "lugares_sentados"; senão, null.
 - Se o tipo do evento mudou (show ou festa em pé = "coquetel", palestra = "auditorio", jantar = "banquete"...), mande em "tipo_evento"; senão, null.
@@ -147,8 +167,26 @@ export function aplicarResposta(evento: Evento, r: RespostaDoAssistente): Evento
     if (existente >= 0) novo.moveis[existente] = movel;
     else if (novo.moveis.length < 40) novo.moveis.push(movel);
   }
+  if (r.setores.length > 0) novo.setores = setoresDoSalao(r.setores, novo);
   // Mesas e cadeiras do estoque não somem; só as estruturas novas ficam obrigatórias.
   return novo;
+}
+
+/** Converte os retângulos pedidos em setores, presos dentro do salão e com cor pelo nome. */
+function setoresDoSalao(pedidos: RespostaDoAssistente['setores'], evento: Evento): Evento['setores'] {
+  const xs = evento.sala.pontos.map((p) => p.x);
+  const ys = evento.sala.pontos.map((p) => p.y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const r = (v: number) => Math.round(v * 10) / 10;
+  return pedidos.slice(0, 20).flatMap((p, i) => {
+    const x0 = limitar(Math.min(p.x0, p.x1), minX, maxX);
+    const x1 = limitar(Math.max(p.x0, p.x1), minX, maxX);
+    const y0 = limitar(Math.min(p.y0, p.y1), minY, maxY);
+    const y1 = limitar(Math.max(p.y0, p.y1), minY, maxY);
+    if (x1 - x0 < 1 || y1 - y0 < 1) return [];
+    const nome = limpo(p.nome).slice(0, 60) || `Setor ${i + 1}`;
+    return [{ id: `setor-${i + 1}`, nome, cor: corDoSetor(nome, i), x: r((x0 + x1) / 2), y: r((y0 + y1) / 2), largura: r(x1 - x0), profundidade: r(y1 - y0) }];
+  });
 }
 
 export type ResultadoDaConversa =

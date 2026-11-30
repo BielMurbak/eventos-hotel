@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type PointerEvent as EventoDePonteiro } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as EventoDePonteiro } from 'react';
 import { detectarSalao } from '../../compartilhado/detectarSalao.ts';
-import { converterPlanta, endireitar, metrosPorPixel } from '../../compartilhado/plantaBaixa.ts';
+import { cantoPerto, converterPlanta, endireitar, inserirCanto, metrosPorPixel } from '../../compartilhado/plantaBaixa.ts';
 import type { Canto, Fundo, Ponto } from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
 
@@ -10,17 +10,24 @@ import { Icone } from '../icones.tsx';
  * - Planta simples, com um salão só: o sistema acha o contorno sozinho.
  * - Prancha com o prédio inteiro: a pessoa arrasta um retângulo em volta do
  *   salão, e o sistema procura o contorno ali dentro (ou usa o retângulo).
- * - Os cantos dá pra arrastar. O tamanho vem da IA (lendo as cotas), da
- *   escala do PDF (1:125, por exemplo) ou da largura digitada.
+ * - Contorno irregular: a pessoa clica nos cantos, com zoom, arrastar a
+ *   planta, desfazer e refazer.
+ * - O tamanho vem da IA (lendo as cotas), da escala do PDF (1:125) ou da
+ *   largura digitada.
  */
 
-/** Lado maior da imagem guardada e mostrada. Mais que isso pesa sem ajudar. */
-const LADO_DE_TRABALHO = 1600;
+/** Lado maior da imagem em que se trabalha. Grande, pra dar zoom e clicar no canto certo. */
+const LADO_DE_TRABALHO = 2400;
+/** Lado maior da imagem guardada embaixo do salão. Menor, pra não pesar no navegador. */
+const LADO_GUARDADO = 1600;
 /** Lado maior da página do PDF ao virar imagem. Dá detalhe pra recortar um salão pequeno. */
-const LADO_DA_FONTE = 5000;
+const LADO_DA_FONTE = 6000;
 const MAX_ARQUIVO = 60_000_000;
 /** Metros de papel em 1 ponto de PDF (1/72 de polegada). */
 const METROS_POR_PONTO = 0.0254 / 72;
+const ZOOM_MAXIMO = 24;
+/** Quanto o mouse pode andar, em pixels da tela, e ainda contar como clique. */
+const FOLGA_DO_CLIQUE = 5;
 
 export interface PlantaImportada {
   nome: string;
@@ -42,6 +49,7 @@ interface Fonte {
 
 /** A imagem em que a pessoa trabalha: a página toda reduzida ou o recorte do salão. */
 interface Trabalho {
+  tela: HTMLCanvasElement;
   dataUrl: string;
   largura: number;
   altura: number;
@@ -55,6 +63,25 @@ type Medicao =
   | { estado: 'lendo' }
   | { estado: 'lida'; texto: string }
   | { estado: 'manual'; texto: string };
+
+/** O que o desfazer guarda. */
+interface Passo {
+  pontos: Ponto[];
+  fechado: boolean;
+}
+
+/** O que está acontecendo com o mouse apertado. */
+type Arrasto =
+  | { tipo: 'mover'; x: number; y: number; vista: Vista; clique: boolean }
+  | { tipo: 'caixa' }
+  | { tipo: 'canto'; indice: number; larguraAntes: number; antes: Passo; mexeu: boolean };
+
+/** Zoom e posição da planta dentro do visor (em pixels da tela). */
+interface Vista {
+  zoom: number;
+  x: number;
+  y: number;
+}
 
 const formatar = (v: number) => v.toFixed(2).replace('.', ',');
 const lerNumero = (t: string) => Number(t.trim().replace(',', '.'));
@@ -79,7 +106,7 @@ async function lerPdf(arquivo: File): Promise<Fonte> {
   try {
     const pagina = await documento.getPage(1);
     const base = pagina.getViewport({ scale: 1 });
-    const escala = Math.min(3, LADO_DA_FONTE / Math.max(base.width, base.height));
+    const escala = Math.min(4, LADO_DA_FONTE / Math.max(base.width, base.height));
     const vista = pagina.getViewport({ scale: escala });
     const { tela } = novaTela(vista.width, vista.height);
     await pagina.render({ canvas: tela, viewport: vista }).promise;
@@ -114,12 +141,22 @@ function trabalhar(fonte: Fonte, recorte?: { x: number; y: number; largura: numb
   const { tela, ctx } = novaTela(r.largura * fator, r.altura * fator);
   ctx.drawImage(fonte.tela, r.x, r.y, r.largura, r.altura, 0, 0, tela.width, tela.height);
   return {
-    dataUrl: tela.toDataURL('image/jpeg', 0.85),
+    tela,
+    dataUrl: tela.toDataURL('image/jpeg', 0.88),
     largura: tela.width,
     altura: tela.height,
     pixels: ctx.getImageData(0, 0, tela.width, tela.height),
     fator: tela.width / r.largura,
   };
+}
+
+/** A imagem que fica guardada embaixo do salão: a de trabalho, reduzida. */
+function guardavel(t: Trabalho): string {
+  const reducao = Math.min(1, LADO_GUARDADO / Math.max(t.largura, t.altura));
+  if (reducao === 1) return t.dataUrl;
+  const { tela, ctx } = novaTela(t.largura * reducao, t.altura * reducao);
+  ctx.drawImage(t.tela, 0, 0, tela.width, tela.height);
+  return tela.toDataURL('image/jpeg', 0.85);
 }
 
 const nomeDoArquivo = (nome: string) => {
@@ -136,10 +173,7 @@ function caixaDe(pontos: Ponto[]) {
 /** Mais cantos que isso quase sempre é o contorno pegando mesas e bancadas, não paredes. */
 const MAX_CANTOS = 12;
 
-/**
- * Acha o salão e só confia num resultado "limpo": que ocupe uma parte
- * razoável da imagem e não tenha cantos demais.
- */
+/** Acha o salão e só confia num resultado "limpo": tamanho razoável e poucos cantos. */
 function acharSalao(t: Trabalho, minimo: number) {
   const achado = detectarSalao({ largura: t.largura, altura: t.altura, dados: t.pixels.data });
   if (!achado || achado.ocupacao < minimo || achado.ocupacao > 0.85 || achado.pontos.length > MAX_CANTOS) return null;
@@ -149,6 +183,7 @@ function acharSalao(t: Trabalho, minimo: number) {
 export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   const janela = useRef<HTMLDialogElement>(null);
   const entrada = useRef<HTMLInputElement>(null);
+  const visor = useRef<HTMLDivElement>(null);
   const desenho = useRef<SVGSVGElement>(null);
   const pedidoDaMedida = useRef<AbortController | null>(null);
   const [fonte, setFonte] = useState<Fonte | null>(null);
@@ -161,11 +196,16 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   const [aMao, setAMao] = useState(false);
   const [fechado, setFechado] = useState(false);
   const [caixaMarcada, setCaixaMarcada] = useState<{ de: Ponto; ate: Ponto } | null>(null);
-  const arrastando = useRef<{ tipo: 'caixa' } | { tipo: 'canto'; indice: number; larguraAntes: number } | null>(null);
+  const [mouse, setMouse] = useState<Ponto | null>(null);
+  const arrasto = useRef<Arrasto | null>(null);
+  const espaco = useRef(false);
   const [medicao, setMedicao] = useState<Medicao | null>(null);
   const [largura, setLargura] = useState('');
   const [escalaDoDesenho, setEscalaDoDesenho] = useState('');
   const [nome, setNome] = useState('');
+  const [tamanhoDoVisor, setTamanhoDoVisor] = useState({ largura: 800, altura: 500 });
+  const [vista, setVista] = useState<Vista>({ zoom: 1, x: 0, y: 0 });
+  const [historico, setHistorico] = useState<{ antes: Passo[]; depois: Passo[] }>({ antes: [], depois: [] });
 
   useEffect(() => {
     janela.current?.showModal();
@@ -173,6 +213,53 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   }, []);
 
   const imagem = etapa === 'marcar' ? visao : trabalho;
+
+  // O visor acompanha o tamanho da janela.
+  useEffect(() => {
+    const alvo = visor.current;
+    if (!alvo) return;
+    const observador = new ResizeObserver(([e]) => {
+      if (e) setTamanhoDoVisor({ largura: e.contentRect.width, altura: e.contentRect.height });
+    });
+    observador.observe(alvo);
+    return () => observador.disconnect();
+  }, [imagem !== null]);
+
+  /** Escala que faz a imagem caber inteira no visor (zoom 1). */
+  const base = imagem ? Math.min(tamanhoDoVisor.largura / imagem.largura, tamanhoDoVisor.altura / imagem.altura) : 1;
+  const enquadrar = () => {
+    if (!imagem) return;
+    const b = Math.min(tamanhoDoVisor.largura / imagem.largura, tamanhoDoVisor.altura / imagem.altura);
+    setVista({ zoom: 1, x: (tamanhoDoVisor.largura - imagem.largura * b) / 2, y: (tamanhoDoVisor.altura - imagem.altura * b) / 2 });
+  };
+  // Imagem nova (ou girada, ou recortada): começa enquadrada.
+  useEffect(enquadrar, [imagem, tamanhoDoVisor.largura, tamanhoDoVisor.altura]);
+
+  /** Aproxima ou afasta mantendo parado o ponto embaixo do mouse. */
+  const aproximar = (fator: number, alvo = { x: tamanhoDoVisor.largura / 2, y: tamanhoDoVisor.altura / 2 }) => {
+    setVista((v) => {
+      const zoom = Math.max(1, Math.min(ZOOM_MAXIMO, v.zoom * fator));
+      const k = zoom / v.zoom;
+      return { zoom, x: alvo.x - (alvo.x - v.x) * k, y: alvo.y - (alvo.y - v.y) * k };
+    });
+  };
+
+  // A rodinha precisa de um ouvinte "não passivo" pra não rolar a janela junto.
+  useEffect(() => {
+    const alvo = visor.current;
+    if (!alvo) return;
+    const rodinha = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = alvo.getBoundingClientRect();
+      aproximar(Math.exp(-e.deltaY * 0.0015), { x: e.clientX - r.left, y: e.clientY - r.top });
+    };
+    alvo.addEventListener('wheel', rodinha, { passive: false });
+    return () => alvo.removeEventListener('wheel', rodinha);
+  });
+
+  /** Tamanho de um pixel da tela em pixels da imagem. */
+  const pixelDaTela = imagem ? 1 / (base * vista.zoom) : 1;
+
   const caixa = fechado && pontos.length >= 3 ? caixaDe(pontos) : null;
   const larguraPx = caixa ? caixa.x1 - caixa.x0 : 0;
   const metros = lerNumero(largura);
@@ -180,12 +267,36 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   const profundidade = caixa && escala ? (caixa.y1 - caixa.y0) * escala : 0;
   const pronto = etapa === 'contorno' && trabalho && caixa && escala > 0 && nome.trim().length > 0 && medicao?.estado !== 'lendo';
 
+  /** Guarda o estado atual no desfazer antes de mudar. */
+  const lembrar = (passo: Passo = { pontos, fechado }) => setHistorico((h) => ({ antes: [...h.antes, passo].slice(-200), depois: [] }));
+  const desfazer = () => {
+    const anterior = historico.antes.at(-1);
+    if (!anterior) return;
+    setHistorico({ antes: historico.antes.slice(0, -1), depois: [...historico.depois, { pontos, fechado }] });
+    setPontos(anterior.pontos);
+    setFechado(anterior.fechado);
+  };
+  const refazer = () => {
+    const seguinte = historico.depois.at(-1);
+    if (!seguinte) return;
+    setHistorico({ antes: [...historico.antes, { pontos, fechado }], depois: historico.depois.slice(0, -1) });
+    setPontos(seguinte.pontos);
+    setFechado(seguinte.fechado);
+  };
+
   /** Metros por pixel de trabalho a partir da escala do PDF (1:N). */
   const metrosPelaEscala = (n: number) =>
     fonte?.pontosPorPixel && trabalho && n > 0 ? (METROS_POR_PONTO * n * fonte.pontosPorPixel) / trabalho.fator : 0;
 
   const medir = async (t: Trabalho, contorno: Ponto[]) => {
     pedidoDaMedida.current?.abort();
+    // Com a escala do PDF digitada, não precisa perguntar pra IA.
+    const pelaEscala = metrosPelaEscala(lerNumero(escalaDoDesenho.replace(/^1\s*[:/]\s*/, '')));
+    if (pelaEscala > 0) {
+      const c = caixaDe(contorno);
+      setLargura(formatar((c.x1 - c.x0) * pelaEscala));
+      return;
+    }
     const controle = new AbortController();
     pedidoDaMedida.current = controle;
     setMedicao({ estado: 'lendo' });
@@ -219,7 +330,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     setEtapa('contorno');
     setAviso(mensagem);
     setLargura('');
-    setEscalaDoDesenho('');
+    setHistorico({ antes: [], depois: [] });
     void medir(t, contorno);
   };
 
@@ -233,12 +344,12 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     const achado = acharSalao(inteira, 0.04);
     setOcupado('');
     if (achado) {
-      mostrarContorno(inteira, achado, 'Achei o salão. Se o contorno estiver errado, arraste os cantos ou marque a área.');
+      mostrarContorno(inteira, achado, 'Achei o salão. Arraste os cantos pra acertar, ou contorne à mão.');
     } else {
       pedidoDaMedida.current?.abort();
       setEtapa('marcar');
       setCaixaMarcada(null);
-      setAviso('Arraste um retângulo em volta do salão. O sistema procura as paredes ali dentro.');
+      setAviso('Ache o salão (rodinha do mouse dá zoom) e arraste um retângulo em volta dele, com folga.');
     }
   };
 
@@ -254,6 +365,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     try {
       const f = pdf ? await lerPdf(arquivo) : await lerImagem(arquivo);
       setNome((n) => n || nomeDoArquivo(arquivo.name));
+      setEscalaDoDesenho('');
       await comecar(f);
     } catch {
       setOcupado('');
@@ -261,6 +373,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     }
   };
 
+  /** Posição do mouse em pixels da imagem. */
   const noDesenho = (e: { clientX: number; clientY: number }): Ponto => {
     const r = desenho.current!.getBoundingClientRect();
     return {
@@ -268,8 +381,14 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
       y: Math.max(0, Math.min(imagem!.altura, ((e.clientY - r.top) / r.height) * imagem!.altura)),
     };
   };
-  /** Tamanho de um pixel da tela em pixels da imagem. */
-  const pixelDaTela = () => (imagem ? imagem.largura / desenho.current!.getBoundingClientRect().width : 1);
+
+  /** Encaixa o ponto: parede reta em relação ao canto anterior e grudado nos outros cantos. */
+  const encaixar = (p: Ponto, anterior: Ponto | undefined, livre: boolean): Ponto => {
+    if (livre) return p;
+    const perto = cantoPerto(pontos, p, 8 * pixelDaTela);
+    if (perto >= 0) return pontos[perto]!;
+    return anterior ? endireitar(anterior, p) : p;
+  };
 
   const recortarMarcado = async (de: Ponto, ate: Ponto) => {
     if (!fonte || !visao) return;
@@ -288,11 +407,10 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
       altura: Math.min(fonte.tela.height - Math.max(0, y0 - folga), h + folga * 2),
     };
     const t = trabalhar(fonte, recorte);
-    // A área marcada ocupa uns 85% do recorte (por causa da folga). O contorno precisa cobrir boa parte dela.
     const achado = acharSalao(t, 0.45);
     setOcupado('');
     if (achado) {
-      mostrarContorno(t, achado, 'Achei as paredes dentro do retângulo. Arraste os cantos se precisar acertar.');
+      mostrarContorno(t, achado, 'Achei as paredes. Arraste os cantos pra acertar; duplo clique numa parede cria um canto.');
     } else {
       // Sem paredes fechadas (salão aberto pro corredor ou deck): usa o retângulo marcado.
       const f = t.fator;
@@ -305,87 +423,129 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
           { x: r.x1, y: r.y1 },
           { x: r.x0, y: r.y1 },
         ],
-        'Não achei paredes fechadas, então usei o retângulo. Arraste os cantos até as paredes, ou contorne à mão.',
+        'Não achei paredes fechadas, então usei o retângulo. Arraste os cantos até as paredes, ou clique em Contornar à mão.',
       );
     }
   };
 
   const apertar = (e: EventoDePonteiro<SVGSVGElement>) => {
-    if (!imagem || e.button !== 0) return;
-    const p = noDesenho(e);
-    if (etapa === 'marcar') {
-      arrastando.current = { tipo: 'caixa' };
-      setCaixaMarcada({ de: p, ate: p });
-      desenho.current?.setPointerCapture(e.pointerId);
+    if (!imagem) return;
+    desenho.current?.setPointerCapture(e.pointerId);
+    const naTela = { x: e.clientX, y: e.clientY };
+    // Botão do meio, direito ou espaço apertado: sempre move a planta.
+    if (e.button === 1 || e.button === 2 || espaco.current) {
+      arrasto.current = { tipo: 'mover', ...naTela, vista, clique: false };
       return;
     }
-    if (aMao && !fechado) {
-      const pertoDoPrimeiro = pontos.length >= 3 && Math.hypot(p.x - pontos[0]!.x, p.y - pontos[0]!.y) < 14 * pixelDaTela();
-      if (pertoDoPrimeiro) fecharAMao();
-      else {
-        const anterior = pontos.at(-1);
-        setPontos([...pontos, anterior && !e.shiftKey ? endireitar(anterior, p) : p]);
-      }
+    if (e.button !== 0) return;
+    if (etapa === 'marcar') {
+      const p = noDesenho(e);
+      arrasto.current = { tipo: 'caixa' };
+      setCaixaMarcada({ de: p, ate: p });
+      return;
     }
+    // Com o contorno: arrastar no vazio move a planta; soltar sem mexer conta como clique.
+    arrasto.current = { tipo: 'mover', ...naTela, vista, clique: true };
   };
 
   const mover = (e: EventoDePonteiro<SVGSVGElement>) => {
-    const a = arrastando.current;
-    if (!a || !imagem) return;
+    if (!imagem) return;
     const p = noDesenho(e);
-    if (a.tipo === 'caixa') {
+    setMouse(p);
+    const a = arrasto.current;
+    if (!a) return;
+    if (a.tipo === 'mover') {
+      const dx = e.clientX - a.x;
+      const dy = e.clientY - a.y;
+      if (a.clique && Math.hypot(dx, dy) < FOLGA_DO_CLIQUE) return;
+      a.clique = false;
+      setVista({ ...a.vista, x: a.vista.x + dx, y: a.vista.y + dy });
+    } else if (a.tipo === 'caixa') {
       setCaixaMarcada((c) => c && { ...c, ate: p });
-      return;
-    }
-    // O canto gruda na linha dos vizinhos, pra parede ficar reta.
-    const tolerancia = 10 * pixelDaTela();
-    setPontos((lista) => {
-      const anterior = lista[(a.indice - 1 + lista.length) % lista.length]!;
-      const seguinte = lista[(a.indice + 1) % lista.length]!;
-      const q = { ...p };
-      if (!e.shiftKey) {
-        for (const v of [anterior, seguinte]) {
-          if (Math.abs(q.x - v.x) < tolerancia) q.x = v.x;
-          if (Math.abs(q.y - v.y) < tolerancia) q.y = v.y;
+    } else {
+      a.mexeu = true;
+      // O canto gruda na linha dos vizinhos, pra parede ficar reta.
+      const tolerancia = 8 * pixelDaTela;
+      setPontos((lista) => {
+        const anterior = lista[(a.indice - 1 + lista.length) % lista.length]!;
+        const seguinte = lista[(a.indice + 1) % lista.length]!;
+        const q = { ...p };
+        if (!e.shiftKey) {
+          for (const v of [anterior, seguinte]) {
+            if (Math.abs(q.x - v.x) < tolerancia) q.x = v.x;
+            if (Math.abs(q.y - v.y) < tolerancia) q.y = v.y;
+          }
         }
-      }
-      return lista.map((x, i) => (i === a.indice ? q : x));
-    });
+        return lista.map((x, i) => (i === a.indice ? q : x));
+      });
+    }
   };
 
-  const soltar = () => {
-    const a = arrastando.current;
-    arrastando.current = null;
-    if (a?.tipo === 'caixa' && caixaMarcada) {
+  const soltar = (e: EventoDePonteiro<SVGSVGElement>) => {
+    const a = arrasto.current;
+    arrasto.current = null;
+    if (!a || !imagem) return;
+    if (a.tipo === 'caixa' && caixaMarcada) {
       const { de, ate } = caixaMarcada;
-      if (Math.abs(ate.x - de.x) < 8 * pixelDaTela() || Math.abs(ate.y - de.y) < 8 * pixelDaTela()) {
+      if (Math.abs(ate.x - de.x) < 10 * pixelDaTela || Math.abs(ate.y - de.y) < 10 * pixelDaTela) {
         setCaixaMarcada(null);
         return;
       }
       void recortarMarcado(de, ate);
-    } else if (a?.tipo === 'canto' && metros > 0 && a.larguraAntes > 0) {
+    } else if (a.tipo === 'canto') {
+      if (!a.mexeu) return;
+      lembrar(a.antes);
       // A escala não muda ao mexer num canto: só a largura acompanha o novo contorno.
-      setLargura(formatar(larguraPx * (metros / a.larguraAntes)));
+      if (metros > 0 && a.larguraAntes > 0) setLargura(formatar(larguraPx * (metros / a.larguraAntes)));
+    } else if (a.tipo === 'mover' && a.clique && aMao && !fechado) {
+      // Clique sem arrastar, desenhando à mão: põe um canto.
+      const p = noDesenho(e);
+      if (pontos.length >= 3 && Math.hypot(p.x - pontos[0]!.x, p.y - pontos[0]!.y) < 12 * pixelDaTela) {
+        fecharAMao();
+        return;
+      }
+      lembrar();
+      setPontos([...pontos, encaixar(p, pontos.at(-1), e.shiftKey)]);
+    }
+  };
+
+  /** Duplo clique: no canto apaga, na parede cria um canto. */
+  const duploClique = (e: MouseEvent<SVGSVGElement>) => {
+    if (!imagem || !fechado || etapa !== 'contorno') return;
+    const p = noDesenho(e);
+    const indice = cantoPerto(pontos, p, 10 * pixelDaTela);
+    if (indice >= 0) {
+      if (pontos.length <= 3) return;
+      lembrar();
+      setPontos(pontos.filter((_, i) => i !== indice));
+      return;
+    }
+    const novo = inserirCanto(pontos, p, 10 * pixelDaTela);
+    if (novo) {
+      lembrar();
+      setPontos(novo.pontos);
     }
   };
 
   const fecharAMao = () => {
     if (pontos.length < 3 || !trabalho) return;
+    lembrar();
     const ultimo = endireitar(pontos[0]!, pontos.at(-1)!);
     const contorno = [...pontos.slice(0, -1), ultimo];
     setPontos(contorno);
     setFechado(true);
-    setAviso('');
+    setAviso('Contorno fechado. Arraste os cantos pra acertar; duplo clique numa parede cria um canto e num canto apaga.');
     void medir(trabalho, contorno);
   };
 
   const contornarAMao = () => {
     pedidoDaMedida.current?.abort();
+    lembrar();
     setPontos([]);
     setAMao(true);
     setFechado(false);
     setMedicao(null);
-    setAviso('Clique nos cantos do salão, um por um, na ordem. Clique no primeiro de novo pra fechar.');
+    setAviso('Clique nos cantos do salão, um por um, na ordem. Arraste pra mover a planta e use a rodinha pra dar zoom. Clique no primeiro canto (ou Enter) pra fechar.');
   };
 
   const marcarArea = () => {
@@ -393,7 +553,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     setEtapa('marcar');
     setCaixaMarcada(null);
     setMedicao(null);
-    setAviso('Arraste um retângulo em volta do salão.');
+    setAviso('Arraste um retângulo em volta do salão, com folga.');
   };
 
   const girarPagina = async () => {
@@ -418,17 +578,52 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   const usar = () => {
     if (!pronto || !trabalho) return;
     const { cantos, fundo } = converterPlanta(pontos, trabalho, escala);
-    aoUsar({ nome: nome.trim(), cantos, planta: { imagem: trabalho.dataUrl, ...fundo, opacidade: 0.55, visivel: true } });
+    aoUsar({ nome: nome.trim(), cantos, planta: { imagem: guardavel(trabalho), ...fundo, opacidade: 0.55, visivel: true } });
     janela.current?.close();
   };
 
-  const espessura = imagem ? Math.max(imagem.largura, imagem.altura) / 300 : 2;
+  /** Atalhos dentro da janela. Não deixa o Ctrl+Z chegar no editor do evento. */
+  const teclar = (e: KeyboardEvent<HTMLDialogElement>) => {
+    const digitando = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+    e.stopPropagation();
+    if (digitando) return;
+    const tecla = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && tecla === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) refazer();
+      else desfazer();
+    } else if ((e.ctrlKey || e.metaKey) && tecla === 'y') {
+      e.preventDefault();
+      refazer();
+    } else if (tecla === 'enter' && aMao && !fechado) {
+      e.preventDefault();
+      fecharAMao();
+    } else if ((tecla === 'backspace' || tecla === 'delete') && aMao && !fechado && pontos.length > 0) {
+      e.preventDefault();
+      lembrar();
+      setPontos(pontos.slice(0, -1));
+    } else if (tecla === ' ') {
+      e.preventDefault();
+      espaco.current = true;
+    } else if (tecla === '+' || tecla === '=') {
+      aproximar(1.4);
+    } else if (tecla === '-') {
+      aproximar(1 / 1.4);
+    } else if (tecla === '0') {
+      enquadrar();
+    }
+  };
+
+  const tamanhoNaTela = (px: number) => px * pixelDaTela;
   const marcada = caixaMarcada && {
     x: Math.min(caixaMarcada.de.x, caixaMarcada.ate.x),
     y: Math.min(caixaMarcada.de.y, caixaMarcada.ate.y),
     w: Math.abs(caixaMarcada.ate.x - caixaMarcada.de.x),
     h: Math.abs(caixaMarcada.ate.y - caixaMarcada.de.y),
   };
+  const desenhando = etapa === 'contorno' && aMao && !fechado;
+  // Linha do último canto até o mouse, já encaixada.
+  const proximo = desenhando && mouse && pontos.length > 0 ? encaixar(mouse, pontos.at(-1), false) : null;
 
   return (
     <dialog
@@ -436,6 +631,10 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
       className="janela importar-planta"
       aria-labelledby="titulo-planta"
       onClose={aoFechar}
+      onKeyDown={teclar}
+      onKeyUp={(e) => {
+        if (e.key === ' ') espaco.current = false;
+      }}
       onClick={(e) => {
         if (e.target === janela.current) janela.current?.close();
       }}
@@ -482,30 +681,45 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
                 {aviso}
               </p>
             )}
-            <div className="planta-importada" aria-busy={!!ocupado}>
-              {/* A camada do desenho acompanha a imagem inteira, não só a parte visível da rolagem. */}
-              <div className="planta-quadro">
+            <div className="planta-importada" ref={visor} aria-busy={!!ocupado} onContextMenu={(e) => e.preventDefault()}>
+              <div
+                className="planta-quadro"
+                style={{ left: vista.x, top: vista.y, width: imagem.largura * base * vista.zoom, height: imagem.altura * base * vista.zoom }}
+              >
                 <img src={imagem.dataUrl} alt="Planta baixa enviada" draggable={false} />
                 <svg
                   ref={desenho}
                   viewBox={`0 0 ${imagem.largura} ${imagem.altura}`}
                   preserveAspectRatio="none"
-                  data-modo={etapa === 'marcar' ? 'marcar' : aMao && !fechado ? 'a-mao' : 'ajustar'}
+                  data-modo={etapa === 'marcar' ? 'marcar' : desenhando ? 'a-mao' : 'ajustar'}
                   onPointerDown={apertar}
                   onPointerMove={mover}
                   onPointerUp={soltar}
-                  onPointerCancel={soltar}
+                  onPointerCancel={() => (arrasto.current = null)}
+                  onPointerLeave={() => setMouse(null)}
+                  onDoubleClick={duploClique}
                   role="img"
                   aria-label={etapa === 'marcar' ? 'Arraste um retângulo em volta do salão' : 'Contorno do salão'}
                 >
                   {etapa === 'marcar' && marcada && (
-                    <rect x={marcada.x} y={marcada.y} width={marcada.w} height={marcada.h} className="caixa-marcada" strokeWidth={espessura} />
+                    <rect x={marcada.x} y={marcada.y} width={marcada.w} height={marcada.h} className="caixa-marcada" strokeWidth={tamanhoNaTela(2)} />
                   )}
-                  {etapa === 'contorno' && pontos.length > 0 && (
-                    <polygon
-                      points={pontos.map((p) => `${p.x},${p.y}`).join(' ')}
-                      className={fechado ? 'contorno-fechado' : 'contorno-aberto'}
-                      strokeWidth={espessura}
+                  {etapa === 'contorno' &&
+                    pontos.length > 0 &&
+                    (fechado ? (
+                      <polygon points={pontos.map((p) => `${p.x},${p.y}`).join(' ')} className="contorno-fechado" strokeWidth={tamanhoNaTela(2.5)} />
+                    ) : (
+                      <polyline points={pontos.map((p) => `${p.x},${p.y}`).join(' ')} className="contorno-aberto" strokeWidth={tamanhoNaTela(2.5)} />
+                    ))}
+                  {proximo && (
+                    <line
+                      x1={pontos.at(-1)!.x}
+                      y1={pontos.at(-1)!.y}
+                      x2={proximo.x}
+                      y2={proximo.y}
+                      className="linha-guia"
+                      strokeWidth={tamanhoNaTela(1.5)}
+                      strokeDasharray={`${tamanhoNaTela(6)} ${tamanhoNaTela(4)}`}
                     />
                   )}
                   {etapa === 'contorno' &&
@@ -514,27 +728,43 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
                         key={i}
                         cx={p.x}
                         cy={p.y}
-                        r={espessura * 3}
-                        className={i === 0 && !fechado ? 'primeiro-canto' : 'canto-planta'}
+                        r={tamanhoNaTela(i === 0 && desenhando ? 8 : 6)}
+                        className={i === 0 && desenhando ? 'primeiro-canto' : 'canto-planta'}
                         onPointerDown={(e) => {
-                          if (!fechado || e.button !== 0) return;
+                          if (!fechado || e.button !== 0 || espaco.current) return;
                           e.stopPropagation();
-                          arrastando.current = { tipo: 'canto', indice: i, larguraAntes: larguraPx };
                           desenho.current?.setPointerCapture(e.pointerId);
+                          arrasto.current = { tipo: 'canto', indice: i, larguraAntes: larguraPx, antes: { pontos, fechado }, mexeu: false };
                         }}
                       />
                     ))}
                 </svg>
               </div>
+              <div className="zoom-da-planta" role="group" aria-label="Zoom da planta">
+                <button type="button" className="so-icone" aria-label="Aproximar" onClick={() => aproximar(1.5)}>
+                  <Icone nome="mais" tamanho={16} />
+                </button>
+                <span>{Math.round(vista.zoom * 100)}%</span>
+                <button type="button" className="so-icone" aria-label="Afastar" onClick={() => aproximar(1 / 1.5)}>
+                  <Icone nome="menos" tamanho={16} />
+                </button>
+                <button type="button" className="so-icone" aria-label="Ver a planta inteira" title="Ver a planta inteira (0)" onClick={enquadrar}>
+                  <Icone nome="enquadrar" tamanho={16} />
+                </button>
+              </div>
               {ocupado && <div className="planta-ocupada">{ocupado}</div>}
             </div>
 
             <div className="planta-acoes">
-              {etapa === 'contorno' && aMao && !fechado ? (
+              <button type="button" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" className="so-icone" disabled={historico.antes.length === 0} onClick={desfazer}>
+                <Icone nome="desfazer" />
+              </button>
+              <button type="button" aria-label="Refazer (Ctrl+Y)" title="Refazer (Ctrl+Y)" className="so-icone" disabled={historico.depois.length === 0} onClick={refazer}>
+                <Icone nome="refazer" />
+              </button>
+              {desenhando ? (
                 <>
-                  <button type="button" disabled={pontos.length === 0} onClick={() => setPontos(pontos.slice(0, -1))}>
-                    <Icone nome="desfazer" /> Desfazer canto
-                  </button>
+                  <span className="dica">{pontos.length} cantos. Enter fecha, Backspace apaga o último, Shift solta a parede reta.</span>
                   <button type="button" className="principal" disabled={pontos.length < 3} onClick={fecharAMao}>
                     Fechar contorno
                   </button>
@@ -542,22 +772,34 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
               ) : (
                 etapa === 'contorno' && (
                   <>
-                    <button type="button" onClick={marcarArea}>
-                      <Icone nome="enquadrar" /> Marcar outra área
-                    </button>
                     <button type="button" onClick={contornarAMao}>
                       <Icone nome="planta" /> Contornar à mão
                     </button>
+                    {fonte && visao && visao !== trabalho && (
+                      <button type="button" onClick={marcarArea}>
+                        <Icone nome="enquadrar" /> Marcar outra área
+                      </button>
+                    )}
                   </>
                 )
               )}
-              <button type="button" onClick={() => void girarPagina()} disabled={!!ocupado}>
-                <Icone nome="girar" /> Girar
-              </button>
-              <button type="button" onClick={() => entrada.current?.click()} disabled={!!ocupado}>
-                <Icone nome="abrir" /> Outra planta
-              </button>
+              {etapa === 'marcar' && trabalho && (
+                <button type="button" onClick={() => setEtapa('contorno')}>
+                  Voltar ao contorno
+                </button>
+              )}
+              <span className="planta-acoes-fim">
+                <button type="button" onClick={() => void girarPagina()} disabled={!!ocupado}>
+                  <Icone nome="girar" /> Girar
+                </button>
+                <button type="button" onClick={() => entrada.current?.click()} disabled={!!ocupado}>
+                  <Icone nome="abrir" /> Outra planta
+                </button>
+              </span>
             </div>
+            <p className="dica planta-ajuda">
+              Rodinha: zoom · Arrastar: mover a planta · Duplo clique na parede: novo canto · Duplo clique no canto: apagar · Ctrl+Z: desfazer
+            </p>
           </>
         )}
 

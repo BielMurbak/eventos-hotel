@@ -3,7 +3,7 @@ import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compar
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
-import { aplicarSugestoes, DESCRICOES_TIPO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
+import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
 import { CATEGORIAS, PAPEIS, TIPOS_EVENTO, type Evento, type Movel, type TipoEvento } from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
@@ -221,7 +221,7 @@ function MesasECadeiras({ evento, aoMudar, aoMontarSemGerador }: Pick<Props, 'ev
   return (
     <section className="mesas-escolhidas" aria-labelledby="titulo-mesas">
       <h3 id="titulo-mesas">Mesas e cadeiras</h3>
-      <div className="alternar" role="radiogroup" aria-label="Quem decide as mesas">
+      <div className="alternar-mesas" role="radiogroup" aria-label="Quem decide as mesas">
         <button type="button" role="radio" aria-checked={!escolha} onClick={() => aoMudar({ ...evento, mesasEscolhidas: null })}>
           Automático
         </button>
@@ -333,7 +333,8 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
           aoUsar={({ nome, cantos, planta: fundo }) => {
             // As portas e os pilares vão junto pro novo formato; depois é só arrastar por cima da planta.
             const novo = trocarSala(evento, cantos);
-            const pronto = { ...novo, sala: { ...novo.sala, nome, planta: fundo } };
+            // Os pilares eram do salão antigo; os da planta nova a pessoa põe por cima do desenho.
+            const pronto = { ...novo, fixos: [], sala: { ...novo.sala, nome, planta: fundo } };
             setModelo(null);
             aoMudar(pronto);
             salvarSalao(pronto);
@@ -546,6 +547,54 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
           }}
         >
           <Icone nome="pilar" /> Adicionar pilar ou item fixo
+        </button>
+      </Secao>
+
+      <Secao titulo="Setores (mapa de áreas)" resumo={String(evento.setores.length)} aberta={evento.setores.length > 0}>
+        <p className="dica">
+          Áreas com nome e cor por cima da planta (pista, VIP, camarotes, bares). Arraste o nome pra mover e o quadradinho do canto pra mudar o tamanho. Não aparecem no 3D.
+        </p>
+        {evento.setores.map((setor, i) => {
+          const salvar = (parte: Partial<typeof setor>, campo: string) =>
+            aoMudar({ ...evento, setores: trocar(evento.setores, i, parte) }, `setor-${setor.id}-${campo}`);
+          return (
+            <div className="cartao" key={setor.id}>
+              <div className="linha">
+                <input
+                  type="color"
+                  className="cor-do-setor"
+                  value={setor.cor}
+                  aria-label={`Cor de ${setor.nome}`}
+                  onChange={(e) => salvar({ cor: e.target.value }, 'cor')}
+                />
+                <Texto rotulo="Nome" valor={setor.nome} aoMudar={(nome) => salvar({ nome }, 'nome')} />
+                <button type="button" className="so-icone" aria-label={`Remover ${setor.nome}`} onClick={() => aoMudar({ ...evento, setores: tirar(evento.setores, i) })}>
+                  <Icone nome="remover" />
+                </button>
+              </div>
+              <div className="linha">
+                <Numero rotulo="Largura" unidade="m" passo={0.5} minimo={1} maximo={300} valor={setor.largura} aoMudar={(largura) => salvar({ largura }, 'largura')} />
+                <Numero rotulo="Profund." unidade="m" passo={0.5} minimo={1} maximo={300} valor={setor.profundidade} aoMudar={(profundidade) => salvar({ profundidade }, 'profundidade')} />
+                <label className="campo">
+                  <span>Área</span>
+                  <input value={`${Math.round(setor.largura * setor.profundidade)} m²`} readOnly tabIndex={-1} />
+                </label>
+              </div>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          disabled={evento.setores.length >= 30}
+          onClick={() => {
+            const nome = `Setor ${evento.setores.length + 1}`;
+            const largura = Math.max(2, Math.round(Math.min(8, (b.x1 - b.x0) / 3)));
+            const profundidade = Math.max(2, Math.round(Math.min(6, (b.y1 - b.y0) / 3)));
+            const novo = { id: novoId('setor'), nome, cor: corDoSetor(nome, evento.setores.length), ...meio, largura, profundidade };
+            aoMudar({ ...evento, setores: [...evento.setores, novo] });
+          }}
+        >
+          <Icone nome="mais" /> Adicionar setor
         </button>
       </Secao>
 

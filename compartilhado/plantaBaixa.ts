@@ -70,3 +70,41 @@ export function converterPlanta(pontosPx: Ponto[], imagem: { largura: number; al
     },
   };
 }
+
+/** O canto mais perto do ponto, se estiver a menos de `tolerancia`. Senão, -1. */
+export function cantoPerto(pontos: Ponto[], p: Ponto, tolerancia: number): number {
+  let melhor = -1;
+  let menor = tolerancia;
+  pontos.forEach((q, i) => {
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d <= menor) {
+      menor = d;
+      melhor = i;
+    }
+  });
+  return melhor;
+}
+
+/**
+ * Cria um canto na parede mais perto do ponto (contorno fechado), no pé da
+ * perpendicular. Devolve os cantos novos, ou null se nenhuma parede estiver perto.
+ */
+export function inserirCanto(pontos: Ponto[], p: Ponto, tolerancia: number): { pontos: Ponto[]; indice: number } | null {
+  let melhor: { indice: number; ponto: Ponto; distancia: number } | null = null;
+  pontos.forEach((a, i) => {
+    const b = pontos[(i + 1) % pontos.length]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const tamanho = dx * dx + dy * dy;
+    if (tamanho === 0) return;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / tamanho));
+    const pe = { x: a.x + t * dx, y: a.y + t * dy };
+    const distancia = Math.hypot(pe.x - p.x, pe.y - p.y);
+    // Bem em cima de um canto não cria outro.
+    if (t < 0.02 || t > 0.98) return;
+    if (distancia <= tolerancia && (!melhor || distancia < melhor.distancia)) melhor = { indice: i + 1, ponto: pe, distancia };
+  });
+  if (!melhor) return null;
+  const { indice, ponto } = melhor as { indice: number; ponto: Ponto };
+  return { pontos: [...pontos.slice(0, indice), ponto, ...pontos.slice(indice)], indice };
+}

@@ -460,7 +460,7 @@ export function App() {
           <main className="centro">
             {visao === '3d' ? (
               <Suspense fallback={<p className="aviso-3d">Abrindo o salão em 3D...</p>}>
-                <Vista3D evento={base} itens={itens} />
+                <Vista3D evento={base} itens={itens} aoMudarPiso={(piso) => editor.mudarEvento({ ...evento, sala: { ...evento.sala, piso } })} />
               </Suspense>
             ) : (
               <>

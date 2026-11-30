@@ -109,6 +109,7 @@ export function eventoExemplo(): Evento {
       pontos: [reto(0, 0), reto(18, 0), reto(18, 9), reto(12, 9), reto(12, 15), reto(0, 15)],
       lotacao: 0,
       planta: null,
+      piso: 'madeira_clara',
     },
     portas: [
       { id: 'porta-1', nome: 'Entrada principal', parede: 4, posicao: 6, largura: 1.8, livre: 1.5 },
@@ -117,6 +118,7 @@ export function eventoExemplo(): Evento {
     fixos: [
       { id: 'fixo-1', nome: 'Pilar', x: 12, y: 5, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true },
     ],
+    setores: [],
     moveis: aplicarSugestoes(MOVEIS_PADRAO, 'banquete'),
     regras: {
       corredor: 0.6,
@@ -128,4 +130,19 @@ export function eventoExemplo(): Evento {
     },
     mesasEscolhidas: null,
   };
+}
+
+/** Cores dos setores, na ordem em que são usadas quando o nome não diz nada. */
+export const CORES_DE_SETOR = ['#2f7fc1', '#c2185b', '#a8741a', '#5b3a8e', '#2e8b57', '#d35400', '#00838f', '#6d4c41'];
+
+/** Cor que combina com o nome do setor (VIP rosa, camarote dourado...). */
+export function corDoSetor(nome: string, indice: number): string {
+  const n = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/vip|premium/.test(n)) return '#c2185b';
+  if (/camarote|lounge/.test(n)) return '#a8741a';
+  if (/backstage|camarim|restrit|staff|producao/.test(n)) return '#5b3a8e';
+  if (/bar|bebida|food|aliment|buffet/.test(n)) return '#d35400';
+  if (/entrada|acesso|bilheteria|credenc/.test(n)) return '#2e8b57';
+  if (/pista|geral|publico/.test(n)) return '#2f7fc1';
+  return CORES_DE_SETOR[indice % CORES_DE_SETOR.length]!;
 }

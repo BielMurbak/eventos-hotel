@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { lugaresDoItem } from '../../compartilhado/cena.ts';
 import { contorno, dentroDoPoligono, limites, localizarPorta, paredesDaSala } from '../../compartilhado/geometria.ts';
-import type { Evento, Item, Movel, Ponto } from '../../compartilhado/tipos.ts';
+import { PISOS, type Evento, type Item, type Movel, type Piso, type Ponto } from '../../compartilhado/tipos.ts';
 import { CORES_DO_VISUAL } from '../cores.ts';
 import { Icone } from '../icones.tsx';
 
@@ -38,39 +38,114 @@ function textura(tamanho: number, desenhar: (c: CanvasRenderingContext2D, t: num
   return t;
 }
 
-/** Piso de tacos de madeira. Cada repetição da textura cobre 2 x 2 m. */
-function piso(largura: number, profundidade: number) {
-  return textura(
-    512,
-    (c, t) => {
-      const tons = ['#b98b5e', '#c49668', '#ad7f53', '#bf9163', '#b3855a'];
-      const linhas = 8;
-      const altura = t / linhas;
-      let semente = 7;
-      const sorte = () => ((semente = (semente * 9301 + 49297) % 233280) / 233280);
-      for (let l = 0; l < linhas; l++) {
-        const desvio = (l % 2) * (t / 4);
-        for (let x = -t / 2; x < t; x += t / 2) {
-          c.fillStyle = tons[Math.floor(sorte() * tons.length)]!;
-          c.fillRect(x + desvio, l * altura, t / 2, altura);
-          c.strokeStyle = 'rgb(70 45 25 / 35%)';
-          c.lineWidth = 2;
-          c.strokeRect(x + desvio, l * altura, t / 2, altura);
-          // Veios da madeira.
-          c.strokeStyle = 'rgb(90 60 30 / 10%)';
-          c.lineWidth = 1;
-          for (let v = 0; v < 3; v++) {
-            const y = l * altura + altura * (0.2 + sorte() * 0.6);
-            c.beginPath();
-            c.moveTo(x + desvio, y);
-            c.bezierCurveTo(x + desvio + t / 6, y + 3, x + desvio + t / 3, y - 3, x + desvio + t / 2, y);
-            c.stroke();
-          }
+/** Números "aleatórios" que se repetem igual toda vez, pra textura não mudar a cada abertura. */
+function sorteio(semente: number) {
+  return () => (semente = (semente * 9301 + 49297) % 233280) / 233280;
+}
+
+/** Tacos de madeira. Cada repetição da textura cobre 2 x 2 m. */
+function tacos(tons: string[], linha: string) {
+  return (c: CanvasRenderingContext2D, t: number) => {
+    const linhas = 8;
+    const altura = t / linhas;
+    const sorte = sorteio(7);
+    for (let l = 0; l < linhas; l++) {
+      const desvio = (l % 2) * (t / 4);
+      for (let x = -t / 2; x < t; x += t / 2) {
+        c.fillStyle = tons[Math.floor(sorte() * tons.length)]!;
+        c.fillRect(x + desvio, l * altura, t / 2, altura);
+        c.strokeStyle = linha;
+        c.lineWidth = 2;
+        c.strokeRect(x + desvio, l * altura, t / 2, altura);
+        // Veios da madeira.
+        c.strokeStyle = 'rgb(60 40 20 / 12%)';
+        c.lineWidth = 1;
+        for (let v = 0; v < 3; v++) {
+          const y = l * altura + altura * (0.2 + sorte() * 0.6);
+          c.beginPath();
+          c.moveTo(x + desvio, y);
+          c.bezierCurveTo(x + desvio + t / 6, y + 3, x + desvio + t / 3, y - 3, x + desvio + t / 2, y);
+          c.stroke();
         }
       }
-    },
-    [largura / 2, profundidade / 2],
-  );
+    }
+  };
+}
+
+/** Fundo de uma cor com pontinhos (carpete, concreto, granito). */
+function granulado(fundo: string, pontos: string[], quantos: number, tamanho: number) {
+  return (c: CanvasRenderingContext2D, t: number) => {
+    c.fillStyle = fundo;
+    c.fillRect(0, 0, t, t);
+    const sorte = sorteio(11);
+    for (let k = 0; k < quantos; k++) {
+      c.fillStyle = pontos[k % pontos.length]!;
+      c.fillRect(sorte() * t, sorte() * t, 1 + sorte() * tamanho, 1 + sorte() * tamanho);
+    }
+  };
+}
+
+/** Placas lisas com rejunte (porcelanato e mármore). */
+function placas(fundo: string, rejunte: string, divisoes: number, veios?: string) {
+  return (c: CanvasRenderingContext2D, t: number) => {
+    c.fillStyle = fundo;
+    c.fillRect(0, 0, t, t);
+    if (veios) {
+      const sorte = sorteio(3);
+      c.strokeStyle = veios;
+      for (let k = 0; k < 14; k++) {
+        c.lineWidth = 0.5 + sorte() * 1.5;
+        c.beginPath();
+        let x = sorte() * t;
+        let y = sorte() * t;
+        c.moveTo(x, y);
+        for (let passo = 0; passo < 6; passo++) {
+          x += (sorte() - 0.3) * t * 0.25;
+          y += (sorte() - 0.5) * t * 0.15;
+          c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+    }
+    c.strokeStyle = rejunte;
+    c.lineWidth = 2;
+    for (let k = 0; k <= divisoes; k++) {
+      const p = (k / divisoes) * t;
+      c.beginPath();
+      c.moveTo(p, 0);
+      c.lineTo(p, t);
+      c.moveTo(0, p);
+      c.lineTo(t, p);
+      c.stroke();
+    }
+  };
+}
+
+export const NOMES_DOS_PISOS: Record<Piso, string> = {
+  madeira_clara: 'Madeira clara',
+  madeira_escura: 'Madeira escura',
+  porcelanato: 'Porcelanato',
+  marmore: 'Mármore',
+  carpete: 'Carpete',
+  concreto: 'Concreto',
+  granito: 'Granito escuro',
+};
+
+/** Textura e brilho de cada piso. "metros" é quanto cada repetição da textura cobre. */
+const PISOS_3D: Record<Piso, { desenhar: (c: CanvasRenderingContext2D, t: number) => void; metros: number; brilho: number }> = {
+  madeira_clara: { desenhar: tacos(['#c9a074', '#d4ad80', '#be9268', '#cfa678', '#c39a6e'], 'rgb(90 60 35 / 30%)'), metros: 2, brilho: 0.55 },
+  madeira_escura: { desenhar: tacos(['#6b4429', '#7a5032', '#5f3b23', '#734a2d', '#664027'], 'rgb(25 14 6 / 45%)'), metros: 2, brilho: 0.45 },
+  porcelanato: { desenhar: placas('#e4e2dd', 'rgb(150 145 138 / 55%)', 2), metros: 1.2, brilho: 0.25 },
+  marmore: { desenhar: placas('#f1efea', 'rgb(160 155 150 / 50%)', 1, 'rgb(120 118 115 / 28%)'), metros: 1.2, brilho: 0.15 },
+  carpete: { desenhar: granulado('#4a2f3d', ['#5a3a4b', '#3d2632', '#6a4658'], 9000, 2), metros: 1, brilho: 1 },
+  concreto: { desenhar: granulado('#a7a8a6', ['#9a9b99', '#b5b6b3', '#8f908e'], 7000, 2), metros: 2, brilho: 0.85 },
+  granito: { desenhar: granulado('#2b2c2f', ['#4a4b50', '#1c1d20', '#6d6e73', '#8a7f74'], 12000, 3), metros: 1.2, brilho: 0.3 },
+};
+
+function materialDoPiso(tipo: Piso, largura: number, profundidade: number) {
+  const piso = PISOS_3D[tipo] ?? PISOS_3D.madeira_clara;
+  const mapa = textura(512, piso.desenhar, [largura / piso.metros, profundidade / piso.metros]);
+  return new THREE.MeshStandardMaterial({ color: '#ffffff', map: mapa, roughness: piso.brilho });
 }
 
 /** Pista quadriculada, com 60 cm por quadrado. */
@@ -171,7 +246,7 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   const material = (cor: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color: cor, roughness: 0.75, ...extra });
   const m = {
-    piso: material('#ffffff', { map: piso(b.x1 - b.x0, b.y1 - b.y0), roughness: 0.55 }),
+    piso: materialDoPiso(evento.sala.piso, b.x1 - b.x0, b.y1 - b.y0),
     rodape: material('#6d5a4a'),
     porta: material('#7a4f2c', { roughness: 0.5 }),
     batente: material('#efe7da'),
@@ -263,7 +338,7 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       const fora = { x: -normal.x * paraDentro, y: -normal.y * paraDentro };
       const malha = new THREE.Mesh(
         caixa(tamanho + ESPESSURA_PAREDE, ALTURA_PAREDE, ESPESSURA_PAREDE),
-        material('#f2ede4', { transparent: true, roughness: 0.9 }),
+        material('#f2ede4', { roughness: 0.9 }),
       );
       // Afasta metade da espessura pra fora, pra parede não invadir o salão.
       malha.position.set(meio.x + (fora.x * ESPESSURA_PAREDE) / 2, ALTURA_PAREDE / 2, meio.y + (fora.y * ESPESSURA_PAREDE) / 2);
@@ -686,8 +761,15 @@ interface Comandos {
   baixar: () => void;
 }
 
-export default function Vista3D({ evento, itens }: { evento: Evento; itens: Item[] }) {
+interface Props {
+  evento: Evento;
+  itens: Item[];
+  aoMudarPiso?: (piso: Piso) => void;
+}
+
+export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
+  const ultimaVista = useRef<{ chave: string; posicao: THREE.Vector3; alvo: THREE.Vector3 } | null>(null);
   const comandos = useRef<Comandos | null>(null);
   const [semSuporte, setSemSuporte] = useState(false);
   const [camera, setCamera] = useState<Camera | null>('geral');
@@ -760,22 +842,42 @@ export default function Vista3D({ evento, itens }: { evento: Evento; itens: Item
       palco: modelo.palco,
     };
     setDisponiveis(CAMERAS.map((c) => c.id).filter((c) => posicoes[c]));
-    cam.position.copy(posicoes.geral!.posicao);
-    controles.target.copy(posicoes.geral!.alvo);
+    // Quando a cena é refeita (troca de piso, um móvel mudou), a câmera fica onde estava.
+    const chave = `${b.x0},${b.y0},${b.x1},${b.y1}`;
+    const anterior = ultimaVista.current?.chave === chave ? ultimaVista.current : null;
+    cam.position.copy(anterior?.posicao ?? posicoes.geral!.posicao);
+    controles.target.copy(anterior?.alvo ?? posicoes.geral!.alvo);
 
-    /** Esconde as paredes que ficam entre a câmera e o salão. */
-    const ajustarParedes = () => {
-      const deCima = cam.position.y > ALTURA_PAREDE * 3 && cam.position.clone().sub(controles.target).normalize().y > 0.92;
+    /**
+     * Esconde aos poucos as paredes entre a câmera e o salão. Tem uma folga de
+     * meio metro pra parede não ficar piscando quando a câmera passa bem no limite.
+     * Devolve true enquanto alguma parede ainda está mudando.
+     */
+    const escondidas = new Set<THREE.Mesh>();
+    const ajustarParedes = (): boolean => {
+      let mudando = false;
       for (const p of modelo.paredes) {
-        const naFrente = cam.position.clone().sub(p.meio).setY(0).dot(p.paraFora) > 0;
-        const mat = p.malha.material as THREE.MeshStandardMaterial;
-        const opacidade = naFrente && !deCima ? OPACIDADE_ESCONDIDA : 1;
-        if (mat.opacity !== opacidade) {
-          mat.opacity = opacidade;
-          mat.depthWrite = opacidade === 1;
-          p.malha.castShadow = opacidade === 1;
+        const lado = cam.position.clone().sub(p.meio).setY(0).dot(p.paraFora);
+        if (escondidas.has(p.malha) ? lado < -0.5 : lado > 0.5) {
+          if (escondidas.has(p.malha)) escondidas.delete(p.malha);
+          else escondidas.add(p.malha);
         }
+        const alvo = escondidas.has(p.malha) ? OPACIDADE_ESCONDIDA : 1;
+        const mat = p.malha.material as THREE.MeshStandardMaterial;
+        if (mat.opacity === alvo) continue;
+        const nova = Math.abs(alvo - mat.opacity) < 0.02 ? alvo : mat.opacity + (alvo - mat.opacity) * 0.25;
+        // Só fica transparente enquanto não está inteira: parede opaca não atrapalha o vidro e as luzes.
+        const transparente = nova < 1;
+        if (mat.transparent !== transparente) {
+          mat.transparent = transparente;
+          mat.needsUpdate = true;
+        }
+        mat.opacity = nova;
+        mat.depthWrite = !transparente;
+        p.malha.castShadow = !transparente;
+        if (nova !== alvo) mudando = true;
       }
+      return mudando;
     };
 
     // Só desenha quando algo muda, pra não gastar bateria à toa.
@@ -791,9 +893,9 @@ export default function Vista3D({ evento, itens }: { evento: Evento; itens: Item
         if (t >= 1) animacao = null;
       }
       const mexeu = controles.update();
-      ajustarParedes();
+      const paredesMudando = ajustarParedes();
       desenhista.render(cena, cam);
-      if (mexeu || animacao) pedir();
+      if (mexeu || animacao || paredesMudando) pedir();
     };
     const pedir = () => {
       if (!pedido) pedido = requestAnimationFrame(quadro);
@@ -835,6 +937,7 @@ export default function Vista3D({ evento, itens }: { evento: Evento; itens: Item
     observador.observe(alvo);
 
     return () => {
+      ultimaVista.current = { chave, posicao: cam.position.clone(), alvo: controles.target.clone() };
       if (pedido) cancelAnimationFrame(pedido);
       comandos.current = null;
       observador.disconnect();
@@ -872,6 +975,18 @@ export default function Vista3D({ evento, itens }: { evento: Evento; itens: Item
         <button type="button" aria-pressed={numeros} onClick={() => setNumeros((n) => !n)}>
           Nomes
         </button>
+        {aoMudarPiso && (
+          <label className="vista3d-piso">
+            <span>Piso</span>
+            <select value={evento.sala.piso} onChange={(e) => aoMudarPiso(e.target.value as Piso)}>
+              {PISOS.map((p) => (
+                <option key={p} value={p}>
+                  {NOMES_DOS_PISOS[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" className="so-icone" aria-label="Baixar imagem do 3D" title="Baixar imagem do 3D" onClick={() => comandos.current?.baixar()}>
           <Icone nome="baixar" />
         </button>

@@ -27,6 +27,9 @@ export const cantoSchema = z.object({
   curva: z.number().finite().min(-50).max(50).default(0),
 });
 
+/** Acabamento do piso, usado no 3D. */
+export const PISOS = ['madeira_clara', 'madeira_escura', 'porcelanato', 'marmore', 'carpete', 'concreto', 'granito'] as const;
+
 /** Imagem da planta baixa, embaixo do salão. Posição e tamanho em metros. */
 export const fundoSchema = z.object({
   imagem: z
@@ -39,6 +42,21 @@ export const fundoSchema = z.object({
   altura: z.number().finite().positive().max(1000),
   opacidade: z.number().min(0.05).max(1).default(0.55),
   visivel: z.boolean().default(true),
+});
+
+/**
+ * Setor do evento: um retângulo com nome e cor desenhado por cima da planta
+ * (pista geral, VIP, camarotes...). Só organiza o mapa; não entra no 3D nem
+ * nas contas de distância. x e y são o centro.
+ */
+export const setorSchema = z.object({
+  id: texto(60).min(1),
+  nome: texto(60),
+  cor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  x: metros,
+  y: metros,
+  largura: z.number().finite().positive().max(300),
+  profundidade: z.number().finite().positive().max(300),
 });
 
 export const portaSchema = z.object({
@@ -140,9 +158,11 @@ export const eventoSchema = z
       lotacao: z.number().int().min(0).max(20000).default(0),
       /** Planta baixa importada, pra desenhar por cima. */
       planta: fundoSchema.nullable().default(null),
+      piso: z.enum(PISOS).default('madeira_clara'),
     }),
     portas: z.array(portaSchema).max(20),
     fixos: z.array(fixoSchema).max(60),
+    setores: z.array(setorSchema).max(30).default([]),
     moveis: z.array(movelSchema).min(1).max(40),
     regras: regrasSchema,
     /**
@@ -249,6 +269,8 @@ export const layoutSchema = z.object({
 export type Canto = z.infer<typeof cantoSchema>;
 export type Porta = z.infer<typeof portaSchema>;
 export type Fundo = z.infer<typeof fundoSchema>;
+export type Setor = z.infer<typeof setorSchema>;
+export type Piso = (typeof PISOS)[number];
 export type Fixo = z.infer<typeof fixoSchema>;
 export type Movel = z.infer<typeof movelSchema>;
 export type Evento = z.infer<typeof eventoSchema>;
