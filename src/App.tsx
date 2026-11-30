@@ -58,7 +58,26 @@ export function App() {
   const cancelar = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    buscarModelos().then(setModelos, () => setFalha('Sem conexão com o servidor. Dá pra editar, mas não pra gerar layouts.'));
+    // A tela pode abrir um instante antes do servidor terminar de subir. Tenta de novo por uns segundos.
+    let parar = false;
+    const tentar = (restam: number) => {
+      buscarModelos().then(
+        (lista) => {
+          if (parar) return;
+          setModelos(lista);
+          setFalha((f) => (f.startsWith('Sem conexão') ? '' : f));
+        },
+        () => {
+          if (parar) return;
+          if (restam > 0) setTimeout(() => tentar(restam - 1), 1500);
+          else setFalha('Sem conexão com o servidor. Dá pra editar, mas não pra gerar layouts.');
+        },
+      );
+    };
+    tentar(8);
+    return () => {
+      parar = true;
+    };
   }, []);
   useEffect(() => () => cancelar.current?.abort(), []);
 
