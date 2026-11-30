@@ -72,10 +72,12 @@ describe('folha de montagem', () => {
         }),
       ).flat();
     for (const rotacao of [0, 90]) {
-      expect(montarFileiras(cadeiras(rotacao))).toEqual([
+      expect(montarFileiras(cadeiras(rotacao))).toMatchObject([
         { nome: 'Fileira 1', cadeiras: 6, blocos: [3, 3] },
         { nome: 'Fileira 2', cadeiras: 6, blocos: [3, 3] },
       ]);
+      const { primeira } = montarFileiras(cadeiras(rotacao))[0]!;
+      expect(Math.hypot(primeira.x, primeira.y)).toBeCloseTo(0);
     }
   });
 

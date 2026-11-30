@@ -242,14 +242,16 @@
   }
  },
  "explicacao": {
-  "resumo": "Palco na parede de cima, mesas redondas em frente pra todos verem, e buffet na parte menor perto da cozinha.",
+  "resumo": "Palco no fundo do salão principal, com as mesas redondas de frente pra ele e o buffet na parte menor, perto da cozinha.",
   "decisoes": [
-   "O palco fica na parede comprida de cima, longe da entrada principal, pra que quem chega atrasado não cruze a frente do público.",
-   "As mesas ficam de frente pro palco, ocupando a maior parte do salão, com a parte de trás mais afastada da visão do palco.",
-   "O buffet vai na faixa menor ao lado da cozinha, longe do palco, e não bloqueia a porta de serviço.",
-   "Há uma faixa livre junto à entrada principal e entre as mesas e o buffet, pra que a equipe de serviço chegue a todas as mesas."
+   "O palco fica na parede comprida do fundo, longe da entrada principal, então quem chega atrasado não cruza a frente do evento.",
+   "As mesas ficam em um só grande bloco de frente pro palco, com boa visão para a maioria das pessoas.",
+   "O buffet fica encostado na parede da cozinha, na parte menor do salão, para a equipe servir sem atravessar o público.",
+   "As faixas livres ao lado da entrada principal e da cozinha garantem circulação para quem serve e para quem chega."
   ],
-  "avisos": []
+  "avisos": [
+   "Confira se todas as mesas cabem no salão principal. Se faltar espaço, a parte menor perto da cozinha pode receber mesas extras."
+  ]
  },
  "itens": [
   {
@@ -257,7 +259,7 @@
    "rotulo": "Palco",
    "grupo": "",
    "movelId": "palco",
-   "x": 7.5,
+   "x": 6,
    "y": 1,
    "rotacao": 0,
    "lado": "nenhum",
@@ -277,123 +279,111 @@
    "travado": false
   },
   {
-   "id": "item-102",
+   "id": "item-92",
    "rotulo": "M2",
-   "grupo": "Mesas do jantar",
+   "grupo": "Salão principal",
    "movelId": "redonda",
-   "x": 6.2,
-   "y": 5.1,
+   "x": 12.5,
+   "y": 4.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
+   "travado": false
+  },
+  {
+   "id": "item-93",
+   "rotulo": "M1",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 2.3,
+   "y": 4.5,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 10,
+   "travado": false
+  },
+  {
+   "id": "item-94",
+   "rotulo": "M3",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 15.9,
+   "y": 4.5,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 10,
+   "travado": false
+  },
+  {
+   "id": "item-100",
+   "rotulo": "M6",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 9.1,
+   "y": 11.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 10,
+   "travado": false
+  },
+  {
+   "id": "item-101",
+   "rotulo": "M5",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 5.7,
+   "y": 11.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 10,
+   "travado": false
+  },
+  {
+   "id": "item-102",
+   "rotulo": "M7",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 12.5,
+   "y": 11.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 10,
    "travado": false
   },
   {
    "id": "item-103",
-   "rotulo": "M3",
-   "grupo": "Mesas do jantar",
-   "movelId": "redonda",
-   "x": 9.6,
-   "y": 5.1,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-104",
-   "rotulo": "M1",
-   "grupo": "Mesas do jantar",
-   "movelId": "redonda",
-   "x": 2.8,
-   "y": 5.1,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-105",
    "rotulo": "M4",
-   "grupo": "Mesas do jantar",
+   "grupo": "Salão principal",
    "movelId": "redonda",
-   "x": 13,
-   "y": 5.1,
+   "x": 2.3,
+   "y": 11.3,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
-   "id": "item-106",
-   "rotulo": "M6",
-   "grupo": "Mesas do jantar",
-   "movelId": "redonda",
-   "x": 6.2,
-   "y": 8.5,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-107",
-   "rotulo": "M7",
-   "grupo": "Mesas do jantar",
-   "movelId": "redonda",
-   "x": 9.6,
-   "y": 8.5,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-108",
-   "rotulo": "M5",
-   "grupo": "Mesas do jantar",
-   "movelId": "redonda",
-   "x": 2.8,
-   "y": 8.5,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-109",
+   "id": "extra-1-900-475",
    "rotulo": "M8",
-   "grupo": "Mesas do jantar",
+   "grupo": "",
    "movelId": "redonda",
-   "x": 13,
-   "y": 8.5,
+   "x": 9,
+   "y": 4.75,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   },
   {
-   "id": "item-110",
+   "id": "extra-2-1925-550",
    "rotulo": "M9",
-   "grupo": "Mesas do jantar",
+   "grupo": "",
    "movelId": "redonda",
-   "x": 6.2,
-   "y": 11.9,
+   "x": 19.25,
+   "y": 5.5,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 9,
-   "travado": false
-  },
-  {
-   "id": "item-111",
-   "rotulo": "M10",
-   "grupo": "Mesas do jantar",
-   "movelId": "redonda",
-   "x": 9.6,
-   "y": 11.9,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 9,
+   "cadeiras": 10,
    "travado": false
   }
  ]

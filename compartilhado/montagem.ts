@@ -38,6 +38,8 @@ export interface Fileira {
   cadeiras: number;
   /** Quantas há em cada bloco, separados por corredor. */
   blocos: number[];
+  /** A cadeira da ponta esquerda, pra quem olha pra frente. É por ela que a equipe começa. */
+  primeira: Ponto;
 }
 
 /** Junta as cadeiras soltas em fileiras, da frente pro fundo. */
@@ -50,8 +52,8 @@ export function montarFileiras(cadeiras: Item[]): Fileira[] {
   const fileiras: Omit<Fileira, 'nome'>[] = [];
   for (const [direcao, grupo] of porDirecao) {
     // Desvira a sala, pra todo mundo olhar pra cima e as fileiras ficarem na horizontal.
-    const locais = grupo.map((c) => girar(c, -direcao)).sort((a, b) => a.y - b.y);
-    const linhas: Ponto[][] = [];
+    const locais = grupo.map((c) => ({ ...girar(c, -direcao), cadeira: { x: c.x, y: c.y } })).sort((a, b) => a.y - b.y);
+    const linhas: (typeof locais)[] = [];
     for (const p of locais) {
       const ultima = linhas.at(-1);
       if (ultima && Math.abs(ultima[0]!.y - p.y) < 0.3) ultima.push(p);
@@ -64,7 +66,7 @@ export function montarFileiras(cadeiras: Item[]): Fileira[] {
         if (i === 0 || p.x - linha[i - 1]!.x > 0.9) blocos.push(1);
         else blocos[blocos.length - 1]!++;
       });
-      fileiras.push({ cadeiras: linha.length, blocos });
+      fileiras.push({ cadeiras: linha.length, blocos, primeira: linha[0]!.cadeira });
     }
   }
   return fileiras.map((f, i) => ({ ...f, nome: `Fileira ${i + 1}` }));
@@ -84,7 +86,7 @@ export interface FolhaDeMontagem {
   mesas: ItemDaFolha[];
   /** Ex.: 8 mesas com 9 cadeiras. */
   resumoDasMesas: { mesas: number; cadeiras: number; nome: string }[];
-  fileiras: Fileira[];
+  fileiras: (Fileira & { distancias: DistanciaAteParede[] })[];
   totalCadeiras: number;
 }
 
@@ -119,12 +121,16 @@ export function montarFolha(evento: Evento, itens: Item[]): FolhaDeMontagem {
     estruturas: linhas.filter((l) => l.movel.categoria === 'estrutura'),
     mesas,
     resumoDasMesas: [...resumo.values()].sort((a, b) => b.mesas - a.mesas),
-    fileiras: montarFileiras(linhas.filter((l) => l.movel.categoria === 'cadeira').map((l) => l.item)),
+    fileiras: montarFileiras(linhas.filter((l) => l.movel.categoria === 'cadeira').map((l) => l.item)).map((f) => ({
+      ...f,
+      distancias: distanciasAteParedes(f.primeira, evento.sala.pontos),
+    })),
     totalCadeiras,
   };
 }
 
-export const emMetros = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+/** O espaço especial não deixa o número e o "m" ficarem em linhas diferentes. */
+export const emMetros = (v: number) => `${v.toFixed(2).replace('.', ',')}\u00a0m`;
 
 export function textoDasDistancias(distancias: DistanciaAteParede[]): string {
   return distancias.map((d) => `${emMetros(d.metros)} da parede ${d.parede}`).join(' e ');

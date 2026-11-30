@@ -135,6 +135,28 @@ describe('montador', () => {
     expect(erros(e, montar(planoDeUmaArea(e, {}), e))).toEqual([]);
   });
 
+  it('no saguão com portas nas duas pontas, não deixa mesa perdida', () => {
+    const e = evento('funil', 'banquete', 90, { l: 15, p: 14, d: 3, l2: 6, p2: 7 });
+    e.portas = [
+      { id: 'a', nome: 'Entrada', parede: 7, posicao: 7, largura: 1.8, livre: 1.2 },
+      { id: 'b', nome: 'Cozinha', parede: 3, posicao: 3.5, largura: 1, livre: 1.2 },
+    ];
+    const itens = montar(planoDeUmaArea(e, { x0: 1, y0: 4, x1: 15, y1: 13, cadeiras: 9 }, 'palco'), e);
+    expect(erros(e, itens)).toEqual([]);
+    const mesas = itens.filter((i) => i.movelId === 'redonda');
+    for (const m of mesas) {
+      const vizinha = Math.min(...mesas.filter((n) => n !== m).map((n) => Math.hypot(n.x - m.x, n.y - m.y)));
+      expect(vizinha).toBeLessThan(5.5);
+    }
+  });
+
+  it('usa as cadeiras que cabem antes de criar mais mesas', () => {
+    const e = evento('retangular', 'banquete', 60, { l: 12, p: 9 });
+    const itens = montar(planoDeUmaArea(e, { cadeiras: 8 }), e);
+    expect(conferir(e, itens)).toMatchObject({ ok: true, lugares: 60 });
+    expect(itens).toHaveLength(6);
+  });
+
   it('coloca a estrutura obrigatória que o plano esqueceu', () => {
     const e = evento('retangular', 'banquete', 20);
     e.moveis.find((m) => m.id === 'buffet')!.obrigatorio = 2;

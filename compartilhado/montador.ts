@@ -13,8 +13,25 @@ const MAX_ITENS = 2500;
 
 type Vaga = Pick<Item, 'x' | 'y' | 'rotacao' | 'lado'>;
 
-/** Transforma as decisões do plano em móveis posicionados. */
+/** Jeitos de passar o corredor entre as portas. */
+const CORREDORES = [
+  { naArea: 3, naBeirada: 1 }, // curto, desviando um pouco das áreas
+  { naArea: 12, naBeirada: 1 }, // por fora das áreas, mesmo que fique mais longo
+  { naArea: 3, naBeirada: 0.4 }, // acompanhando as paredes
+];
+type Corredor = (typeof CORREDORES)[number];
+
+/**
+ * Transforma as decisões do plano em móveis posicionados. Testa alguns
+ * corredores e fica com o layout mais completo e organizado.
+ */
 export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Item[] {
+  const opcoes = evento.portas.length > 1 ? CORREDORES : CORREDORES.slice(0, 1);
+  const prontas = opcoes.map((corredor) => montarCom(corredor, plano, evento, travados));
+  return prontas.reduce((melhor, atual) => (atual.nota < melhor.nota ? atual : melhor)).itens;
+}
+
+function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: Item[]): { itens: Item[]; nota: number } {
   const cena = new Cena(evento, travados);
   const criar = criador(travados);
 
@@ -28,17 +45,21 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
 
   const filas = cena.colocados.filter((c) => c.movel.papel === 'comida').map((c) => faixaDaFila(c, 1));
   const planejadas = juntarAreasPequenas(plano.areas);
-  cena.reservas = [...filas, ...reservarCorredores(cena, planejadas)];
+  cena.reservas = [...filas, ...reservarCorredores(cena, planejadas, corredor)];
   const areas = planejadas
     .map((area) => ({ area, movel: cena.movel(area.movelId) }))
     .filter((a): a is { area: AreaPlanejada; movel: Movel } => a.movel !== undefined);
   const prontas = areas.map(({ area, movel }) => ({ area, movel, itens: preencher(area, movel, area.lugares, cena, criar) }));
 
-  // Se faltou lugar, abre um pouco mais cada área até completar.
-  const faltam = () => evento.lugaresSentados - contarLugares(cena);
+  // Se faltou lugar, primeiro conta com as cadeiras que ainda cabem nas mesas.
+  // Se não bastar, abre um pouco mais cada área até completar.
+  const faltam = () => evento.lugaresSentados - contarCapacidade(cena);
   for (const pronta of prontas) {
-    if (faltam() <= 0 || !temLugar(pronta.movel)) continue;
-    const meta = contarLugaresDe(pronta.itens, pronta.movel) + faltam();
+    // No U e nas fileiras, a forma precisa sair completa, então cadeira a mais por mesa não conta.
+    const separadas = ['mesas', 'circulo'].includes(pronta.area.arranjo);
+    const faltando = () => (separadas ? faltam() : evento.lugaresSentados - contarLugares(cena));
+    if (faltando() <= 0 || !temLugar(pronta.movel)) continue;
+    const meta = contarLugaresDe(pronta.itens, pronta.movel) + evento.lugaresSentados - contarLugares(cena);
     for (const abertura of [0.5, 1, 2, 4, 100]) {
       pronta.itens.forEach((i) => cena.tirar(i));
       const maior = abrirArea(pronta.area, abertura, cena);
@@ -46,7 +67,7 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
       const novos = preencher(maior, pronta.movel, meta, cena, criar, abertura < 100);
       if (contarLugaresDe(novos, pronta.movel) > contarLugaresDe(pronta.itens, pronta.movel)) {
         pronta.itens = novos;
-        if (faltam() <= 0) break;
+        if (faltando() <= 0) break;
       } else {
         novos.forEach((i) => cena.tirar(i));
         pronta.itens.forEach((i) => cena.colocar(i));
@@ -54,7 +75,17 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
     }
   }
   colocarQueFaltam(cena, criar);
-  return numerar(equilibrarLugares(cena.colocados.map((c) => c.item), evento), evento);
+
+  const obrigatorios = evento.moveis.reduce((s, m) => s + Math.max(0, m.obrigatorio - cena.usados(m.id)), 0);
+  const bagunca = prontas.reduce((s, { area, itens }) => {
+    const quadro = enquadrar(area, cena);
+    if (area.arranjo === 'circulo') return s + desvio(itens, quadro, cena);
+    return s + (area.arranjo === 'mesas' ? desordem(itens, quadro) : 0);
+  }, 0);
+  return {
+    itens: numerar(equilibrarLugares(cena.colocados.map((c) => c.item), evento), evento),
+    nota: Math.max(0, faltam()) * 1000 + obrigatorios * 1000 + bagunca,
+  };
 }
 
 /** Coloca as estruturas obrigatórias que faltam, tentando uma parede por vez. */
@@ -106,6 +137,14 @@ const temLugar = (movel: Movel) => movel.categoria === 'cadeira' || movel.lugare
 const contarLugaresDe = (itens: Item[], movel: Movel) => itens.reduce((s, i) => s + lugaresDoItem(i, movel).length, 0);
 const contarLugares = (cena: Cena) => cena.colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
 
+/** Os lugares que dá pra ter sem colocar mais nenhum móvel. */
+function contarCapacidade(cena: Cena): number {
+  return cena.colocados.reduce((s, { item, movel }) => {
+    const ajustavel = ehMesa(movel) && !item.travado && item.cadeiras > 0 && item.lado !== 'nenhum';
+    return s + (ajustavel ? maximoDeCadeiras(item, movel) : lugaresDoItem(item, movel).length);
+  }, 0);
+}
+
 function colocarEstrutura(e: EstruturaPlanejada, cena: Cena, criar: Criar): boolean {
   const movel = cena.movel(e.movelId);
   if (!movel || movel.categoria !== 'estrutura' || cena.usados(movel.id) >= movel.estoque) return false;
@@ -153,7 +192,7 @@ function vagaDaEstrutura(e: EstruturaPlanejada, movel: Movel, cena: Cena): Omit<
 const arredondar = (v: number) => Math.round(v * 100) / 100;
 
 /** Separa um corredor entre as portas, de preferência por fora das áreas. */
-function reservarCorredores(cena: Cena, areas: AreaPlanejada[]): Forma[] {
+function reservarCorredores(cena: Cena, areas: AreaPlanejada[], corredor: Corredor): Forma[] {
   const primeira = cena.portas[0];
   if (!primeira || cena.portas.length < 2) return [];
   const largura = cena.evento.regras.corredorPrincipal;
@@ -164,12 +203,16 @@ function reservarCorredores(cena: Cena, areas: AreaPlanejada[]): Forma[] {
     false,
   );
   const naArea = (p: Ponto) => areas.some((a) => p.x > a.x0 && p.x < a.x1 && p.y > a.y0 && p.y < a.y1);
+  const beirada = largura / 2 + 1;
+  const custo = (p: Ponto) =>
+    (naArea(p) ? corredor.naArea : 1) *
+    (corredor.naBeirada < 1 && quantoSaiDaSala({ pontos: [p], raio: beirada }, cena.sala) > 0 ? corredor.naBeirada : 1);
   const naFrente = (p: (typeof cena.portas)[number]): Ponto => {
     const d = Math.max(p.porta.livre / 2, largura / 2 + 0.1);
     return { x: p.centro.x + p.paraDentro.x * d, y: p.centro.y + p.paraDentro.y * d };
   };
   return cena.portas.slice(1).flatMap((porta) => {
-    const rota = mapa.rota(livre, naFrente(primeira), naFrente(porta), (p) => (naArea(p) ? 3 : 1));
+    const rota = mapa.rota(livre, naFrente(primeira), naFrente(porta), custo);
     return rota ? trechosRetos(rota, largura + 0.1) : [];
   });
 }

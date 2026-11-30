@@ -2,7 +2,7 @@ import type Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { dataPorExtenso, montarFolha, textoDaMontagem, textoDasDistancias, type ItemDaFolha } from '../../compartilhado/montagem.ts';
 import type { Evento, Item } from '../../compartilhado/tipos.ts';
-import { exportarImagem } from '../exportar.ts';
+import { copiarTexto, exportarImagem } from '../exportar.ts';
 import { Icone } from '../icones.tsx';
 import { Planta } from './Planta.tsx';
 
@@ -70,9 +70,9 @@ export function Montagem({ id, evento, itens, erros }: Props) {
     {
       titulo: 'Monte as fileiras',
       linhas: folha.fileiras.map((f) => ({
-        id: `${f.nome}|${f.blocos.join('+')}`,
+        id: `${f.nome}|${f.blocos.join('+')}|${f.primeira.x.toFixed(2)}|${f.primeira.y.toFixed(2)}`,
         nome: `${f.nome} · ${f.cadeiras} cadeiras`,
-        detalhe: f.blocos.length > 1 ? `Blocos de ${f.blocos.join(' + ')}, com corredor entre eles` : 'Um bloco só',
+        detalhe: `${f.blocos.length > 1 ? `Blocos de ${f.blocos.join(' + ')}, com corredor entre eles` : 'Um bloco só'}. 1ª cadeira da esquerda: centro a ${textoDasDistancias(f.distancias)}`,
       })),
     },
     {
@@ -80,7 +80,7 @@ export function Montagem({ id, evento, itens, erros }: Props) {
       linhas: [
         { id: 'portas', nome: 'Portas e corredores livres', detalhe: 'Nada pode ficar na frente das portas' },
         { id: `cadeiras|${folha.totalCadeiras}`, nome: `${folha.totalCadeiras} cadeiras no total`, detalhe: 'Conte antes de terminar' },
-        { id: 'alinhado', nome: 'Mesas alinhadas e firmes', detalhe: 'Veja se nenhuma está balançando' },
+        { id: 'alinhado', nome: 'Móveis alinhados e firmes', detalhe: 'Veja se nada está balançando' },
       ],
     },
   ].filter((g) => g.linhas.length > 0);
@@ -90,12 +90,7 @@ export function Montagem({ id, evento, itens, erros }: Props) {
   const marcar = (x: string) => setFeitos((f) => (f.includes(x) ? f.filter((y) => y !== x) : [...f, x]));
 
   const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(textoDaMontagem(evento, itens, erros));
-      setCopiado('sim');
-    } catch {
-      setCopiado('falhou');
-    }
+    setCopiado((await copiarTexto(textoDaMontagem(evento, itens, erros))) ? 'sim' : 'falhou');
   };
 
   return (

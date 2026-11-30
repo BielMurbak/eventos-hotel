@@ -214,12 +214,11 @@
   }
  },
  "explicacao": {
-  "resumo": "Reunião em formato de U, com a abertura virada para o telão montado na parede do fundo, longe da entrada.",
+  "resumo": "Telão na parede do fundo do salão, com as mesas em U voltadas para ele, deixando a entrada livre.",
   "decisoes": [
-   "O telão fica na parede comprida do fundo, sem porta, o que deixa todos olhando na mesma direção.",
-   "O U fica centralizado em frente ao telão, com a abertura voltada para ele, para que a equipe veja a apresentação sem atrapalhar quem está sentado.",
-   "A entrada fica do outro lado do salão, então quem chega atrasado não cruza a frente da apresentação.",
-   "Há espaço livre atrás das cadeiras, para circular sem pedir licença durante a reunião."
+   "O telão fica na parede comprida mais afastada da porta, para quem chega não passar na frente da apresentação.",
+   "As mesas formam um U centralizado em frente ao telão, com a abertura virada para a tela, para todos verem e se olharem.",
+   "A área fica recuada da parede do telão e da porta de entrada, deixando faixas livres para a equipe circular."
   ],
   "avisos": []
  },
@@ -239,7 +238,7 @@
   {
    "id": "item-2",
    "rotulo": "M5",
-   "grupo": "Reunião em U",
+   "grupo": "Diretoria em U",
    "movelId": "retangular",
    "x": 4.1,
    "y": 6.55,
@@ -251,7 +250,7 @@
   {
    "id": "item-3",
    "rotulo": "M6",
-   "grupo": "Reunião em U",
+   "grupo": "Diretoria em U",
    "movelId": "retangular",
    "x": 5.9,
    "y": 6.55,
@@ -263,7 +262,7 @@
   {
    "id": "item-4",
    "rotulo": "M3",
-   "grupo": "Reunião em U",
+   "grupo": "Diretoria em U",
    "movelId": "retangular",
    "x": 3.5,
    "y": 5.35,
@@ -275,7 +274,7 @@
   {
    "id": "item-5",
    "rotulo": "M4",
-   "grupo": "Reunião em U",
+   "grupo": "Diretoria em U",
    "movelId": "retangular",
    "x": 6.5,
    "y": 5.35,
@@ -287,7 +286,7 @@
   {
    "id": "item-6",
    "rotulo": "M1",
-   "grupo": "Reunião em U",
+   "grupo": "Diretoria em U",
    "movelId": "retangular",
    "x": 3.5,
    "y": 3.55,
@@ -299,7 +298,7 @@
   {
    "id": "item-7",
    "rotulo": "M2",
-   "grupo": "Reunião em U",
+   "grupo": "Diretoria em U",
    "movelId": "retangular",
    "x": 6.5,
    "y": 3.55,

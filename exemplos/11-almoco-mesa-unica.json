@@ -214,13 +214,16 @@
   }
  },
  "explicacao": {
-  "resumo": "Uma mesa comprida e central, com o telão na ponta dela, para o almoço ser confortável e fácil de conversar.",
+  "resumo": "Uma mesa comprida e central, com o telão na ponta, para todos conversarem olhando para a mesma direção.",
   "decisoes": [
-   "O telão fica na parede da esquerda, no meio, como ponto de atenção no fim da mesa.",
-   "A mesa vai no centro do salão, longe da entrada, então quem chega não passa por ela.",
-   "Sobra espaço dos dois lados da mesa para a equipe servir sem atrapalhar os convidados."
+   "O telão fica na parede da esquerda, em uma das pontas da mesa, para que a apresentação seja vista sem virar as cadeiras.",
+   "A mesa única fica no meio do salão, longe da entrada, para que quem chega atrasado não passe na frente dos convidados.",
+   "Há espaço livre dos dois lados da mesa para a equipe servir com conforto.",
+   "A área fica afastada da porta de entrada, o que mantém a circulação livre."
   ],
-  "avisos": []
+  "avisos": [
+   "Com 18 pessoas numa mesa só, a equipe deve conferir se todos conseguem conversar bem; se houver muito barulho, a mesa pode ser dividida em duas."
+  ]
  },
  "itens": [
   {
@@ -238,11 +241,11 @@
   {
    "id": "item-2",
    "rotulo": "M2",
-   "grupo": "Mesa do almoço",
+   "grupo": "Mesa única do almoço",
    "movelId": "retangular",
-   "x": 6.5,
-   "y": 3.95,
-   "rotacao": 0,
+   "x": 6,
+   "y": 3.7,
+   "rotacao": 360,
    "lado": "cima",
    "cadeiras": 3,
    "travado": false
@@ -250,11 +253,11 @@
   {
    "id": "item-3",
    "rotulo": "M5",
-   "grupo": "Mesa do almoço",
+   "grupo": "Mesa única do almoço",
    "movelId": "retangular",
-   "x": 6.5,
-   "y": 4.55,
-   "rotacao": 0,
+   "x": 6,
+   "y": 4.3,
+   "rotacao": 360,
    "lado": "baixo",
    "cadeiras": 3,
    "travado": false
@@ -262,11 +265,11 @@
   {
    "id": "item-4",
    "rotulo": "M1",
-   "grupo": "Mesa do almoço",
+   "grupo": "Mesa única do almoço",
    "movelId": "retangular",
-   "x": 4.7,
-   "y": 3.95,
-   "rotacao": 0,
+   "x": 4.2,
+   "y": 3.7,
+   "rotacao": 360,
    "lado": "cima",
    "cadeiras": 3,
    "travado": false
@@ -274,11 +277,11 @@
   {
    "id": "item-5",
    "rotulo": "M4",
-   "grupo": "Mesa do almoço",
+   "grupo": "Mesa única do almoço",
    "movelId": "retangular",
-   "x": 4.7,
-   "y": 4.55,
-   "rotacao": 0,
+   "x": 4.2,
+   "y": 4.3,
+   "rotacao": 360,
    "lado": "baixo",
    "cadeiras": 3,
    "travado": false
@@ -286,11 +289,11 @@
   {
    "id": "item-6",
    "rotulo": "M3",
-   "grupo": "Mesa do almoço",
+   "grupo": "Mesa única do almoço",
    "movelId": "retangular",
-   "x": 8.3,
-   "y": 3.95,
-   "rotacao": 0,
+   "x": 7.8,
+   "y": 3.7,
+   "rotacao": 360,
    "lado": "cima",
    "cadeiras": 3,
    "travado": false
@@ -298,11 +301,11 @@
   {
    "id": "item-7",
    "rotulo": "M6",
-   "grupo": "Mesa do almoço",
+   "grupo": "Mesa única do almoço",
    "movelId": "retangular",
-   "x": 8.3,
-   "y": 4.55,
-   "rotacao": 0,
+   "x": 7.8,
+   "y": 4.3,
+   "rotacao": 360,
    "lado": "baixo",
    "cadeiras": 3,
    "travado": false

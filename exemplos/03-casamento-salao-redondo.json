@@ -13,24 +13,24 @@
    "nome": "Salão redondo",
    "pontos": [
     {
-     "x": 9,
-     "y": 0,
-     "curva": 2.636038969321072
+     "x": 2.6360389693210715,
+     "y": 2.6360389693210715,
+     "curva": 2.6360389693210715
     },
     {
-     "x": 18,
-     "y": 9,
-     "curva": 2.636038969321072
+     "x": 15.36396103067893,
+     "y": 2.6360389693210715,
+     "curva": 2.6360389693210715
     },
     {
-     "x": 9,
-     "y": 18,
-     "curva": 2.636038969321072
+     "x": 15.36396103067893,
+     "y": 15.36396103067893,
+     "curva": 2.6360389693210715
     },
     {
-     "x": 0,
-     "y": 9,
-     "curva": 2.636038969321072
+     "x": 2.6360389693210715,
+     "y": 15.36396103067893,
+     "curva": 2.6360389693210715
     }
    ],
    "lotacao": 0
@@ -222,16 +222,15 @@
   }
  },
  "explicacao": {
-  "resumo": "Festa em salão redondo, com os noivos em destaque na parede sem porta e a pista logo à frente, e as mesas redondas em volta.",
+  "resumo": "Mesa dos noivos no centro da parede lateral sem porta, com a pista à frente e as mesas redondas dispostas em anéis ao redor.",
   "decisoes": [
-   "A mesa dos noivos fica numa parede sem porta, no meio, de onde quem entra já a vê de frente.",
-   "A pista de dança fica logo na frente da mesa dos noivos, no centro da festa.",
-   "As mesas redondas formam um anel em volta da pista, com o meio livre para a dança e as fotos.",
-   "O buffet fica perto da porta da cozinha e longe da pista, para o serviço não atrapalhar a festa.",
-   "A mesa do bolo fica na mesma parede dos noivos, num ponto bom para fotos."
+   "A mesa dos noivos fica no meio de uma parede sem porta, visível para quem entra e destacada no salão.",
+   "A pista de dança fica logo à frente da mesa dos noivos, no centro das atenções.",
+   "As mesas redondas formam anéis em volta da pista, então todos têm boa visão do casal e da festa.",
+   "O buffet fica perto da cozinha, sem bloquear a passagem, e a mesa do bolo fica na mesma parede dos noivos, num lugar bom para fotos."
   ],
   "avisos": [
-   "Confira se a circulação entre o buffet e as mesas da frente da cozinha fica livre no dia."
+   "Confira se o buffet não atrapalha a saída da cozinha no dia da festa."
   ]
  },
  "itens": [
@@ -240,9 +239,9 @@
    "rotulo": "Mesa principal",
    "grupo": "",
    "movelId": "noivos",
-   "x": 14.88,
-   "y": 14.88,
-   "rotacao": 135,
+   "x": 17.31,
+   "y": 9,
+   "rotacao": 90,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
@@ -252,9 +251,9 @@
    "rotulo": "Buffet",
    "grupo": "",
    "movelId": "buffet",
-   "x": 16.087213595499957,
-   "y": 4.790845213036123,
-   "rotacao": 54.38,
+   "x": 5.76,
+   "y": 1.18,
+   "rotacao": -22.5,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
@@ -264,9 +263,9 @@
    "rotulo": "Mesa do bolo",
    "grupo": "",
    "movelId": "bolo",
-   "x": 17.14,
-   "y": 11.65,
-   "rotacao": 106.87,
+   "x": 17.06,
+   "y": 11.89,
+   "rotacao": 110.63,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
@@ -276,107 +275,131 @@
    "rotulo": "Pista de dança",
    "grupo": "",
    "movelId": "pista",
-   "x": 13.39507575950825,
-   "y": 13.39507575950825,
-   "rotacao": 135,
+   "x": 15.209999999999999,
+   "y": 9,
+   "rotacao": 90,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
   },
   {
-   "id": "item-121",
-   "rotulo": "M7",
-   "grupo": "Mesas dos convidados",
-   "movelId": "redonda",
-   "x": 6.84,
-   "y": 15.66,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-128",
+   "id": "item-371",
    "rotulo": "M5",
-   "grupo": "Mesas dos convidados",
+   "grupo": "Convidados",
    "movelId": "redonda",
-   "x": 16,
+   "x": 2.45,
    "y": 9,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 8,
    "travado": false
   },
   {
-   "id": "item-131",
-   "rotulo": "M6",
-   "grupo": "Mesas dos convidados",
-   "movelId": "redonda",
-   "x": 7.21,
-   "y": 12.1,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-132",
-   "rotulo": "M3",
-   "grupo": "Mesas dos convidados",
-   "movelId": "redonda",
-   "x": 5.42,
-   "y": 9,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-133",
-   "rotulo": "M1",
-   "grupo": "Mesas dos convidados",
-   "movelId": "redonda",
-   "x": 7.21,
-   "y": 5.9,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-134",
-   "rotulo": "M2",
-   "grupo": "Mesas dos convidados",
-   "movelId": "redonda",
-   "x": 10.79,
-   "y": 5.9,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "item-135",
-   "rotulo": "M4",
-   "grupo": "Mesas dos convidados",
-   "movelId": "redonda",
-   "x": 12.58,
-   "y": 9,
-   "rotacao": 0,
-   "lado": "volta",
-   "cadeiras": 10,
-   "travado": false
-  },
-  {
-   "id": "extra-1-750-200",
+   "id": "item-372",
    "rotulo": "M8",
-   "grupo": "",
+   "grupo": "Convidados",
    "movelId": "redonda",
-   "x": 7.5,
-   "y": 2,
+   "x": 3.7,
+   "y": 12.85,
    "rotacao": 0,
    "lado": "volta",
-   "cadeiras": 10,
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-373",
+   "rotulo": "M2",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 3.7,
+   "y": 5.15,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-376",
+   "rotulo": "M10",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 11.02,
+   "y": 15.23,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-377",
+   "rotulo": "M1",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 11.02,
+   "y": 2.77,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-378",
+   "rotulo": "M9",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 14.3,
+   "y": 12.85,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-379",
+   "rotulo": "M3",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 14.3,
+   "y": 5.15,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-381",
+   "rotulo": "M7",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 6.47,
+   "y": 10.84,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-382",
+   "rotulo": "M4",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 6.47,
+   "y": 7.16,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-385",
+   "rotulo": "M6",
+   "grupo": "Convidados",
+   "movelId": "redonda",
+   "x": 12.13,
+   "y": 9,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
    "travado": false
   }
  ]

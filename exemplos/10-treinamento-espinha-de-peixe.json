@@ -214,12 +214,12 @@
   }
  },
  "explicacao": {
-  "resumo": "Plateia em espinha de peixe voltada para o telão, na parede do fundo sem porta.",
+  "resumo": "Telão na parede do fundo do salão, com as mesas em espinha de peixe voltadas para ele e corredor central livre.",
   "decisoes": [
-   "O telão fica na parede sem porta, longe da entrada, para quem chega atrasado não passar na frente do público.",
-   "As mesas são inclinadas para o telão, com corredor central, o que facilita a visão de todos.",
-   "Com duas pessoas por mesa, a equipe fica mais perto e consegue conversar com facilidade durante o treinamento.",
-   "Sobra espaço livre ao redor da área, o que facilita a circulação de quem chega pela entrada."
+   "O telão fica na parede longa oposta à entrada, para que quem chega atrasado não passe na frente do público.",
+   "As mesas em espinha de peixe deixam todos de frente para o telão e ainda permitem conversa entre as duplas.",
+   "A área ocupa a parte central do salão, com espaço livre na lateral para a equipe circular e chegar a todas as mesas.",
+   "Duas pessoas por mesa mantêm bastante espaço para conversar sem sensação de aperto."
   ],
   "avisos": []
  },
@@ -239,7 +239,7 @@
   {
    "id": "item-10",
    "rotulo": "M3",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 6.53,
    "y": 3,
@@ -251,7 +251,7 @@
   {
    "id": "item-11",
    "rotulo": "M4",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 9.47,
    "y": 3,
@@ -263,7 +263,7 @@
   {
    "id": "item-12",
    "rotulo": "M1",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 4.79,
    "y": 2.53,
@@ -275,7 +275,7 @@
   {
    "id": "item-13",
    "rotulo": "M2",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 11.21,
    "y": 2.53,
@@ -287,7 +287,7 @@
   {
    "id": "item-14",
    "rotulo": "M7",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 6.53,
    "y": 4.76,
@@ -299,7 +299,7 @@
   {
    "id": "item-15",
    "rotulo": "M8",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 9.47,
    "y": 4.76,
@@ -311,7 +311,7 @@
   {
    "id": "item-16",
    "rotulo": "M5",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 4.79,
    "y": 4.29,
@@ -323,7 +323,7 @@
   {
    "id": "item-17",
    "rotulo": "M6",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 11.21,
    "y": 4.29,
@@ -335,7 +335,7 @@
   {
    "id": "item-18",
    "rotulo": "M11",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 6.53,
    "y": 6.52,
@@ -347,7 +347,7 @@
   {
    "id": "item-19",
    "rotulo": "M12",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 9.47,
    "y": 6.52,
@@ -359,7 +359,7 @@
   {
    "id": "item-20",
    "rotulo": "M9",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 4.79,
    "y": 6.05,
@@ -371,7 +371,7 @@
   {
    "id": "item-21",
    "rotulo": "M10",
-   "grupo": "Plateia",
+   "grupo": "Equipe em espinha de peixe",
    "movelId": "retangular",
    "x": 11.21,
    "y": 6.05,

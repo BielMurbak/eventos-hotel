@@ -1226,6 +1226,7 @@ input[type='checkbox'] {
   }
 
   .identidade > b,
+  .ferramentas > .dica,
   .dica-flutuante {
     display: none;
   }
@@ -1316,6 +1317,28 @@ input[type='checkbox'] {
   .recado,
   .faixa {
     border: 1px solid var(--borda);
+  }
+
+  /* A planta é um desenho de tamanho fixo. Na folha, ela encolhe pra caber inteira. */
+  .folha .folha-planta,
+  .folha-planta .planta {
+    display: block;
+    height: auto;
+  }
+
+  .folha-planta .konvajs-content {
+    position: relative !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .folha-planta canvas {
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .folha-planta canvas:first-child {
+    position: relative !important;
   }
 
   .folha-planta,

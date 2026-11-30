@@ -9,6 +9,24 @@ export function baixar(conteudo: string, arquivo: string): void {
   link.click();
 }
 
+/** Copia um texto. Se o navegador bloquear o jeito novo, tenta o antigo. */
+export async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const campo = document.createElement('textarea');
+    campo.value = texto;
+    campo.style.position = 'fixed';
+    campo.style.opacity = '0';
+    document.body.append(campo);
+    campo.select();
+    const copiou = document.execCommand('copy');
+    campo.remove();
+    return copiou;
+  }
+}
+
 export function nomeDeArquivo(texto: string): string {
   const semAcento = texto.normalize('NFD').replace(/[̀-ͯ]/g, '');
   return semAcento.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'evento';
