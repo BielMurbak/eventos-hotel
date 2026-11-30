@@ -123,6 +123,50 @@ A tabela considera **1 chamada por geração**. Quando o ajuste automático não
 
 **Com esses números, a geração deixa de ser o maior custo.** Vão pesar mais hospedagem, suporte, vendas, impostos e implantação.
 
+### Comparação com outras IAs (pesquisa de 30/11/2026)
+Mesma conta de cima: **4.210 tokens de entrada e 1.936 de saída por geração**, dólar a R$ 6, sem impostos. Cada empresa conta tokens de um jeito e alguns modelos "pensam" mais, então os valores são uma estimativa. Os preços vieram das páginas das empresas e de comparativos; vários sites discordavam, então confira antes de fechar.
+
+**Pagando por uso (chave de API)**
+
+| IA e modelo | Entrada / saída (US$ por milhão) | Por geração | 1.000 gerações | Já funciona no app? |
+|---|---|---:|---:|---|
+| **Claude Haiku 5.5** | 0,10 / 0,50 | R$ 0,008 | R$ 8,33 | Pela assinatura, sim. Pela chave, ainda não |
+| DeepSeek V4 Flash, fora do horário de pico | 0,15 / 0,60 | R$ 0,011 | R$ 10,76 | Não |
+| DeepSeek V4 Flash, no pico | 0,30 / 1,20 | R$ 0,022 | R$ 21,52 | Não |
+| OpenAI GPT-5.4 nano | 0,20 / 1,25 | R$ 0,020 | R$ 19,57 | Não |
+| Gemini 3.8 Flash, preço até 31/12/2026 | 0,75 / 3,75 | R$ 0,063 | R$ 62,51 | Sim (`gemini`) |
+| Gemini 3.8 Flash, a partir de 1/1/2027 | 1,50 / 7,50 | R$ 0,125 | R$ 125,02 | Sim (`gemini`) |
+| OpenAI GPT-5.4 mini | 0,75 / 4,50 | R$ 0,071 | R$ 71,22 | Não |
+| Claude Sonnet 5.5 | 2 / 10 | R$ 0,17 | R$ 166,68 | Pela assinatura, sim |
+| Claude Opus 5.5 | 4 / 20 | R$ 0,33 | R$ 333,36 | Não |
+
+- Quase todas cobram **metade no lote (Batch)**, mas a resposta pode levar horas. Não serve pra tela.
+- O horário de pico da DeepSeek é de 1h às 4h e de 6h às 10h (UTC), em dias úteis. No Brasil, isso é de 22h à 1h e de 3h às 7h.
+- Modelo mais barato não é garantia de economia: se ele erra o formato, o sistema chama de novo. Antes de trocar, compare com `npm run avaliar`.
+
+**De graça (com limite)**
+
+| Opção | Limite aproximado | Observação |
+|---|---|---|
+| **Montar sem gerador** no próprio app | sem limite | Só monta as mesas escolhidas, sem "pensar" o salão |
+| Gemini, plano grátis do AI Studio | uns 20 pedidos por dia no 3.8 Flash (relato de usuários) | O Google pode usar o que for enviado. Já funciona no app |
+| Groq | 1.000 pedidos por dia (modelo gpt-oss-120b) | Sem cartão. Modelos mudam com frequência |
+| OpenRouter, modelos `:free` | 50 pedidos por dia; 1.000 depois de comprar US$ 10 em créditos | Lista de modelos grátis muda com frequência |
+| Cerebras | US$ 5 de crédito por 30 dias | Pede cartão. É teste, não plano grátis |
+| Mistral | não confirmado | Os sites discordam se ainda existe plano grátis da API |
+
+Groq, OpenRouter e DeepSeek usam o mesmo formato de chamada da OpenAI, então **um gerador só** daria conta dos três. Ainda não existe no app.
+
+**Assinaturas mensais (pra uso pessoal, não pra clientes)**
+
+| Assinatura | Preço por mês | Liga no app? |
+|---|---:|---|
+| ChatGPT Plus | R$ 99,90 (Go: R$ 39,99, com anúncios) | Não |
+| Google AI Pro (Gemini) | R$ 96,99 | Não. A chave do Gemini é separada da assinatura |
+| Claude Pro | cerca de R$ 110 (os sites variam de R$ 92 no anual a R$ 129,90 na App Store) | Sim, pelo Claude Code (`haiku` ou `sonnet`) |
+
+As três têm plano grátis no site e no app, mas **nenhum plano grátis de assinatura dá acesso pela API**. E nenhuma assinatura pessoal pode ser usada pra atender os clientes do produto.
+
 ### Por que não usar a assinatura num servidor
 Uma assinatura pessoal, como o Claude Pro, **não pode atender os clientes do produto**, mesmo com poucos acessos. Isso viola as regras da Anthropic, e o acesso pode ser cortado sem aviso. Ela serve só pros nossos testes. Pros clientes, a API custa pouco e cobra só o uso.
 
