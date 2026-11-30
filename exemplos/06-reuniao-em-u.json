@@ -214,11 +214,11 @@
   }
  },
  "explicacao": {
-  "resumo": "Telão na parede do fundo do salão, com as mesas em U voltadas para ele, deixando a entrada livre.",
+  "resumo": "Formato em U voltado para o telão, instalado na parede do fundo do salão.",
   "decisoes": [
-   "O telão fica na parede comprida mais afastada da porta, para quem chega não passar na frente da apresentação.",
-   "As mesas formam um U centralizado em frente ao telão, com a abertura virada para a tela, para todos verem e se olharem.",
-   "A área fica recuada da parede do telão e da porta de entrada, deixando faixas livres para a equipe circular."
+   "O telão fica na parede do fundo, longe da porta de entrada, para que quem chegar atrasado não atravesse a frente da sala.",
+   "O U fica centralizado em frente ao telão, com a abertura virada para a apresentação e espaço livre atrás das cadeiras para circulação.",
+   "A área usa a parte mais ampla do salão, deixando a faixa junto à entrada livre para quem chega."
   ],
   "avisos": []
  },
@@ -236,75 +236,87 @@
    "travado": false
   },
   {
-   "id": "item-2",
-   "rotulo": "M5",
-   "grupo": "Diretoria em U",
-   "movelId": "retangular",
-   "x": 4.1,
-   "y": 6.55,
-   "rotacao": 0,
-   "lado": "baixo",
-   "cadeiras": 3,
-   "travado": false
-  },
-  {
-   "id": "item-3",
+   "id": "item-8",
    "rotulo": "M6",
-   "grupo": "Diretoria em U",
+   "grupo": "U da diretoria",
    "movelId": "retangular",
-   "x": 5.9,
-   "y": 6.55,
+   "x": 5,
+   "y": 5.75,
    "rotacao": 0,
    "lado": "baixo",
    "cadeiras": 3,
    "travado": false
   },
   {
-   "id": "item-4",
+   "id": "item-9",
+   "rotulo": "M5",
+   "grupo": "U da diretoria",
+   "movelId": "retangular",
+   "x": 3.2,
+   "y": 5.75,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-10",
+   "rotulo": "M7",
+   "grupo": "U da diretoria",
+   "movelId": "retangular",
+   "x": 6.8,
+   "y": 5.75,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-11",
    "rotulo": "M3",
-   "grupo": "Diretoria em U",
+   "grupo": "U da diretoria",
    "movelId": "retangular",
-   "x": 3.5,
-   "y": 5.35,
+   "x": 2.6,
+   "y": 4.55,
    "rotacao": 90,
    "lado": "baixo",
    "cadeiras": 3,
    "travado": false
   },
   {
-   "id": "item-5",
+   "id": "item-12",
    "rotulo": "M4",
-   "grupo": "Diretoria em U",
+   "grupo": "U da diretoria",
    "movelId": "retangular",
-   "x": 6.5,
-   "y": 5.35,
+   "x": 7.4,
+   "y": 4.55,
    "rotacao": 90,
    "lado": "cima",
-   "cadeiras": 3,
+   "cadeiras": 2,
    "travado": false
   },
   {
-   "id": "item-6",
+   "id": "item-13",
    "rotulo": "M1",
-   "grupo": "Diretoria em U",
+   "grupo": "U da diretoria",
    "movelId": "retangular",
-   "x": 3.5,
-   "y": 3.55,
+   "x": 2.6,
+   "y": 2.75,
    "rotacao": 90,
    "lado": "baixo",
-   "cadeiras": 3,
+   "cadeiras": 2,
    "travado": false
   },
   {
-   "id": "item-7",
+   "id": "item-14",
    "rotulo": "M2",
-   "grupo": "Diretoria em U",
+   "grupo": "U da diretoria",
    "movelId": "retangular",
-   "x": 6.5,
-   "y": 3.55,
+   "x": 7.4,
+   "y": 2.75,
    "rotacao": 90,
    "lado": "cima",
-   "cadeiras": 3,
+   "cadeiras": 2,
    "travado": false
   }
  ]

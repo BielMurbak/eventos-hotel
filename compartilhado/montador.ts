@@ -10,6 +10,8 @@ const INCLINACAO = 15;
 /** Espaço livre no meio do U. */
 const MIOLO_DO_U = 1.5;
 const MAX_ITENS = 2500;
+/** Até esta nota, a arrumação da área original já está boa. */
+const BAGUNCA_ACEITA = 2.5;
 
 type Vaga = Pick<Item, 'x' | 'y' | 'rotacao' | 'lado'>;
 
@@ -52,22 +54,30 @@ function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: I
   const prontas = areas.map(({ area, movel }) => ({ area, movel, itens: preencher(area, movel, area.lugares, cena, criar) }));
 
   // Se faltou lugar, primeiro conta com as cadeiras que ainda cabem nas mesas.
-  // Se não bastar, abre um pouco mais cada área até completar.
+  // Se não bastar, ou se as mesas ficaram bagunçadas, testa áreas maiores.
   const faltam = () => evento.lugaresSentados - contarCapacidade(cena);
   for (const pronta of prontas) {
+    if (!temLugar(pronta.movel)) continue;
     // No U e nas fileiras, a forma precisa sair completa, então cadeira a mais por mesa não conta.
-    const separadas = ['mesas', 'circulo'].includes(pronta.area.arranjo);
-    const faltando = () => (separadas ? faltam() : evento.lugaresSentados - contarLugares(cena));
-    if (faltando() <= 0 || !temLugar(pronta.movel)) continue;
-    const meta = contarLugaresDe(pronta.itens, pronta.movel) + evento.lugaresSentados - contarLugares(cena);
+    const separadas = ehSeparada(pronta.area);
+    const faltando = () => Math.max(0, separadas ? faltam() : evento.lugaresSentados - contarLugares(cena));
+    const avaliar = (itens: Item[]) => faltando() * 1000 + bagunca(pronta.area, itens, cena);
+    let nota = avaliar(pronta.itens);
+    if (nota <= BAGUNCA_ACEITA) continue;
+
+    const meta = contarLugaresDe(pronta.itens, pronta.movel) + faltando();
     for (const abertura of [0.5, 1, 2, 4, 100]) {
       pronta.itens.forEach((i) => cena.tirar(i));
       const maior = abrirArea(pronta.area, abertura, cena);
       // Só usa as laterais do palco se não couber de outro jeito.
-      const novos = preencher(maior, pronta.movel, meta, cena, criar, abertura < 100);
-      if (contarLugaresDe(novos, pronta.movel) > contarLugaresDe(pronta.itens, pronta.movel)) {
+      const recuar = abertura < 100;
+      const novos = preencher(maior, pronta.movel, meta, cena, criar, recuar);
+      // Quanto mais longe da ideia original, melhor o resultado precisa ser.
+      const notaNova = avaliar(novos) + Math.min(abertura, 4) * 0.25 + (recuar ? 0 : 5);
+      if (notaNova < nota) {
+        nota = notaNova;
         pronta.itens = novos;
-        if (faltando() <= 0) break;
+        if (!separadas && faltando() === 0) break;
       } else {
         novos.forEach((i) => cena.tirar(i));
         pronta.itens.forEach((i) => cena.colocar(i));
@@ -77,14 +87,10 @@ function montarCom(corredor: Corredor, plano: Plano, evento: Evento, travados: I
   colocarQueFaltam(cena, criar);
 
   const obrigatorios = evento.moveis.reduce((s, m) => s + Math.max(0, m.obrigatorio - cena.usados(m.id)), 0);
-  const bagunca = prontas.reduce((s, { area, itens }) => {
-    const quadro = enquadrar(area, cena);
-    if (area.arranjo === 'circulo') return s + desvio(itens, quadro, cena);
-    return s + (area.arranjo === 'mesas' ? desordem(itens, quadro) : 0);
-  }, 0);
+  const totalBaguncado = prontas.reduce((s, { area, itens }) => s + bagunca(area, itens, cena), 0);
   return {
     itens: numerar(equilibrarLugares(cena.colocados.map((c) => c.item), evento), evento),
-    nota: Math.max(0, faltam()) * 1000 + obrigatorios * 1000 + bagunca,
+    nota: Math.max(0, faltam()) * 1000 + obrigatorios * 1000 + totalBaguncado,
   };
 }
 
@@ -313,7 +319,7 @@ function preencher(original: AreaPlanejada, movel: Movel, lugares: number, cena:
   // No U, na mesa única e nas fileiras de mesas, uma mesa a mais deixa os dois lados iguais.
   const simetrico = ['u', 'mesa_unica', 'escolar', 'espinha'].includes(area.arranjo) && ehMesa(movel);
   const disponiveis = movel.estoque - cena.usados(movel.id);
-  const organizar = ['mesas', 'circulo'].includes(area.arranjo);
+  const organizar = ehSeparada(area);
 
   let melhor: Item[] = [];
   let menorNota = Infinity;
@@ -330,7 +336,7 @@ function preencher(original: AreaPlanejada, movel: Movel, lugares: number, cena:
     }
     itens.forEach((i) => cena.tirar(i));
     const faltaram = Math.max(0, alvo - itens.length);
-    const nota = faltaram * 1000 + (area.arranjo === 'circulo' ? desvio(itens, quadro, cena) : organizar ? desordem(itens, quadro) : 0);
+    const nota = faltaram * 1000 + bagunca(area, itens, cena);
     if (nota < menorNota) {
       menorNota = nota;
       melhor = itens;
@@ -361,23 +367,36 @@ function desvio(itens: Item[], quadro: Quadro, cena: Cena): number {
   return semPar + noMiolo * 0.6;
 }
 
-/** Nota pra comparar arrumações completas: fileiras desiguais e mesas fora do centro pesam mais. */
+const ehSeparada = (area: AreaPlanejada) => area.arranjo === 'mesas' || area.arranjo === 'circulo';
+
+/** 0 = perfeito. Só vale pra mesas separadas, porque os outros arranjos já saem em forma. */
+function bagunca(area: AreaPlanejada, itens: Item[], cena: Cena): number {
+  if (!ehSeparada(area) || itens.length === 0) return 0;
+  const quadro = enquadrar(area, cena);
+  return area.arranjo === 'circulo' ? desvio(itens, quadro, cena) : desordem(itens, quadro);
+}
+
+/**
+ * Conta os espaços vazios de uma grade de mesas. Uma grade completa tem 0, e a
+ * última fileira incompleta tem poucos. Mesas em "escadinha" deixam muitos.
+ */
 function desordem(itens: Item[], quadro: Quadro): number {
-  if (itens.length === 0) return 0;
   const locais = itens.map((i) => quadro.local(i));
-  const fileiras: number[][] = [];
-  for (const p of [...locais].sort((a, b) => a.y - b.y)) {
-    const ultima = fileiras.at(-1);
-    if (ultima && Math.abs(ultima[0]! - p.y) < 0.4) ultima.push(p.y);
-    else fileiras.push([p.y]);
-  }
-  const maior = Math.max(...fileiras.map((f) => f.length));
-  // A última fileira pode ser menor, porque a sobra fica centralizada.
-  const buracos = fileiras.slice(0, -1).reduce((s, f) => s + maior - f.length, 0);
-  const media = (eixo: 'x' | 'y') => locais.reduce((s, p) => s + p[eixo], 0) / locais.length;
-  const torto = Math.abs(media('x')) + Math.abs(media('y')) * 0.3;
-  const colunas = new Set(locais.map((p) => Math.round(p.x * 2))).size;
-  return buracos * 2 + torto + Math.max(0, colunas - maior * 2) * 0.5;
+  const juntar = (valores: number[]) => {
+    const linhas: number[] = [];
+    for (const v of valores.sort((a, b) => a - b)) if (linhas.length === 0 || v - linhas.at(-1)! > 0.4) linhas.push(v);
+    return linhas;
+  };
+  const colunas = juntar(locais.map((p) => p.x));
+  const fileiras = juntar(locais.map((p) => p.y));
+  const vazios = colunas.length * fileiras.length - itens.length;
+
+  // Compara cada mesa com a do outro lado do meio do grupo.
+  const meio = (colunas[0]! + colunas.at(-1)!) / 2;
+  const semPar = locais.filter((p) => !locais.some((q) => Math.abs(q.y - p.y) < 0.4 && Math.abs(q.x + p.x - 2 * meio) < 0.4)).length;
+  // Uma fila única e comprida também não fica boa.
+  const comprida = itens.length > 5 && Math.min(colunas.length, fileiras.length) === 1 ? 3 : 0;
+  return vazios + semPar * 0.5 + comprida;
 }
 
 function ladoPadrao(area: AreaPlanejada, movel: Movel): Item['lado'] {

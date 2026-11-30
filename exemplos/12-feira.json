@@ -242,15 +242,14 @@
   }
  },
  "explicacao": {
-  "resumo": "Dois blocos de estandes lado a lado, com um corredor central largo que leva o público do fundo até a entrada principal.",
+  "resumo": "Dois blocos de estandes lado a lado, com um corredor central largo e a entrada livre.",
   "decisoes": [
-   "Os 8 estandes ficam divididos em dois grupos de 4, com um corredor central largo entre eles, para o público circular sem apertos.",
-   "A faixa da entrada principal fica livre, então quem chega logo vê o caminho até os estandes sem precisar atravessar nada.",
-   "Não há lugares sentados, então toda a área é usada para circulação e para os estandes."
+   "Os estandes ficam em dois blocos separados por um corredor central largo, para o público circular sem apertos.",
+   "A área em frente à entrada principal fica livre, para quem chega não se acumular dentro da feira.",
+   "Os dois blocos têm saída pelo corredor, então ninguém fica preso em beco sem saída.",
+   "Cada bloco segue a parede do fundo, longe da entrada, o que deixa a passagem fácil para todos os estandes."
   ],
-  "avisos": [
-   "Confira se o corredor central de cerca de 1,5 m está livre na montagem, para a circulação de 60 pessoas."
-  ]
+  "avisos": []
  },
  "itens": [
   {
@@ -258,7 +257,7 @@
    "rotulo": "Estande 2 x 2",
    "grupo": "Estandes lado esquerdo",
    "movelId": "estande",
-   "x": 2.09,
+   "x": 2.34,
    "y": 2.34,
    "rotacao": 0,
    "lado": "nenhum",
@@ -270,7 +269,7 @@
    "rotulo": "Estande 2 x 2 2",
    "grupo": "Estandes lado esquerdo",
    "movelId": "estande",
-   "x": 6.41,
+   "x": 6.66,
    "y": 2.34,
    "rotacao": 0,
    "lado": "nenhum",
@@ -282,7 +281,7 @@
    "rotulo": "Estande 2 x 2 5",
    "grupo": "Estandes lado esquerdo",
    "movelId": "estande",
-   "x": 2.09,
+   "x": 2.34,
    "y": 6.66,
    "rotacao": 0,
    "lado": "nenhum",
@@ -294,7 +293,7 @@
    "rotulo": "Estande 2 x 2 6",
    "grupo": "Estandes lado esquerdo",
    "movelId": "estande",
-   "x": 6.41,
+   "x": 6.66,
    "y": 6.66,
    "rotacao": 0,
    "lado": "nenhum",
@@ -302,48 +301,48 @@
    "travado": false
   },
   {
-   "id": "item-111",
+   "id": "item-96",
    "rotulo": "Estande 2 x 2 3",
    "grupo": "Estandes lado direito",
    "movelId": "estande",
-   "x": 12.09,
-   "y": 2.34,
+   "x": 12.59,
+   "y": 2.59,
    "rotacao": 0,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
   },
   {
-   "id": "item-112",
+   "id": "item-97",
    "rotulo": "Estande 2 x 2 4",
    "grupo": "Estandes lado direito",
    "movelId": "estande",
-   "x": 16.41,
-   "y": 2.34,
+   "x": 16.91,
+   "y": 2.59,
    "rotacao": 0,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
   },
   {
-   "id": "item-113",
+   "id": "item-98",
    "rotulo": "Estande 2 x 2 7",
    "grupo": "Estandes lado direito",
    "movelId": "estande",
-   "x": 12.09,
-   "y": 6.66,
+   "x": 12.59,
+   "y": 6.91,
    "rotacao": 0,
    "lado": "nenhum",
    "cadeiras": 0,
    "travado": false
   },
   {
-   "id": "item-114",
+   "id": "item-99",
    "rotulo": "Estande 2 x 2 8",
    "grupo": "Estandes lado direito",
    "movelId": "estande",
-   "x": 16.41,
-   "y": 6.66,
+   "x": 16.91,
+   "y": 6.91,
    "rotacao": 0,
    "lado": "nenhum",
    "cadeiras": 0,

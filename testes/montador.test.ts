@@ -150,6 +150,22 @@ describe('montador', () => {
     }
   });
 
+  it('prefere grade completa a mesas em escadinha, mesmo com uma área ruim', () => {
+    const e = eventoExemplo();
+    const areas = [
+      { x0: 0, y0: 2, x1: 18, y1: 15 },
+      { x0: 3, y0: 1, x1: 14, y1: 12 },
+      { x0: 0, y0: 3, x1: 12, y1: 13 },
+    ];
+    for (const area of areas) {
+      const itens = montar(planoDeUmaArea(e, { ...area, cadeiras: 9 }, 'palco'), e);
+      expect(conferir(e, itens).lugares).toBe(80);
+      const mesas = itens.filter((i) => i.movelId === 'redonda');
+      const distintos = (eixo: 'x' | 'y') => new Set(mesas.map((m) => Math.round(m[eixo] * 2))).size;
+      expect(distintos('x') * distintos('y') - mesas.length).toBeLessThanOrEqual(4);
+    }
+  });
+
   it('usa as cadeiras que cabem antes de criar mais mesas', () => {
     const e = evento('retangular', 'banquete', 60, { l: 12, p: 9 });
     const itens = montar(planoDeUmaArea(e, { cadeiras: 8 }), e);

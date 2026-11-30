@@ -222,14 +222,16 @@
   }
  },
  "explicacao": {
-  "resumo": "Palco no centro da parede do fundo e mesas redondas em meia-lua voltadas para ele, ocupando a área principal do salão.",
+  "resumo": "Meia-lua de mesas redondas voltada para o palco, instalado na parede comprida do fundo.",
   "decisoes": [
-   "O palco fica no centro da parede longa do fundo, longe da entrada, para que quem chega atrasado não cruze a frente do público.",
-   "As mesas formam uma meia-lua com as cadeiras só do lado de trás, então ninguém fica de costas para o palco e todos enxergam as apresentações dos grupos.",
-   "A área principal ocupa quase todo o salão, deixando uma faixa livre perto da porta de entrada para a circulação da equipe e dos participantes.",
-   "Essa disposição deixa a sala organizada para o trabalho em grupos e facilita a transição entre as apresentações."
+   "O palco fica na parede comprida oposta à entrada, para que quem chega atrasado não passe na frente da apresentação.",
+   "As mesas redondas formam uma meia-lua com as cadeiras só do lado de trás, então ninguém fica de costas para o palco e todos enxergam as apresentações.",
+   "A área ocupa o centro do salão, em frente ao palco, e deixa livre a faixa da entrada e da porta de serviço para a equipe circular.",
+   "Os grupos ficam próximos uns dos outros, o que facilita a troca de ideias durante o workshop."
   ],
-  "avisos": []
+  "avisos": [
+   "Confirmar com o cliente se os grupos precisam de espaço extra para materiais de trabalho."
+  ]
  },
  "itens": [
   {
@@ -247,7 +249,7 @@
   {
    "id": "item-2",
    "rotulo": "M2",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 6.3,
    "y": 5.3,
@@ -259,7 +261,7 @@
   {
    "id": "item-3",
    "rotulo": "M3",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 9.7,
    "y": 5.3,
@@ -271,7 +273,7 @@
   {
    "id": "item-4",
    "rotulo": "M1",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 2.9,
    "y": 5.3,
@@ -283,7 +285,7 @@
   {
    "id": "item-5",
    "rotulo": "M4",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 13.1,
    "y": 5.3,
@@ -295,7 +297,7 @@
   {
    "id": "item-6",
    "rotulo": "M6",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 6.3,
    "y": 8.7,
@@ -307,7 +309,7 @@
   {
    "id": "item-7",
    "rotulo": "M7",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 9.7,
    "y": 8.7,
@@ -319,7 +321,7 @@
   {
    "id": "item-8",
    "rotulo": "M5",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 2.9,
    "y": 8.7,
@@ -331,7 +333,7 @@
   {
    "id": "item-9",
    "rotulo": "M8",
-   "grupo": "Meia-lua do workshop",
+   "grupo": "Meia-lua dos grupos",
    "movelId": "redonda",
    "x": 13.1,
    "y": 8.7,
