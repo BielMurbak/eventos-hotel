@@ -1,10 +1,12 @@
 import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
 import { conferir } from './conferencia.ts';
 import { limites } from './geometria.ts';
-import { equilibrarLugares, numerar } from './montador.ts';
+import { completarEstruturas, equilibrarLugares, numerar } from './montador.ts';
 import type { Conferencia, Evento, Item } from './tipos.ts';
 
 const TEMPO_MAXIMO = 2500;
+/** Até onde um item pode ser empurrado, em metros. */
+const EMPURRAO_MAXIMO = 6;
 
 const contarErros = (c: Conferencia) => c.problemas.filter((p) => p.nivel === 'erro').length;
 const medida = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
@@ -33,6 +35,10 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
 
   tentar(equilibrarLugares(atual.itens, evento), 'Acertei o número de cadeiras nas mesas.');
 
+  const comEstruturas = completarEstruturas(evento, atual.itens);
+  const novas = comEstruturas.slice(atual.itens.length).map((i) => i.rotulo);
+  if (novas.length > 0) tentar(comEstruturas, `Coloquei: ${novas.join(', ')}.`);
+
   // Empurra, um por vez, os itens com erro de posição.
   const naoDeu = new Set<string>();
   while (Date.now() < fim && !atual.conferencia.ok) {
@@ -41,7 +47,7 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
     if (!id) break;
     const item = atual.itens.find((i) => i.id === id);
     const cena = new Cena(evento, atual.itens.filter((i) => i.id !== id));
-    const novo = item && cena.acharPerto(item, 2.5);
+    const novo = item && cena.acharPerto(item, EMPURRAO_MAXIMO);
     const mudou = novo && novo !== item && tentar(
       atual.itens.map((i) => (i.id === id ? novo : i)),
       `Movi ${novo.rotulo} ${medida(Math.hypot(novo.x - item.x, novo.y - item.y))}.`,

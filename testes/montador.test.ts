@@ -72,6 +72,46 @@ describe('montador', () => {
     expect(erros(e, itens)).toEqual([]);
   });
 
+  it('não amontoa os estandes obrigatórios que já têm área', () => {
+    const e = evento('retangular', 'feira', 0);
+    e.moveis.find((m) => m.id === 'estande')!.obrigatorio = 6;
+    const itens = montar(planoDeUmaArea(e, { movelId: 'estande', quantidade: 6, lugares: 0 }), e);
+    expect(itens).toHaveLength(6);
+    const menor = Math.min(...itens.flatMap((a) => itens.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
+    expect(menor).toBeGreaterThan(3);
+  });
+
+  it('deixa os dois braços do U iguais', () => {
+    for (const lugares of [10, 14, 16, 18, 22]) {
+      const e = evento('retangular', 'formato_u', lugares);
+      const itens = montar(planoDeUmaArea(e, { arranjo: 'u', movelId: 'retangular', cadeiras: 2 }, 'telao'), e);
+      const bracos = itens.filter((i) => Math.abs((i.rotacao % 180) - 90) < 1);
+      const meio = bracos.reduce((s, i) => s + i.x, 0) / bracos.length;
+      expect(bracos.filter((i) => i.x < meio)).toHaveLength(bracos.length / 2);
+      expect(conferir(e, itens).lugares).toBe(lugares);
+    }
+  });
+
+  it('não coloca público ao lado do palco quando cabe na frente', () => {
+    const e = evento('retangular', 'auditorio', 60);
+    const b = limites(contorno(e.sala.pontos));
+    const itens = montar(planoDeUmaArea(e, { arranjo: 'fileiras', movelId: 'cadeira', y0: b.y0 }, 'palco'), e);
+    const palco = itens.find((i) => i.movelId === 'palco')!;
+    expect(itens.filter((i) => i.movelId === 'cadeira').every((c) => c.y > palco.y + 1)).toBe(true);
+  });
+
+  it('faz anéis simétricos no salão redondo', () => {
+    const e = evento('redondo', 'casamento', 64, { d: 18 });
+    const b = limites(contorno(e.sala.pontos));
+    const plano = planoDeUmaArea(e, { arranjo: 'circulo', cadeiras: 8, ...b }, 'noivos');
+    plano.estruturas.push({ movelId: 'pista', onde: 'frente_do_foco' });
+    const itens = montar(plano, e);
+    expect(erros(e, itens)).toEqual([]);
+    const mesas = itens.filter((i) => i.movelId === 'redonda');
+    const semPar = mesas.filter((m) => !mesas.some((n) => Math.hypot(n.x - (18 - m.x), n.y - m.y) < 0.5));
+    expect(semPar.length).toBeLessThanOrEqual(2);
+  });
+
   it('completa os lugares mesmo quando a área veio pequena demais', () => {
     const e = evento('retangular', 'banquete', 50);
     const itens = montar(planoDeUmaArea(e, { x0: 5, y0: 4, x1: 9, y1: 8 }), e);
@@ -144,6 +184,16 @@ describe('arrumar', () => {
     const e = evento('retangular', 'banquete', 40);
     const r = arrumar(e, [mesa('A', 3, 3)]);
     expect(r.conferencia).toMatchObject({ ok: true, lugares: 40 });
+  });
+
+  it('coloca a estrutura que falta sem mexer no resto', () => {
+    const e = evento('retangular', 'banquete', 10);
+    e.moveis.find((m) => m.id === 'palco')!.obrigatorio = 1;
+    const a = mesa('A', 3, 7);
+    const r = arrumar(e, [a]);
+    expect(r.itens).toContainEqual(a);
+    expect(r.ajustes).toContain('Coloquei: Palco.');
+    expect(r.conferencia.ok).toBe(true);
   });
 
   it('não inventa que resolveu quando não cabe', () => {

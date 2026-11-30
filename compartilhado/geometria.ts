@@ -297,11 +297,13 @@ export function pontoNaParede(parede: Parede, distanciaDoInicio: number): Ponto 
 /**
  * O lugar da parede mais perto de um ponto, com espaço pra porta inteira.
  * É o que prende a porta na linha da parede quando alguém arrasta.
+ * A parede preferida ganha 1 m de vantagem, pra porta não ficar pulando.
  */
 export function encaixarNaParede(
   ponto: Ponto,
   cantos: CantoDaSala[],
   largura: number,
+  preferida = -1,
 ): { parede: number; posicao: number } | null {
   let melhor: { parede: number; posicao: number } | null = null;
   let menor = Infinity;
@@ -322,7 +324,7 @@ export function encaixarNaParede(
     }
     const posicao = Math.max(largura / 2, Math.min(parede.comprimento - largura / 2, perto.posicao));
     const centro = pontoNaParede(parede, posicao);
-    const d = Math.hypot(ponto.x - centro.x, ponto.y - centro.y);
+    const d = Math.hypot(ponto.x - centro.x, ponto.y - centro.y) - (indice === preferida ? 1 : 0);
     if (d < menor) {
       menor = d;
       melhor = { parede: indice, posicao };

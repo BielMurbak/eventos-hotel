@@ -222,16 +222,14 @@
   }
  },
  "explicacao": {
-  "resumo": "Palco centralizado na parede do fundo, com as mesas em meia-lua voltadas para ele.",
+  "resumo": "Palco na parede do fundo do salão, com as mesas em meia-lua voltadas para ele.",
   "decisoes": [
-   "O palco fica no centro da parede longa do fundo, longe da entrada, para quem chega atrasado não passar na frente da apresentação.",
-   "As mesas ficam em grade logo abaixo do palco, com as cadeiras só do lado de trás, para ninguém ficar de costas para o palco e todos verem as apresentações dos grupos.",
-   "A área ocupa quase toda a largura do salão, deixando as laterais livres para a equipe de serviço chegar a todas as mesas.",
-   "A área central foi dimensionada com folga para caber as mesas com cinco lugares cada."
+   "O palco fica na parede comprida oposta à entrada, para que quem chega atrasado não passe na frente das apresentações.",
+   "As mesas formam uma meia-lua centralizada com o palco, e as cadeiras ficam só do lado de trás, para ninguém sentar de costas para o palco.",
+   "A área ocupa quase todo o salão, com uma faixa livre perto da entrada para a equipe e os participantes circularem.",
+   "Com cinco cadeiras por mesa, a equipe consegue reorganizar os grupos de trabalho com facilidade entre as apresentações."
   ],
-  "avisos": [
-   "Confira se o salão comporta as dez mesas com cinco lugares cada antes de confirmar com o cliente."
-  ]
+  "avisos": []
  },
  "itens": [
   {
@@ -247,123 +245,99 @@
    "travado": false
   },
   {
-   "id": "item-28",
+   "id": "item-24",
    "rotulo": "M1",
-   "grupo": "Mesas do workshop em meia-lua",
+   "grupo": "Meia-lua do workshop",
    "movelId": "redonda",
    "x": 2.9,
-   "y": 2.85,
-   "rotacao": 70,
+   "y": 2.25,
+   "rotacao": 76,
    "lado": "meia_lua",
-   "cadeiras": 5,
+   "cadeiras": 6,
+   "travado": false
+  },
+  {
+   "id": "item-25",
+   "rotulo": "M2",
+   "grupo": "Meia-lua do workshop",
+   "movelId": "redonda",
+   "x": 13.1,
+   "y": 2.25,
+   "rotacao": -76,
+   "lado": "meia_lua",
+   "cadeiras": 6,
+   "travado": false
+  },
+  {
+   "id": "item-26",
+   "rotulo": "M4",
+   "grupo": "Meia-lua do workshop",
+   "movelId": "redonda",
+   "x": 6.3,
+   "y": 5.65,
+   "rotacao": 20,
+   "lado": "meia_lua",
+   "cadeiras": 6,
+   "travado": false
+  },
+  {
+   "id": "item-27",
+   "rotulo": "M5",
+   "grupo": "Meia-lua do workshop",
+   "movelId": "redonda",
+   "x": 9.7,
+   "y": 5.65,
+   "rotacao": -20,
+   "lado": "meia_lua",
+   "cadeiras": 6,
+   "travado": false
+  },
+  {
+   "id": "item-28",
+   "rotulo": "M3",
+   "grupo": "Meia-lua do workshop",
+   "movelId": "redonda",
+   "x": 2.9,
+   "y": 5.65,
+   "rotacao": 48,
+   "lado": "meia_lua",
+   "cadeiras": 6,
    "travado": false
   },
   {
    "id": "item-29",
-   "rotulo": "M2",
-   "grupo": "Mesas do workshop em meia-lua",
+   "rotulo": "M6",
+   "grupo": "Meia-lua do workshop",
    "movelId": "redonda",
    "x": 13.1,
-   "y": 2.85,
-   "rotacao": -70,
+   "y": 5.65,
+   "rotacao": -48,
    "lado": "meia_lua",
-   "cadeiras": 5,
+   "cadeiras": 6,
    "travado": false
   },
   {
    "id": "item-30",
-   "rotulo": "M4",
-   "grupo": "Mesas do workshop em meia-lua",
+   "rotulo": "M8",
+   "grupo": "Meia-lua do workshop",
    "movelId": "redonda",
    "x": 6.3,
-   "y": 6.25,
-   "rotacao": 18,
+   "y": 9.05,
+   "rotacao": 12,
    "lado": "meia_lua",
-   "cadeiras": 5,
-   "travado": false
-  },
-  {
-   "id": "item-31",
-   "rotulo": "M5",
-   "grupo": "Mesas do workshop em meia-lua",
-   "movelId": "redonda",
-   "x": 9.7,
-   "y": 6.25,
-   "rotacao": -18,
-   "lado": "meia_lua",
-   "cadeiras": 5,
+   "cadeiras": 7,
    "travado": false
   },
   {
    "id": "item-32",
-   "rotulo": "M3",
-   "grupo": "Mesas do workshop em meia-lua",
-   "movelId": "redonda",
-   "x": 2.9,
-   "y": 6.25,
-   "rotacao": 44,
-   "lado": "meia_lua",
-   "cadeiras": 5,
-   "travado": false
-  },
-  {
-   "id": "item-33",
-   "rotulo": "M6",
-   "grupo": "Mesas do workshop em meia-lua",
-   "movelId": "redonda",
-   "x": 13.1,
-   "y": 6.25,
-   "rotacao": -44,
-   "lado": "meia_lua",
-   "cadeiras": 5,
-   "travado": false
-  },
-  {
-   "id": "item-34",
-   "rotulo": "M8",
-   "grupo": "Mesas do workshop em meia-lua",
-   "movelId": "redonda",
-   "x": 6.3,
-   "y": 9.65,
-   "rotacao": 11,
-   "lado": "meia_lua",
-   "cadeiras": 5,
-   "travado": false
-  },
-  {
-   "id": "item-35",
-   "rotulo": "M9",
-   "grupo": "Mesas do workshop em meia-lua",
-   "movelId": "redonda",
-   "x": 9.7,
-   "y": 9.65,
-   "rotacao": -11,
-   "lado": "meia_lua",
-   "cadeiras": 5,
-   "travado": false
-  },
-  {
-   "id": "item-36",
    "rotulo": "M7",
-   "grupo": "Mesas do workshop em meia-lua",
+   "grupo": "Meia-lua do workshop",
    "movelId": "redonda",
    "x": 2.9,
-   "y": 9.65,
-   "rotacao": 31,
+   "y": 9.05,
+   "rotacao": 32,
    "lado": "meia_lua",
-   "cadeiras": 5,
-   "travado": false
-  },
-  {
-   "id": "item-37",
-   "rotulo": "M10",
-   "grupo": "Mesas do workshop em meia-lua",
-   "movelId": "redonda",
-   "x": 13.1,
-   "y": 9.65,
-   "rotacao": -31,
-   "lado": "meia_lua",
-   "cadeiras": 5,
+   "cadeiras": 7,
    "travado": false
   }
  ]

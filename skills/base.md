@@ -30,7 +30,7 @@ Uma área é um retângulo do salão (`x0`,`y0` até `x1`,`y1`, em metros) e o q
 - `blocos`: de 1 a 4 blocos com corredor entre eles. Só vale pra fileiras e escolar.
 - `olhar`: só informe se as pessoas não forem olhar pro foco. 0 = cima, 90 = direita, 180 = baixo, 270 = esquerda.
 
-Faça de 1 a 3 áreas grandes. Áreas não devem ficar em cima das estruturas nem umas das outras. Deixe cada uma com **uns 20% de folga** sobre a estimativa do que cabe. Uma área só, bem usada, costuma ficar mais bonita do que várias pequenas.
+Faça de 1 a 3 áreas grandes. **Nunca crie uma área pra 1 ou 2 mesas.** Áreas não devem ficar em cima das estruturas nem umas das outras. Deixe cada uma com **uns 20% de folga** sobre a estimativa do que cabe. Uma área só, bem usada, costuma ficar mais bonita do que várias pequenas.
 
 ## Regras
 - Use só móveis da lista, sem passar do estoque.

@@ -214,16 +214,13 @@
   }
  },
  "explicacao": {
-  "resumo": "Uma mesa comprida e central para o almoço, com o telão na ponta, para todos conversarem e se verem.",
+  "resumo": "Uma mesa comprida e central, com o telão na ponta dela, para o almoço ser confortável e fácil de conversar.",
   "decisoes": [
-   "A mesa comprida fica no meio do salão, longe da entrada, para que todos os convidados fiquem voltados para o mesmo lado.",
-   "O telão fica na parede de uma das pontas da mesa, sem atrapalhar quem chega pela porta.",
-   "Sobra espaço dos dois lados da mesa para a equipe servir sem apertar os convidados.",
-   "Com uma mesa só, a conversa flui melhor e o clima fica mais íntimo."
+   "O telão fica na parede da esquerda, no meio, como ponto de atenção no fim da mesa.",
+   "A mesa vai no centro do salão, longe da entrada, então quem chega não passa por ela.",
+   "Sobra espaço dos dois lados da mesa para a equipe servir sem atrapalhar os convidados."
   ],
-  "avisos": [
-   "Confira se o telão será usado no almoço; ele foi colocado porque o estoque o marca como de uso obrigatório."
-  ]
+  "avisos": []
  },
  "itens": [
   {
@@ -243,8 +240,8 @@
    "rotulo": "M2",
    "grupo": "Mesa do almoço",
    "movelId": "retangular",
-   "x": 5,
-   "y": 3.7,
+   "x": 6.5,
+   "y": 3.95,
    "rotacao": 0,
    "lado": "cima",
    "cadeiras": 3,
@@ -255,8 +252,8 @@
    "rotulo": "M5",
    "grupo": "Mesa do almoço",
    "movelId": "retangular",
-   "x": 5,
-   "y": 4.3,
+   "x": 6.5,
+   "y": 4.55,
    "rotacao": 0,
    "lado": "baixo",
    "cadeiras": 3,
@@ -267,8 +264,8 @@
    "rotulo": "M1",
    "grupo": "Mesa do almoço",
    "movelId": "retangular",
-   "x": 3.2,
-   "y": 3.7,
+   "x": 4.7,
+   "y": 3.95,
    "rotacao": 0,
    "lado": "cima",
    "cadeiras": 3,
@@ -279,8 +276,8 @@
    "rotulo": "M4",
    "grupo": "Mesa do almoço",
    "movelId": "retangular",
-   "x": 3.2,
-   "y": 4.3,
+   "x": 4.7,
+   "y": 4.55,
    "rotacao": 0,
    "lado": "baixo",
    "cadeiras": 3,
@@ -291,8 +288,8 @@
    "rotulo": "M3",
    "grupo": "Mesa do almoço",
    "movelId": "retangular",
-   "x": 6.8,
-   "y": 3.7,
+   "x": 8.3,
+   "y": 3.95,
    "rotacao": 0,
    "lado": "cima",
    "cadeiras": 3,
@@ -303,8 +300,8 @@
    "rotulo": "M6",
    "grupo": "Mesa do almoço",
    "movelId": "retangular",
-   "x": 6.8,
-   "y": 4.3,
+   "x": 8.3,
+   "y": 4.55,
    "rotacao": 0,
    "lado": "baixo",
    "cadeiras": 3,

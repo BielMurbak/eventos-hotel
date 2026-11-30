@@ -48,9 +48,10 @@ export const MODELOS_DE_SALA: ModeloDeSala[] = [
     medidas: [medida('d', 'Diâmetro', 14)],
     desenhar({ d = 14 }) {
       const r = d / 2;
-      // Quatro quartos de círculo.
-      const curva = r * (1 - Math.SQRT1_2);
-      return [c(r, 0, curva), c(d, r, curva), c(r, d, curva), c(0, r, curva)];
+      // Quatro quartos de círculo. O meio da parede 1 fica no topo, o da 2 na direita, e assim por diante.
+      const s = r * Math.SQRT1_2;
+      const curva = r - s;
+      return [c(r - s, r - s, curva), c(r + s, r - s, curva), c(r + s, r + s, curva), c(r - s, r + s, curva)];
     },
   },
   {

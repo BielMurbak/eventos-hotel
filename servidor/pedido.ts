@@ -58,6 +58,9 @@ function descreverSala(evento: Evento, cena: Cena): string {
   const b = limites(cena.sala);
   const linhas = [
     `${n(area(cena.sala))} m². x de ${n(b.x0)} a ${n(b.x1)}, y de ${n(b.y0)} a ${n(b.y1)}.`,
+    ...(paredesDaSala(cantos).every((p) => p.pontos.length > 2)
+      ? [`**Salão redondo.** Prefira uma área só, cobrindo o salão inteiro (x ${n(b.x0)} a ${n(b.x1)}, y ${n(b.y0)} a ${n(b.y1)}). Com mesas redondas, use \`circulo\`. Coloque o foco no meio de uma parede sem porta.`]
+      : []),
     'Paredes:',
     ...paredesDaSala(cantos).map((parede, i) => {
       const p = cantos[i]!;

@@ -15,7 +15,9 @@ import { distanciasAteParedes, emMetros } from '../../compartilhado/montagem.ts'
 import type { Canto, Evento, Item, Movel, Ponto, Porta } from '../../compartilhado/tipos.ts';
 import { CORES } from '../cores.ts';
 
+/** Espaço em volta do salão pros textos. No celular, eles são mais curtos. */
 const MARGEM = 54;
+const MARGEM_CELULAR = 30;
 /** Distância em que um item gruda no alinhamento de outro, em metros. */
 const IMA = 0.12;
 const FONTE = '"Segoe UI", system-ui, sans-serif';
@@ -61,8 +63,15 @@ export function Planta({
   const [vista, setVista] = useState({ zoom: 1, x: 0, y: 0 });
   const [guias, setGuias] = useState<{ x?: number; y?: number }>({});
   const [portaSolta, setPortaSolta] = useState<Porta | null>(null);
+  const portaSoltaRef = useRef<Porta | null>(null);
   const [cantosSoltos, setCantosSoltos] = useState<Canto[] | null>(null);
   const [laco, setLaco] = useState<{ de: Ponto; ate: Ponto } | null>(null);
+  // Os eventos do mouse podem chegar antes de a tela atualizar, então leem daqui.
+  const lacoRef = useRef<{ de: Ponto; ate: Ponto } | null>(null);
+  const mudarLaco = (novo: typeof laco) => {
+    lacoRef.current = novo;
+    setLaco(novo);
+  };
   const puxando = useRef<Ponto | null>(null);
   const arrasto = useRef<{ inicio: Ponto; outros: { no: Konva.Node; x: number; y: number }[] } | null>(null);
 
@@ -84,9 +93,10 @@ export function Planta({
   const enquadro = useMemo(() => limites(contorno(evento.sala.pontos)), [evento.sala.pontos]);
   const larguraSala = Math.max(1, enquadro.x1 - enquadro.x0);
   const alturaSala = Math.max(1, enquadro.y1 - enquadro.y0);
+  const margem = tamanho.largura < 520 ? MARGEM_CELULAR : MARGEM;
   const ajuste = Math.max(
     3,
-    Math.min((tamanho.largura - MARGEM * 2) / larguraSala, (tamanho.altura - MARGEM * 2) / alturaSala),
+    Math.min((tamanho.largura - margem * 2) / larguraSala, (tamanho.altura - margem * 2) / alturaSala),
   );
   const escala = ajuste * vista.zoom;
   const origem = {
@@ -184,7 +194,7 @@ export function Planta({
 
   const portaNoMouse = (porta: Porta, no: Konva.Node): Porta => {
     const mouse = no.getStage()?.getPointerPosition();
-    const lugar = mouse && encaixarNaParede(naSala(mouse), evento.sala.pontos, porta.largura);
+    const lugar = mouse && encaixarNaParede(naSala(mouse), evento.sala.pontos, porta.largura, portaSoltaRef.current?.parede ?? porta.parede);
     if (!lugar) return porta;
     const { comprimento } = paredes[lugar.parede]!;
     const posicao = Math.max(porta.largura / 2, Math.min(comprimento - porta.largura / 2, arredondar(lugar.posicao)));
@@ -225,7 +235,7 @@ export function Planta({
       cursor(palco, 'grabbing');
     } else if (noVazio) {
       if (!e.evt.shiftKey) acoes.aoSelecionar?.(NADA);
-      setLaco({ de: mouse, ate: mouse });
+      mudarLaco({ de: mouse, ate: mouse });
     }
   };
 
@@ -235,25 +245,33 @@ export function Planta({
     if (puxando.current) {
       const { x, y } = puxando.current;
       setVista((v) => ({ ...v, x: mouse.x - x, y: mouse.y - y }));
-    } else if (laco) {
-      setLaco({ ...laco, ate: mouse });
+    } else if (lacoRef.current) {
+      mudarLaco({ ...lacoRef.current, ate: mouse });
     }
   };
 
-  const mouseSobe = (e: Konva.KonvaEventObject<MouseEvent>) => {
+  const mouseSobe = (e: MouseEvent) => {
     if (puxando.current) {
       puxando.current = null;
-      cursor(e.target, 'default');
+      const tela = caixa.current?.querySelector<HTMLElement>('.konvajs-content');
+      if (tela) tela.style.cursor = 'default';
     }
-    if (!laco) return;
-    const area = limites([naSala(laco.de), naSala(laco.ate)]);
-    if (Math.hypot(laco.ate.x - laco.de.x, laco.ate.y - laco.de.y) > 5) {
+    const atual = lacoRef.current;
+    if (!atual) return;
+    const area = limites([naSala(atual.de), naSala(atual.ate)]);
+    if (Math.hypot(atual.ate.x - atual.de.x, atual.ate.y - atual.de.y) > 5) {
       const dentro = itens.filter((i) => i.x >= area.x0 && i.x <= area.x1 && i.y >= area.y0 && i.y <= area.y1).map((i) => i.id);
-      const antes = e.evt.shiftKey ? idsSelecionados : [];
+      const antes = e.shiftKey ? idsSelecionados : [];
       acoes.aoSelecionar?.({ tipo: 'itens', ids: [...new Set([...antes, ...dentro])] });
     }
-    setLaco(null);
+    mudarLaco(null);
   };
+
+  // Escuta na página toda, porque o mouse pode ser solto em cima de um botão ou fora da planta.
+  useEffect(() => {
+    window.addEventListener('mouseup', mouseSobe);
+    return () => window.removeEventListener('mouseup', mouseSobe);
+  });
 
   const unico = idsSelecionados.length === 1 ? itens.find((i) => i.id === idsSelecionados[0]) : undefined;
   const medidas = unico && !somenteVer && !guias.x && !guias.y ? distanciasAteParedes(unico, evento.sala.pontos) : [];
@@ -277,11 +295,6 @@ export function Planta({
           }}
           onMouseDown={mouseDesce}
           onMouseMove={mouseMexe}
-          onMouseUp={mouseSobe}
-          onMouseLeave={() => {
-            puxando.current = null;
-            setLaco(null);
-          }}
         >
           <Layer listening={false}>
             <Line points={achatar(sala)} closed fill={CORES.piso} shadowColor="#17262b" shadowBlur={18} shadowOpacity={0.1} shadowOffsetY={5} />
@@ -302,7 +315,7 @@ export function Planta({
             })}
             <Line points={achatar(sala)} closed stroke={CORES.parede} strokeWidth={6} lineJoin="round" />
             {paredes.map((parede, i) => (
-              <MedidaDaParede key={i} numero={i + 1} pontos={parede.pontos} comprimento={parede.comprimento} sala={sala} px={px} py={py} />
+              <MedidaDaParede key={i} numero={i + 1} pontos={parede.pontos} comprimento={parede.comprimento} escala={escala} sala={sala} px={px} py={py} />
             ))}
           </Layer>
 
@@ -419,10 +432,12 @@ export function Planta({
                       const nova = portaNoMouse(porta, e.target);
                       const lugar = localizarPorta(nova, evento.sala.pontos);
                       if (lugar) e.target.position({ x: px(lugar.centro.x), y: py(lugar.centro.y) });
+                      portaSoltaRef.current = nova;
                       setPortaSolta(nova);
                     }}
                     onDragEnd={(e) => {
                       const nova = portaNoMouse(porta, e.target);
+                      portaSoltaRef.current = null;
                       setPortaSolta(null);
                       acoes.aoMudarEvento?.({ ...evento, portas: evento.portas.map((p) => (p.id === nova.id ? nova : p)) });
                     }}
@@ -543,7 +558,14 @@ interface TrechoProps {
   py: (y: number) => number;
 }
 
-function MedidaDaParede({ numero, pontos, comprimento, sala, px, py }: TrechoProps & { numero: number; comprimento: number; sala: Ponto[] }) {
+interface MedidaProps extends TrechoProps {
+  numero: number;
+  comprimento: number;
+  escala: number;
+  sala: Ponto[];
+}
+
+function MedidaDaParede({ numero, pontos, comprimento, escala, sala, px, py }: MedidaProps) {
   const k = Math.max(1, Math.round((pontos.length - 1) / 2));
   const p = pontos[k - 1]!;
   const q = pontos[k]!;
@@ -551,6 +573,8 @@ function MedidaDaParede({ numero, pontos, comprimento, sala, px, py }: TrechoPro
   if (tamanho === 0) return null;
   const meio = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   // O texto vai pro lado de fora do salão.
+  const espaco = comprimento * escala;
+  const texto = espaco > 105 ? `Parede ${numero} · ${emMetros(comprimento)}` : espaco > 60 ? `${numero} · ${emMetros(comprimento)}` : String(numero);
   let fora = { x: -(q.y - p.y) / tamanho, y: (q.x - p.x) / tamanho };
   if (dentroDoPoligono({ x: meio.x + fora.x * 0.02, y: meio.y + fora.y * 0.02 }, sala)) fora = { x: -fora.x, y: -fora.y };
   return (
@@ -562,7 +586,7 @@ function MedidaDaParede({ numero, pontos, comprimento, sala, px, py }: TrechoPro
       offsetX={70}
       offsetY={6}
       align="center"
-      text={`Parede ${numero} · ${emMetros(comprimento)}`}
+      text={texto}
       fontSize={11}
       fontFamily={FONTE}
       fill={CORES.suave}

@@ -23,17 +23,13 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
   // O palco vai primeiro, porque a pista e as mesas dependem dele.
   estruturas.sort((a, b) => Number(cena.movel(b.movelId)?.papel === 'foco') - Number(cena.movel(a.movelId)?.papel === 'foco'));
   for (const e of estruturas) colocarEstrutura(e, cena, criar);
-  for (const movel of evento.moveis) {
-    // Se faltou alguma estrutura obrigatória, tenta uma parede por vez.
-    for (let falta = movel.obrigatorio - cena.usados(movel.id); movel.categoria === 'estrutura' && falta > 0; falta--) {
-      const paredes = evento.sala.pontos.map((_, i) => i + 1);
-      if (!paredes.some((parede) => colocarEstrutura({ movelId: movel.id, onde: 'parede', parede, posicao: 0.5 }, cena, criar))) break;
-    }
-  }
+  const comArea = new Set(plano.areas.map((a) => a.movelId));
+  colocarQueFaltam(cena, criar, comArea);
 
   const filas = cena.colocados.filter((c) => c.movel.papel === 'comida').map((c) => faixaDaFila(c, 1));
-  cena.reservas = [...filas, ...reservarCorredores(cena, plano.areas)];
-  const areas = plano.areas
+  const planejadas = juntarAreasPequenas(plano.areas);
+  cena.reservas = [...filas, ...reservarCorredores(cena, planejadas)];
+  const areas = planejadas
     .map((area) => ({ area, movel: cena.movel(area.movelId) }))
     .filter((a): a is { area: AreaPlanejada; movel: Movel } => a.movel !== undefined);
   const prontas = areas.map(({ area, movel }) => ({ area, movel, itens: preencher(area, movel, area.lugares, cena, criar) }));
@@ -46,7 +42,8 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
     for (const abertura of [0.5, 1, 2, 4, 100]) {
       pronta.itens.forEach((i) => cena.tirar(i));
       const maior = abrirArea(pronta.area, abertura, cena);
-      const novos = preencher(maior, pronta.movel, meta, cena, criar);
+      // Só usa as laterais do palco se não couber de outro jeito.
+      const novos = preencher(maior, pronta.movel, meta, cena, criar, abertura < 100);
       if (contarLugaresDe(novos, pronta.movel) > contarLugaresDe(pronta.itens, pronta.movel)) {
         pronta.itens = novos;
         if (faltam() <= 0) break;
@@ -56,7 +53,41 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
       }
     }
   }
+  colocarQueFaltam(cena, criar);
   return numerar(equilibrarLugares(cena.colocados.map((c) => c.item), evento), evento);
+}
+
+/** Coloca as estruturas obrigatórias que faltam, tentando uma parede por vez. */
+function colocarQueFaltam(cena: Cena, criar: Criar, pular = new Set<string>()): void {
+  for (const movel of cena.evento.moveis) {
+    if (movel.categoria !== 'estrutura' || pular.has(movel.id)) continue;
+    for (let falta = movel.obrigatorio - cena.usados(movel.id); falta > 0; falta--) {
+      const paredes = cena.evento.sala.pontos.map((_, i) => i + 1);
+      if (!paredes.some((parede) => colocarEstrutura({ movelId: movel.id, onde: 'parede', parede, posicao: 0.5 }, cena, criar))) break;
+    }
+  }
+}
+
+/** O mesmo, num layout que já existe, sem mexer no que está no lugar. */
+export function completarEstruturas(evento: Evento, itens: Item[]): Item[] {
+  const cena = new Cena(evento, itens);
+  const antes = cena.colocados.length;
+  colocarQueFaltam(cena, criador(itens));
+  return numerar([...itens, ...cena.colocados.slice(antes).map((c) => c.item)], evento);
+}
+
+/** Uma mesa perdida num canto fica estranha. Os lugares dela vão pra maior área do mesmo tipo. */
+function juntarAreasPequenas(areas: AreaPlanejada[]): AreaPlanejada[] {
+  const total = areas.reduce((s, a) => s + a.lugares, 0);
+  const pequena = (a: AreaPlanejada) => a.lugares > 0 && a.lugares < total * 0.2;
+  const novas = areas.filter((a) => !pequena(a)).map((a) => ({ ...a }));
+  for (const area of areas.filter(pequena)) {
+    const iguais = novas.filter((n) => n.movelId === area.movelId && n.arranjo === area.arranjo);
+    const maior = iguais.sort((a, b) => b.lugares - a.lugares)[0];
+    if (maior) maior.lugares += area.lugares;
+    else novas.push(area);
+  }
+  return novas;
 }
 
 function criador(travados: Item[]) {
@@ -171,12 +202,36 @@ function abrirArea(area: AreaPlanejada, quanto: number, cena: Cena): AreaPlaneja
   };
 }
 
+/** Tira da área a faixa ao lado do palco, pra ninguém ficar sem ver. */
+function recuarDoFoco(area: AreaPlanejada, cena: Cena): AreaPlanejada {
+  const foco = cena.foco();
+  if (!foco || area.arranjo === 'circulo' || area.lugares === 0) return area;
+  const angulo = ((enquadrar(area, cena).angulo % 360) + 360) % 360;
+  const b = limites(foco.corpo.pontos);
+  const d = cena.evento.regras.distanciaFoco;
+  const nova = {
+    ...area,
+    x0: Math.min(area.x0, area.x1),
+    x1: Math.max(area.x0, area.x1),
+    y0: Math.min(area.y0, area.y1),
+    y1: Math.max(area.y0, area.y1),
+  };
+  if (angulo === 0) nova.y0 = Math.max(nova.y0, b.y1 + d);
+  else if (angulo === 90) nova.x1 = Math.min(nova.x1, b.x0 - d);
+  else if (angulo === 180) nova.y1 = Math.min(nova.y1, b.y0 - d);
+  else if (angulo === 270) nova.x0 = Math.max(nova.x0, b.x1 + d);
+  // Se sobrar muito pouco, é porque a área era mesmo do lado do palco.
+  return nova.x1 - nova.x0 >= 3 && nova.y1 - nova.y0 >= 3 ? nova : area;
+}
+
 /** A área vista por quem está sentado: u é pro lado, v é pra trás. */
 interface Quadro {
   angulo: number;
   meiaLargura: number;
   meiaProfundidade: number;
   ponto(u: number, v: number): Ponto;
+  /** O contrário de ponto(): x é u, e y é v. */
+  local(p: Ponto): Ponto;
 }
 
 function enquadrar(area: AreaPlanejada, cena: Cena): Quadro {
@@ -196,11 +251,13 @@ function enquadrar(area: AreaPlanejada, cena: Cena): Quadro {
       const p = girar({ x: u, y: v }, angulo);
       return { x: centro.x + p.x, y: centro.y + p.y };
     },
+    local: (p) => girar({ x: p.x - centro.x, y: p.y - centro.y }, -angulo),
   };
 }
 
 /** Testa as arrumações possíveis e fica com a primeira completa, ou com a que coube mais. */
-function preencher(area: AreaPlanejada, movel: Movel, lugares: number, cena: Cena, criar: Criar): Item[] {
+function preencher(original: AreaPlanejada, movel: Movel, lugares: number, cena: Cena, criar: Criar, recuar = true): Item[] {
+  const area = recuar ? recuarDoFoco(original, cena) : original;
   const quadro = enquadrar(area, cena);
   const lado = ladoPadrao(area, movel);
   const maximo = maximoDeCadeiras({ lado }, movel);
@@ -210,11 +267,18 @@ function preencher(area: AreaPlanejada, movel: Movel, lugares: number, cena: Cen
   const alvo = Math.min(pedidos, movel.estoque - cena.usados(movel.id), MAX_ITENS - cena.colocados.length);
   if (alvo <= 0) return [];
 
+  // No U, na mesa única e nas fileiras de mesas, uma mesa a mais deixa os dois lados iguais.
+  const simetrico = ['u', 'mesa_unica', 'escolar', 'espinha'].includes(area.arranjo) && ehMesa(movel);
+  const disponiveis = movel.estoque - cena.usados(movel.id);
+  const organizar = ['mesas', 'circulo'].includes(area.arranjo);
+
   let melhor: Item[] = [];
+  let menorNota = Infinity;
   for (const vagas of opcoes(area, movel, lado, cadeiras, alvo, quadro, cena)) {
+    const limite = simetrico ? Math.min(disponiveis, completarPar(area, vagas.length, alvo)) : alvo;
     const itens: Item[] = [];
     for (const vaga of vagas) {
-      if (itens.length >= alvo) break;
+      if (itens.length >= limite) break;
       const item = criar(movel, { ...vaga, x: arredondar(vaga.x), y: arredondar(vaga.y) }, area.nome, cadeiras);
       if (cena.cabe(item)) {
         cena.colocar(item);
@@ -222,11 +286,55 @@ function preencher(area: AreaPlanejada, movel: Movel, lugares: number, cena: Cen
       }
     }
     itens.forEach((i) => cena.tirar(i));
-    if (itens.length > melhor.length) melhor = itens;
-    if (melhor.length >= alvo) break;
+    const faltaram = Math.max(0, alvo - itens.length);
+    const nota = faltaram * 1000 + (area.arranjo === 'circulo' ? desvio(itens, quadro, cena) : organizar ? desordem(itens, quadro) : 0);
+    if (nota < menorNota) {
+      menorNota = nota;
+      melhor = itens;
+    }
+    // Nos outros arranjos, as opções já vêm da melhor pra pior.
+    if (faltaram === 0 && !organizar) break;
   }
   melhor.forEach((i) => cena.colocar(i));
   return melhor;
+}
+
+/** Quantas mesas usar pra fechar a forma: o U inteiro, ou a última fileira com os blocos iguais. */
+function completarPar(area: AreaPlanejada, vagas: number, alvo: number): number {
+  if (area.arranjo === 'u' || area.arranjo === 'mesa_unica') return vagas;
+  const blocos = area.arranjo === 'espinha' ? 2 : Math.max(1, Math.min(4, area.blocos ?? 2));
+  return blocos === 2 ? Math.ceil(alvo / 2) * 2 : alvo;
+}
+
+/** Nota dos anéis: mesas sem par do outro lado do eixo do foco e mesas no miolo pesam mais. */
+function desvio(itens: Item[], quadro: Quadro, cena: Cena): number {
+  const foco = cena.foco()?.item;
+  const doFoco = foco ? quadro.local(foco) : { x: 0, y: -1 };
+  const eixo = (Math.atan2(doFoco.x, -doFoco.y) * 180) / Math.PI;
+  const locais = itens.map((i) => girar(quadro.local(i), -eixo));
+  const semPar = locais.filter((p) => !locais.some((q) => Math.hypot(q.x + p.x, q.y - p.y) < 0.4)).length;
+  const raio = Math.min(quadro.meiaLargura, quadro.meiaProfundidade);
+  const noMiolo = locais.filter((p) => Math.hypot(p.x, p.y) < raio * 0.45).length;
+  return semPar + noMiolo * 0.6;
+}
+
+/** Nota pra comparar arrumações completas: fileiras desiguais e mesas fora do centro pesam mais. */
+function desordem(itens: Item[], quadro: Quadro): number {
+  if (itens.length === 0) return 0;
+  const locais = itens.map((i) => quadro.local(i));
+  const fileiras: number[][] = [];
+  for (const p of [...locais].sort((a, b) => a.y - b.y)) {
+    const ultima = fileiras.at(-1);
+    if (ultima && Math.abs(ultima[0]! - p.y) < 0.4) ultima.push(p.y);
+    else fileiras.push([p.y]);
+  }
+  const maior = Math.max(...fileiras.map((f) => f.length));
+  // A última fileira pode ser menor, porque a sobra fica centralizada.
+  const buracos = fileiras.slice(0, -1).reduce((s, f) => s + maior - f.length, 0);
+  const media = (eixo: 'x' | 'y') => locais.reduce((s, p) => s + p[eixo], 0) / locais.length;
+  const torto = Math.abs(media('x')) + Math.abs(media('y')) * 0.3;
+  const colunas = new Set(locais.map((p) => Math.round(p.x * 2))).size;
+  return buracos * 2 + torto + Math.max(0, colunas - maior * 2) * 0.5;
 }
 
 function ladoPadrao(area: AreaPlanejada, movel: Movel): Item['lado'] {
@@ -263,7 +371,7 @@ function opcoes(
       if (retangular) return mesaUnica(movel, lado, alvo, quadro);
       break;
     case 'circulo':
-      return [...circulos(movel, lado, cadeiras, alvo, quadro, cena), ...grades(area, movel, lado, cadeiras, alvo, quadro, cena)];
+      return circulos(movel, lado, cadeiras, alvo, quadro, cena);
     case 'mesas':
   }
   return grades(area, movel, lado, cadeiras, alvo, quadro, cena);
@@ -302,6 +410,7 @@ function grades(
   const maxColunas = Math.max(1, Math.floor(sobraX / passoX + 1e-6) + 1);
   const maxLinhas = Math.max(1, Math.floor(sobraY / passoY + 1e-6) + 1);
   const foco = cena.foco()?.item;
+  const folga = (passo: number) => (cadeiras > 0 ? passo * 1.35 : Math.max(passo * 1.35, 3.2));
 
   const grade = (colunas: number, linhas: number, eX: number, eY: number, du = 0, dv = 0): Vaga[] => {
     const vagas: Vaga[] = [];
@@ -326,8 +435,8 @@ function grades(
   for (let colunas = 1; colunas <= maxColunas; colunas++) {
     const linhas = Math.ceil(alvo / colunas);
     if (linhas > maxLinhas) continue;
-    const eX = colunas > 1 ? Math.min(sobraX / (colunas - 1), passoX * 1.35) : passoX;
-    const eY = linhas > 1 ? Math.min(sobraY / (linhas - 1), passoY * 1.35) : passoY;
+    const eX = colunas > 1 ? Math.min(sobraX / (colunas - 1), folga(passoX)) : passoX;
+    const eY = linhas > 1 ? Math.min(sobraY / (linhas - 1), folga(passoY)) : passoY;
     const nota = (colunas * linhas - alvo) + Math.abs(Math.log(eX / eY)) * 3 + Math.abs(Math.log((colunas * eX) / (linhas * eY)));
     folgadas.push({ nota, vagas: grade(colunas, linhas, eX, eY) });
   }
@@ -436,6 +545,7 @@ function formatoU(movel: Movel, alvo: number, quadro: Quadro, cena: Cena): Vaga[
       vagas.push({ ...quadro.ponto((base * w - d) / 2, v), rotacao: quadro.angulo + 90, lado: 'cima' });
     }
     const sobra = base + 2 * braco - alvo;
+    if (sobra > 1) continue;
     achadas.push({ nota: passou * 100 + sobra * 3 + Math.abs(Math.log(profundidade / largura / 1.1)) * 4, vagas });
   }
   return achadas.sort((a, b) => a.nota - b.nota).map((a) => a.vagas);
@@ -459,27 +569,41 @@ function mesaUnica(movel: Movel, lado: Item['lado'], alvo: number, quadro: Quadr
   return [montarNoSentido(emPe), montarNoSentido(!emPe)];
 }
 
-/** Anéis de mesas, de fora pra dentro. Bom pra salão redondo e pra deixar o meio livre. */
+/**
+ * Anéis de mesas, de fora pra dentro, com o meio livre. As vagas saem em pares,
+ * uma de cada lado do eixo do foco, pra ficar simétrico.
+ */
 function circulos(movel: Movel, lado: Item['lado'], cadeiras: number, alvo: number, quadro: Quadro, cena: Cena): Vaga[][] {
   const b = caixa(movel, lado, cadeiras, cena);
   const diametro = Math.max(b.x1 - b.x0, b.y1 - b.y0);
   const passo = diametro + cena.evento.regras.corredor + 0.02;
-  const raioMaximo = Math.min(quadro.meiaLargura, quadro.meiaProfundidade) - diametro / 2;
+  // Um pouco menor que a área, pra caber a passagem entre as cadeiras e a parede.
+  const raioMaximo = Math.min(quadro.meiaLargura, quadro.meiaProfundidade) - diametro / 2 - 0.45;
+  const foco = cena.foco()?.item;
+  const doFoco = foco ? quadro.local(foco) : { x: 0, y: -1 };
+  const eixo = (Math.atan2(doFoco.x, -doFoco.y) * 180) / Math.PI;
+
+  const anel = (raio: number, quantas: number, comeco: number): Vaga[] =>
+    Array.from({ length: quantas }, (_, k) => {
+      const afastamento = (360 / quantas) * (k + comeco) - 180;
+      return { afastamento, graus: eixo + 180 + afastamento };
+    })
+      // Começa do lado oposto ao foco, que é de onde se vê melhor.
+      .sort((p, q) => Math.abs(p.afastamento) - Math.abs(q.afastamento))
+      .map(({ graus }) => {
+        const p = girar({ x: 0, y: -raio }, graus);
+        return { ...quadro.ponto(p.x, p.y), rotacao: movel.categoria === 'mesa_redonda' ? 0 : quadro.angulo + graus, lado };
+      });
+  const cabem = (raio: number) => Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, passo / (2 * raio))) + 1e-6));
+
   const opcoes: Vaga[][] = [];
-  for (let raioDeFora = raioMaximo; raioDeFora > Math.max(passo / 2, raioMaximo - 1); raioDeFora -= 0.2) {
-    for (const inicio of [0, 0.5]) {
-      const vagas: Vaga[] = [];
-      for (let raio = raioDeFora; raio >= passo / 2; raio -= passo) {
-        const cabem = Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, passo / (2 * raio))) + 1e-6));
-        const faltam = alvo - vagas.length;
-        const quantas = faltam > 0 ? Math.min(cabem, Math.max(faltam, 3)) : cabem;
-        for (let k = 0; k < quantas; k++) {
-          const graus = (360 / quantas) * (k + inicio);
-          const p = girar({ x: 0, y: -raio }, graus);
-          vagas.push({ ...quadro.ponto(p.x, p.y), rotacao: movel.categoria === 'mesa_redonda' ? 0 : quadro.angulo + graus, lado });
-        }
+  for (let raio = raioMaximo; raio > Math.max(passo / 2, raioMaximo - 1.2); raio -= 0.2) {
+    for (let quantas = cabem(raio); quantas >= Math.min(alvo, cabem(raio)); quantas--) {
+      for (const comeco of [0, 0.5]) {
+        const vagas = anel(raio, quantas, comeco);
+        for (let dentro = raio - passo; dentro >= passo / 2; dentro -= passo) vagas.push(...anel(dentro, cabem(dentro), comeco));
+        opcoes.push(vagas);
       }
-      opcoes.push(vagas);
     }
   }
   return opcoes;

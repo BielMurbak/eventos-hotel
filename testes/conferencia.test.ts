@@ -245,6 +245,9 @@ describe('paredes curvas e portas', () => {
     // Perto do canto, ela para antes de passar da ponta.
     expect(encaixarNaParede({ x: 0.1, y: -1 }, sala, 2)).toEqual({ parede: 0, posicao: 1 });
     expect(encaixarNaParede({ x: 1, y: 1 }, sala, 50)).toBeNull();
+    // Entre duas paredes, ela fica na que já estava. Só muda quando chega bem perto da outra.
+    expect(encaixarNaParede({ x: 2, y: 2.5 }, sala, 1, 0)?.parede).toBe(0);
+    expect(encaixarNaParede({ x: 0.2, y: 2.5 }, sala, 1, 0)?.parede).toBe(3);
   });
 
   it('a mesa respeita a parede curva', () => {
