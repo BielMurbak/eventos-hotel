@@ -28,7 +28,8 @@ export async function planejar(
   const resposta = await fetch('/api/planejar', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(pedido),
+    // A imagem da planta baixa só serve pra desenhar; o gerador não precisa dela.
+    body: JSON.stringify({ ...pedido, evento: { ...pedido.evento, sala: { ...pedido.evento.sala, planta: null } } }),
     signal: sinal,
   });
   if (!resposta.ok || !resposta.body) {

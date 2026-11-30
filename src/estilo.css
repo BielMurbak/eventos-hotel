@@ -917,6 +917,173 @@ button.so-icone.microfone[aria-pressed='true'] {
   background: var(--linha);
 }
 
+/* Planta baixa */
+
+.importar-planta {
+  width: min(1040px, 96vw);
+}
+
+.soltar-planta {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-height: 220px;
+  padding: 24px;
+  border: 2px dashed var(--borda);
+  background: var(--leve);
+  text-align: center;
+}
+
+.soltar-planta span {
+  color: var(--suave);
+  font-size: 13px;
+}
+
+.planta-importada {
+  position: relative;
+  max-height: 58dvh;
+  overflow: auto;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: #fff;
+}
+
+.entrada i.antes {
+  right: auto;
+  left: 10px;
+}
+
+.entrada i.antes + input {
+  padding-left: 26px;
+}
+
+.planta-ocupada {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 70%);
+  font-weight: 600;
+}
+
+.caixa-marcada {
+  fill: rgb(37 99 235 / 12%);
+  stroke: var(--selecao);
+  stroke-dasharray: 8 5;
+}
+
+.planta-importada svg[data-modo='marcar'],
+.planta-importada svg[data-modo='a-mao'] {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.planta-importada svg[data-modo='ajustar'] .canto-planta {
+  cursor: grab;
+  touch-action: none;
+}
+
+.planta-quadro {
+  position: relative;
+}
+
+.planta-importada img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.planta-importada svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.contorno-fechado {
+  fill: rgb(29 78 95 / 18%);
+  stroke: var(--destaque);
+  stroke-linejoin: round;
+}
+
+.contorno-aberto {
+  fill: rgb(37 99 235 / 8%);
+  stroke: var(--selecao);
+  stroke-dasharray: 6 4;
+}
+
+.canto-planta {
+  fill: #fff;
+  stroke: var(--destaque);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.primeiro-canto {
+  fill: var(--ouro);
+  stroke: #fff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.planta-acoes,
+.planta-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.planta-acoes .dica {
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+}
+
+.planta-rodape {
+  justify-content: flex-end;
+}
+
+.planta-dados {
+  display: grid;
+  gap: 10px;
+}
+
+.salao-salvo {
+  position: relative;
+  display: grid;
+}
+
+.salao-salvo > button:first-child {
+  flex-direction: column;
+  justify-content: start;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.salao-salvo svg {
+  width: 100%;
+  height: 38px;
+  fill: var(--destaque-leve);
+  stroke: var(--destaque);
+  stroke-width: 1.6;
+}
+
+.apagar-salao {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-height: 20px;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--suave);
+}
+
 .aviso-3d {
   margin: auto;
   padding: 24px;

@@ -17,6 +17,7 @@
     "@google/genai": "^3.6.1",
     "fastify": "^5.12.8",
     "konva": "^10.11.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-konva": "^19.3.2",

@@ -27,6 +27,20 @@ export const cantoSchema = z.object({
   curva: z.number().finite().min(-50).max(50).default(0),
 });
 
+/** Imagem da planta baixa, embaixo do salão. Posição e tamanho em metros. */
+export const fundoSchema = z.object({
+  imagem: z
+    .string()
+    .max(4_000_000)
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, 'Imagem da planta em formato inválido'),
+  x: metros,
+  y: metros,
+  largura: z.number().finite().positive().max(1000),
+  altura: z.number().finite().positive().max(1000),
+  opacidade: z.number().min(0.05).max(1).default(0.55),
+  visivel: z.boolean().default(true),
+});
+
 export const portaSchema = z.object({
   id: texto(60).min(1),
   nome: texto(60),
@@ -118,6 +132,8 @@ export const eventoSchema = z
       pontos: z.array(cantoSchema).min(3).max(40),
       /** Lotação autorizada do salão. 0 = não informada. */
       lotacao: z.number().int().min(0).max(20000).default(0),
+      /** Planta baixa importada, pra desenhar por cima. */
+      planta: fundoSchema.nullable().default(null),
     }),
     portas: z.array(portaSchema).max(20),
     fixos: z.array(fixoSchema).max(60),
@@ -226,6 +242,7 @@ export const layoutSchema = z.object({
 
 export type Canto = z.infer<typeof cantoSchema>;
 export type Porta = z.infer<typeof portaSchema>;
+export type Fundo = z.infer<typeof fundoSchema>;
 export type Fixo = z.infer<typeof fixoSchema>;
 export type Movel = z.infer<typeof movelSchema>;
 export type Evento = z.infer<typeof eventoSchema>;

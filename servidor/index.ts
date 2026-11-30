@@ -6,7 +6,9 @@ import { z } from 'zod';
 import { conferirCadastro } from '../compartilhado/geometria.ts';
 import { eventoSchema, itemSchema, layoutSchema, type Layout, type Progresso } from '../compartilhado/tipos.ts';
 import { criarProvedor, geradorAtual } from './configuracao.ts';
+import { medirPlanta } from './medirPlanta.ts';
 import { planejarEvento } from './planejar.ts';
+import { lerPlantaComClaude, pastaDoClaude } from './provedores/claude.ts';
 import { ErroDoGerador, type Provedor } from './provedores/tipos.ts';
 
 const PORTA = 3340;
@@ -69,6 +71,47 @@ app.post('/api/planejar', async (req, res) => {
     });
 
   return res.type('application/x-ndjson').header('cache-control', 'no-store').send(saida);
+});
+
+const medidaSchema = z.object({
+  imagem: z
+    .string()
+    .max(2_800_000)
+    .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/),
+  largura: z.number().int().positive().max(10000),
+  altura: z.number().int().positive().max(10000),
+  caixa: z.object({ x0: z.number(), y0: z.number(), x1: z.number(), y1: z.number() }),
+});
+
+/** Lê as medidas escritas na planta baixa, pra saber o tamanho do salão em metros. */
+app.post('/api/medir-planta', async (req, res) => {
+  const lido = medidaSchema.safeParse(req.body);
+  if (!lido.success) return res.code(400).send({ erro: 'Imagem da planta inválida.' });
+  const gerador = geradorAtual();
+  // Por enquanto, só o Claude Code da assinatura lê imagens aqui.
+  if (gerador !== 'haiku' && gerador !== 'sonnet') {
+    // Resposta normal (não erro): a tela só pede a largura pra pessoa.
+    return res.send({ erro: 'Pra ler as medidas sozinho, use GERADOR=haiku no .env. Enquanto isso, digite a largura do salão.' });
+  }
+  const { imagem, largura, altura, caixa } = lido.data;
+  const [, tipo, base64] = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(imagem)!;
+  const cancelar = new AbortController();
+  res.raw.on('close', () => cancelar.abort());
+  try {
+    const medida = await medirPlanta(
+      { base64: base64!, extensao: tipo === 'jpeg' ? 'jpg' : (tipo as 'png' | 'webp'), largura, altura },
+      caixa,
+      pastaDoClaude(),
+      (arquivo, pedido, sinal) => lerPlantaComClaude(gerador, arquivo, pedido, sinal),
+      cancelar.signal,
+    );
+    return medida;
+  } catch (e) {
+    const conhecido = e instanceof ErroDoGerador;
+    if (conhecido) app.log.warn(e.detalhe);
+    else app.log.error(e);
+    return res.code(502).send({ erro: conhecido ? e.message : 'Não consegui ler as medidas da planta. Digite a largura do salão.' });
+  }
 });
 
 /** Modelos prontos. Um arquivo com defeito é ignorado e não derruba a lista. */

@@ -30,7 +30,7 @@ describe('edição do salão', () => {
 
   it('dividir uma parede curva mantém o formato', () => {
     const redondo = MODELOS_DE_SALA.find((m) => m.id === 'redondo')!;
-    const e = { ...eventoExemplo(), portas: [], sala: { nome: '', lotacao: 0, pontos: redondo.desenhar({ d: 14 }) } };
+    const e = { ...eventoExemplo(), portas: [], sala: { nome: '', lotacao: 0, planta: null, pontos: redondo.desenhar({ d: 14 }) } };
     const antes = area(contorno(e.sala.pontos));
     expect(area(contorno(dividirParede(e, 0).sala.pontos)) / antes).toBeCloseTo(1, 1);
   });

@@ -71,6 +71,15 @@ Esta versão ainda não tem um gerador que use chave de API da Anthropic. Ele es
 
 ## Como usar
 
+### Importar a planta baixa
+Na aba **Salão**, clique em **Importar planta baixa** e escolha o **PDF ou a imagem** (PNG, JPG) da planta.
+
+1. **Salão.** Numa planta simples, o sistema acha o contorno do salão sozinho. Numa prancha com o prédio inteiro, ele pede pra você **arrastar um retângulo em volta do salão** e procura as paredes ali dentro. Se o salão for aberto (pro corredor, pro deck), ele usa o retângulo. Dá pra **arrastar os cantos**, **contornar à mão** clicando nos cantos e **girar** a planta.
+2. **Tamanho.** Com `GERADOR=haiku` ou `sonnet`, a IA lê as medidas escritas na planta. Num PDF de projeto, basta digitar a **escala** (ex.: 1:125, escrita perto do título da planta). Sem nada disso, digite a largura do salão.
+3. **Nome.** Digite o nome (ex.: "Restaurante Allegro") e clique em **Salvar e usar**.
+
+O salão vai pra **Meus salões**, pronto pra escolher em outros eventos, e a planta fica embaixo do desenho, pra você arrastar as portas e os pilares por cima. Dá pra esconder a planta ou mudar a transparência. **Salvar este salão** guarda qualquer salão, mesmo desenhado à mão. Os salões ficam só neste navegador.
+
 ### Montar o salão
 Na aba **Salão**, escolha o formato mais parecido e ajuste as medidas. O formato **Dois salões com diagonal** serve pra um salão grande ligado a um menor. Em **Desenhar no salão**:
 

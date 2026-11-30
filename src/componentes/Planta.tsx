@@ -1,6 +1,6 @@
 import type Konva from 'konva';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Circle, Group, Layer, Line, Rect, Stage, Text } from 'react-konva';
+import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import { arredondar, mudarCantos } from '../../compartilhado/edicao.ts';
 import {
   cadeirasDaMesa,
@@ -83,6 +83,9 @@ export function Planta({
     observador.observe(caixa.current);
     return () => observador.disconnect();
   }, []);
+
+  const fundo = evento.sala.planta?.visivel ? evento.sala.planta : null;
+  const imagemDoFundo = useImagem(fundo?.imagem);
 
   const cantos = cantosSoltos ?? evento.sala.pontos;
   const sala = useMemo(() => contorno(cantos), [cantos]);
@@ -309,6 +312,16 @@ export function Planta({
                 <Line key={i} points={pontos} stroke={CORES.grade} strokeWidth={1} />
               ))}
             </Group>
+            {fundo && imagemDoFundo && (
+              <KonvaImage
+                image={imagemDoFundo}
+                x={px(fundo.x)}
+                y={py(fundo.y)}
+                width={fundo.largura * escala}
+                height={fundo.altura * escala}
+                opacity={fundo.opacidade}
+              />
+            )}
             {portas.map((porta) => {
               const local = localizarPorta(porta, cantos);
               return local && <Line key={porta.id} points={achatar(local.areaLivre.pontos)} closed fill={CORES.portaLivre} />;
@@ -714,4 +727,23 @@ function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
       )}
     </>
   );
+}
+
+/** Carrega a imagem da planta baixa pra desenhar no fundo. */
+function useImagem(src: string | undefined): HTMLImageElement | null {
+  const [imagem, setImagem] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!src) {
+      setImagem(null);
+      return;
+    }
+    const nova = new window.Image();
+    let ativo = true;
+    nova.onload = () => ativo && setImagem(nova);
+    nova.src = src;
+    return () => {
+      ativo = false;
+    };
+  }, [src]);
+  return imagem;
 }

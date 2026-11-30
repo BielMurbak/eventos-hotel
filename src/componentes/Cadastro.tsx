@@ -7,7 +7,9 @@ import { aplicarSugestoes, DESCRICOES_TIPO, NOMES_TIPO } from '../../compartilha
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
 import { CATEGORIAS, PAPEIS, TIPOS_EVENTO, type Evento, type Movel, type TipoEvento } from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
+import { salaoDoEvento, usarSalao, useSaloes } from '../saloes.ts';
 import { Marcar, Numero, Secao, Texto } from './Campos.tsx';
+import { ImportarPlanta } from './ImportarPlanta.tsx';
 import { juntarFala, Microfone } from './Microfone.tsx';
 import type { Selecao } from './Planta.tsx';
 
@@ -305,16 +307,103 @@ function Contador({ rotulo, valor, maximo, aoMudar }: { rotulo: string; valor: n
 
 function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSelecionar }: Props) {
   const [modelo, setModelo] = useState<{ id: string; medidas: Record<string, number> } | null>(null);
+  const [importando, setImportando] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const biblioteca = useSaloes();
   const escolhido = MODELOS_DE_SALA.find((m) => m.id === modelo?.id);
-  const { pontos } = evento.sala;
+  const { pontos, planta } = evento.sala;
   const b = limites(contorno(pontos));
   const meio = { x: Math.round((b.x0 + b.x1) * 5) / 10, y: Math.round((b.y0 + b.y1) * 5) / 10 };
+  const mudarPlanta = (parte: Partial<NonNullable<typeof planta>>, grupo = 'planta') =>
+    planta && aoMudar({ ...evento, sala: { ...evento.sala, planta: { ...planta, ...parte } } }, grupo);
+  const salvarSalao = (alvo = evento) => {
+    if (biblioteca.salvar(salaoDoEvento(alvo))) setAviso(`"${alvo.sala.nome}" foi salvo em Meus salões.`);
+  };
 
   return (
     <div className="painel">
       <Texto rotulo="Nome do salão" valor={evento.sala.nome} maximo={100} aoMudar={(nome) => aoMudar({ ...evento, sala: { ...evento.sala, nome } }, 'sala-nome')} />
 
-      <h3>Escolha o formato mais parecido</h3>
+      <button type="button" className="largo principal" onClick={() => setImportando(true)}>
+        <Icone nome="abrir" /> Importar planta baixa
+      </button>
+      {importando && (
+        <ImportarPlanta
+          aoFechar={() => setImportando(false)}
+          aoUsar={({ nome, cantos, planta: fundo }) => {
+            // As portas e os pilares vão junto pro novo formato; depois é só arrastar por cima da planta.
+            const novo = trocarSala(evento, cantos);
+            const pronto = { ...novo, sala: { ...novo.sala, nome, planta: fundo } };
+            setModelo(null);
+            aoMudar(pronto);
+            salvarSalao(pronto);
+          }}
+        />
+      )}
+
+      {biblioteca.saloes.length > 0 && (
+        <>
+          <h3>Meus salões</h3>
+          <div className="formatos">
+            {biblioteca.saloes.map((salao) => {
+              const desenho = desenhoDaSala(salao.sala.pontos);
+              return (
+                <div key={salao.id} className="salao-salvo">
+                  <button
+                    type="button"
+                    title={`Usar ${salao.sala.nome}`}
+                    onClick={() => {
+                      setModelo(null);
+                      setAviso('');
+                      aoMudar(usarSalao(evento, salao));
+                    }}
+                  >
+                    <svg viewBox={desenho.caixa} aria-hidden="true">
+                      <path d={desenho.caminho} vectorEffect="non-scaling-stroke" />
+                    </svg>
+                    {salao.sala.nome || 'Sem nome'}
+                  </button>
+                  <button type="button" className="apagar-salao" aria-label={`Apagar ${salao.sala.nome} de Meus salões`} onClick={() => biblioteca.apagar(salao.id)}>
+                    <Icone nome="fechar" tamanho={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <button type="button" className="largo" disabled={!evento.sala.nome.trim()} onClick={() => salvarSalao()}>
+        <Icone nome="baixar" /> Salvar este salão em Meus salões
+      </button>
+      {(aviso || biblioteca.erro) && (
+        <p className={`dica ${biblioteca.erro ? 'erro-microfone' : ''}`} role="status">
+          {biblioteca.erro || aviso}
+        </p>
+      )}
+
+      {planta && (
+        <Secao titulo="Planta baixa de fundo" resumo={planta.visivel ? 'aparecendo' : 'escondida'} aberta>
+          <Marcar rotulo="Mostrar a planta embaixo do salão" valor={planta.visivel} aoMudar={(visivel) => mudarPlanta({ visivel }, '')} />
+          <label className="campo">
+            <span>Transparência da planta</span>
+            <input
+              type="range"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={planta.opacidade}
+              disabled={!planta.visivel}
+              onChange={(e) => mudarPlanta({ opacidade: Number(e.target.value) })}
+            />
+          </label>
+          <p className="dica">Arraste as portas e os pilares por cima da planta pra ficarem no lugar certo.</p>
+          <button type="button" onClick={() => aoMudar({ ...evento, sala: { ...evento.sala, planta: null } })}>
+            <Icone nome="remover" /> Tirar a planta de fundo
+          </button>
+        </Secao>
+      )}
+
+      <h3>Ou escolha o formato mais parecido</h3>
       <div className="formatos">
         {MODELOS_DE_SALA.map((m) => {
           const desenho = desenhoDaSala(m.desenhar(medidasIniciais(m)));

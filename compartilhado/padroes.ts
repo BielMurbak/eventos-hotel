@@ -100,6 +100,7 @@ export function eventoExemplo(): Evento {
       nome: 'Salão principal',
       pontos: [reto(0, 0), reto(18, 0), reto(18, 9), reto(12, 9), reto(12, 15), reto(0, 15)],
       lotacao: 0,
+      planta: null,
     },
     portas: [
       { id: 'porta-1', nome: 'Entrada principal', parede: 4, posicao: 6, largura: 1.8, livre: 1.5 },

@@ -45,12 +45,17 @@ function procurarClaude(): string | undefined {
 
 export const temClaude = () => procurarClaude() !== undefined;
 
+/** Pasta vazia onde o Claude Code roda, pra não carregar nada do projeto. */
+export function pastaDoClaude(): string {
+  const pasta = join(tmpdir(), 'eventos-hotel');
+  mkdirSync(pasta, { recursive: true });
+  return pasta;
+}
+
 function rodar(argumentos: string[], entrada: string, sinal: AbortSignal): Promise<string> {
   const executavel = procurarClaude();
   if (!executavel) throw new ErroDoGerador(NAO_CONFIGURADO, 'Claude Code não encontrado no PATH.');
-  // Pasta vazia, pra não carregar nada do projeto.
-  const pasta = join(tmpdir(), 'eventos-hotel');
-  mkdirSync(pasta, { recursive: true });
+  const pasta = pastaDoClaude();
   return new Promise((resolver, rejeitar) => {
     const processo = spawn(executavel, argumentos, {
       cwd: pasta,
@@ -99,6 +104,36 @@ export async function exigirAssinatura(sinal: AbortSignal): Promise<void> {
     throw new ErroDoGerador(NAO_CONFIGURADO, 'Bloqueado pra não gerar cobrança: o Claude Code não está com o login da assinatura.');
   }
   loginConferidoEm = Date.now();
+}
+
+/**
+ * Lê as medidas de uma planta baixa. A imagem fica num arquivo dentro da
+ * pasta do Claude Code, e ele só pode usar a leitura de arquivos.
+ */
+export async function lerPlantaComClaude(nome: NomeModelo, arquivo: string, pedido: string, sinal: AbortSignal): Promise<unknown> {
+  await exigirAssinatura(sinal);
+  const resposta = lerObjeto(
+    await rodar(
+      [
+        '-p',
+        '--model', MODELOS[nome],
+        '--effort', 'low',
+        '--tools', 'Read', // só ler a imagem; sem terminal, sem internet, sem escrever
+        '--allowedTools', `Read(./${arquivo})`,
+        '--strict-mcp-config',
+        '--disable-slash-commands',
+        '--setting-sources', '',
+        '--no-session-persistence',
+        '--system-prompt', 'Você lê plantas baixas de salões de eventos e responde só com o JSON pedido.',
+        '--output-format', 'json',
+      ],
+      pedido,
+      sinal,
+    ),
+  );
+  const resultado = typeof resposta.result === 'string' ? resposta.result : '';
+  if (resposta.is_error === true) throw new ErroDoGerador(FORA_DO_AR, `Claude Code: ${resultado.slice(0, 300)}`);
+  return extrairJson(resultado);
 }
 
 export function provedorClaude(nome: NomeModelo): Provedor {
