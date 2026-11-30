@@ -55,6 +55,14 @@ Na aba **Salão**, escolha o formato mais parecido e ajuste as medidas. O format
 | Criar um canto | Clique duas vezes no losango. |
 | Remover um canto | Clique duas vezes no círculo. |
 
+### Escolher as mesas e as cadeiras
+Na aba **Evento**, em **Mesas e cadeiras**:
+
+- **Automático**: o gerador decide quantas mesas usar e quantas cadeiras pôr em cada uma.
+- **Eu escolho**: você escolhe o tipo de mesa, quantas mesas e quantas cadeiras por mesa. Os lugares sentados viram mesas × cadeiras.
+
+Com **Eu escolho**, o botão **Montar estas mesas agora** monta o layout na hora, **sem gerador e sem chave**. As estruturas obrigatórias (palco, buffet...) vão pras paredes e as mesas ocupam o resto. O **Gerar layout** também respeita a escolha. Se não couber tudo, o resumo mostra quantas mesas faltaram.
+
 ### Editar a planta
 
 | Quero | Como fazer |
@@ -72,7 +80,7 @@ Na aba **Salão**, escolha o formato mais parecido e ajuste as medidas. O format
 - **Corrigir pra mim** afasta móveis, acerta as cadeiras e coloca o que falta. Não mexe no que está travado.
 - **Ver outra** cria uma proposta diferente. Dá pra comparar até 5.
 - **Peça uma mudança** aceita pedidos como "leve o buffet pra perto da entrada".
-- **3D** mostra o salão pronto.
+- **3D** mostra o salão pronto, com toalhas, pratos, palco, telão e pista. As paredes do lado da câmera ficam transparentes. Dá pra ir direto pra **Visão geral**, **De cima**, **Da entrada** e **Do palco**, ligar os números das mesas e baixar a imagem.
 - **Montagem** mostra a folha da equipe, inclusive como ela fica no celular. Dá pra imprimir, baixar a imagem ou copiar o texto pro WhatsApp.
 
 Os eventos ficam salvos só no navegador. Use **Salvar arquivo**, no topo, pra levar um evento a outro computador, e **Abrir arquivo**, em Meus eventos, pra abrir lá.

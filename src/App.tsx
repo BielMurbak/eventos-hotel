@@ -4,7 +4,8 @@ import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
 import { arredondar, dividirParede, mudarCantos, tirarCanto } from '../compartilhado/edicao.ts';
 import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
-import { numerar } from '../compartilhado/montador.ts';
+import { planoSemGerador } from '../compartilhado/mesas.ts';
+import { montar, numerar } from '../compartilhado/montador.ts';
 import type { Etapa, Explicacao, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
 import { buscarModelos, planejar } from './api.ts';
 import { Cadastro } from './componentes/Cadastro.tsx';
@@ -64,7 +65,7 @@ export function App() {
   const base = useMemo(
     () => evento,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados],
+    [evento.sala, evento.portas, evento.fixos, evento.moveis, evento.regras, evento.tipo, evento.pessoas, evento.lugaresSentados, evento.mesasEscolhidas],
   );
   const conferencia = useMemo(() => (itens.length > 0 ? conferir(base, itens) : null), [base, itens]);
   const problemasDoCadastro = useMemo(() => conferirCadastro(base), [base]);
@@ -261,6 +262,18 @@ export function App() {
     );
   }
 
+  /** Monta as mesas escolhidas aqui mesmo, sem o gerador. Mantém o que está travado. */
+  function montarSemGerador() {
+    const plano = planoSemGerador(evento);
+    if (!plano) return;
+    const r = arrumar(evento, montar(plano, evento, travados));
+    editor.mudar({ itens: r.itens, explicacao: { resumo: plano.resumo, decisoes: plano.decisoes, avisos: [] } });
+    setAjustes(r.ajustes);
+    setSelecao(NADA);
+    setVisao((v) => (v === 'montagem' ? 'planta' : v));
+    setFalha(r.conferencia.ok ? '' : 'Montei o que coube. Veja ao lado o que falta: menos mesas, mesas menores ou mais espaço resolvem.');
+  }
+
   function adicionar(movelId: string) {
     const movel = evento.moveis.find((m) => m.id === movelId);
     if (!movel) return;
@@ -359,6 +372,7 @@ export function App() {
             editandoSala={editandoSala}
             selecao={selecao}
             aoMudar={editor.mudarEvento}
+            aoMontarSemGerador={montarSemGerador}
             aoEditarSala={(editando) => {
               setEditandoSala(editando);
               setSelecao(NADA);

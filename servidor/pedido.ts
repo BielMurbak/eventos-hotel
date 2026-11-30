@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { espacosLivres, type Retangulo } from '../compartilhado/caminhos.ts';
 import { Cena, ehMesa, maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { area, limites, paredesDaSala } from '../compartilhado/geometria.ts';
+import { mesasEscolhidas } from '../compartilhado/mesas.ts';
 import { NOMES_TIPO } from '../compartilhado/padroes.ts';
 import type { Evento, Item, Movel, Plano, Problema } from '../compartilhado/tipos.ts';
 
@@ -115,9 +116,15 @@ export interface OpcoesDoPedido {
 export async function montarPedido(evento: Evento, opcoes: OpcoesDoPedido = {}): Promise<string> {
   const { travados = [], ajuste, evitar = [], anterior } = opcoes;
   const cena = new Cena(evento);
+  const escolha = mesasEscolhidas(evento);
   const partes = [
     await lerSkills(evento),
     `# Evento\n${limpo(evento.nome)}. ${NOMES_TIPO[evento.tipo]}. ${evento.pessoas} pessoas, **${evento.lugaresSentados} lugares sentados**.`,
+    ...(escolha
+      ? [
+          `# Mesas escolhidas pelo hotel\n**Use exatamente ${escolha.quantidade} mesas \`${escolha.movel.id}\`, com ${escolha.cadeiras} cadeiras cada.** Não use outro tipo de mesa com cadeiras. Nas áreas dessas mesas, coloque \`cadeiras: ${escolha.cadeiras}\` e some ${escolha.quantidade * escolha.cadeiras} lugares no total.`,
+        ]
+      : []),
     `<descricao_do_cliente>\n${limpo(evento.pedido) || 'Sem observações.'}\n</descricao_do_cliente>`,
     `# Salão\n${descreverSala(evento, cena)}`,
     `# Móveis\n${evento.moveis.filter((m) => m.estoque > 0).map((m) => descreverMovel(m, evento)).join('\n')}`,

@@ -13,6 +13,7 @@ import {
   TOLERANCIA,
 } from './cena.ts';
 import { area, distancia, girar, quantoSaiDaSala, type Forma } from './geometria.ts';
+import { mesasEscolhidas } from './mesas.ts';
 import { ESPACO_POR_PESSOA } from './padroes.ts';
 import type { Conferencia, Evento, Item, Problema, TipoEvento } from './tipos.ts';
 
@@ -105,6 +106,19 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
     const usados = cena.usados(movel.id);
     if (usados > movel.estoque) estoque.erro(`${movel.nome}: o layout usa ${usados}, mas há ${movel.estoque} no estoque.`);
     if (usados < movel.obrigatorio) obrigatorios.erro(`Falta colocar ${movel.obrigatorio - usados}x ${movel.nome}.`);
+  }
+  const escolha = mesasEscolhidas(evento);
+  if (escolha) {
+    const escolhidas = checar('Mesas escolhidas');
+    const { movel, quantidade, cadeiras } = escolha;
+    const usadas = cena.usados(movel.id);
+    if (usadas < quantidade) escolhidas.erro(`Você escolheu ${quantidade} mesas "${movel.nome}", e o layout tem ${usadas}.`);
+    else if (usadas > quantidade) escolhidas.aviso(`Você escolheu ${quantidade} mesas "${movel.nome}", e o layout tem ${usadas}.`);
+    for (const c of colocados) {
+      if (c.movel.id === movel.id && c.item.cadeiras !== cadeiras && c.item.lado !== 'nenhum') {
+        escolhidas.aviso(`${c.item.rotulo} tem ${c.item.cadeiras} cadeiras, e você escolheu ${cadeiras} por mesa.`, c.item);
+      }
+    }
   }
   const lugaresPorItem = colocados.map((c) => ({ ...c, lugares: lugaresDoItem(c.item, c.movel) }));
   const lugares = lugaresPorItem.reduce((soma, c) => soma + c.lugares.length, 0);

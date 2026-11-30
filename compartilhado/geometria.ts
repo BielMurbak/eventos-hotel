@@ -441,6 +441,16 @@ export function conferirCadastro(evento: Evento): string[] {
       erros.push(`"${movel.nome}": o evento exige ${movel.obrigatorio}, mas há ${movel.estoque} no estoque.`);
     }
   }
+  const escolha = evento.mesasEscolhidas;
+  const mesa = escolha && evento.moveis.find((m) => m.id === escolha.movelId);
+  if (escolha && mesa) {
+    if (escolha.quantidade > mesa.estoque) {
+      erros.push(`Você escolheu ${escolha.quantidade} mesas "${mesa.nome}", mas há ${mesa.estoque} no estoque.`);
+    }
+    if (escolha.cadeiras > mesa.lugares) {
+      erros.push(`A mesa "${mesa.nome}" aceita até ${mesa.lugares} cadeiras, e você escolheu ${escolha.cadeiras}.`);
+    }
+  }
   const cadeiras = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((soma, m) => soma + m.estoque, 0);
   if (cadeiras < evento.lugaresSentados) {
     erros.push(`São ${evento.lugaresSentados} lugares sentados, mas há só ${cadeiras} cadeiras no estoque.`);

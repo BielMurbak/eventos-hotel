@@ -117,5 +117,6 @@ export function eventoExemplo(): Evento {
       cadeirasSeguidas: 12,
       lugaresAcessiveis: 2,
     },
+    mesasEscolhidas: null,
   };
 }

@@ -423,6 +423,63 @@ input[type='checkbox'] {
   text-align: center;
 }
 
+.mesas-escolhidas {
+  display: grid;
+  gap: 10px;
+}
+
+.mesas-escolhidas h3 {
+  margin: 4px 0 0;
+}
+
+.alternar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  gap: 3px;
+}
+
+.alternar button {
+  min-height: 34px;
+  border: 0;
+  background: none;
+  color: var(--suave);
+}
+
+.alternar button[aria-checked='true'] {
+  background: var(--destaque-leve);
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.estrutura.contador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px 64px 30px;
+  column-gap: 2px;
+}
+
+.contador input {
+  width: 100%;
+  min-height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--linha);
+  border-radius: 6px;
+  background: var(--painel);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.contador input::-webkit-inner-spin-button,
+.contador input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .formatos {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -769,6 +826,50 @@ input[type='checkbox'] {
   white-space: nowrap;
   transform: translateX(-50%);
   pointer-events: none;
+}
+
+.vista3d-barra {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 24px);
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--linha);
+  border-radius: 99px;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 2px 10px rgb(20 40 50 / 10%);
+  transform: translateX(-50%);
+}
+
+.vista3d-barra button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--suave);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.vista3d-barra button.so-icone {
+  padding: 0 8px;
+}
+
+.vista3d-barra button[aria-pressed='true'] {
+  background: var(--destaque);
+  color: #fff;
+}
+
+.vista3d-separador {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--linha);
 }
 
 .aviso-3d {

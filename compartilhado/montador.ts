@@ -1,5 +1,6 @@
 import { Mapa } from './caminhos.ts';
 import { Cena, ehMesa, faixaDaFila, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
+import { aplicarEscolha, mesasEscolhidas } from './mesas.ts';
 import { formaRetangular, girar, limites, ocupacao, paredesDaSala, pontoNaParede, quantoSaiDaSala, type Forma } from './geometria.ts';
 import type { AreaPlanejada, EstruturaPlanejada, Evento, Item, Movel, Plano, Ponto } from './tipos.ts';
 
@@ -27,7 +28,8 @@ type Corredor = (typeof CORREDORES)[number];
  * Transforma as decisões do plano em móveis posicionados. Testa alguns
  * corredores e fica com o layout mais completo e organizado.
  */
-export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Item[] {
+export function montar(original: Plano, evento: Evento, travados: Item[] = []): Item[] {
+  const plano = aplicarEscolha(original, evento);
   const opcoes = evento.portas.length > 1 ? CORREDORES : CORREDORES.slice(0, 1);
   const prontas = opcoes.map((corredor) => montarCom(corredor, plano, evento, travados));
   return prontas.reduce((melhor, atual) => (atual.nota < melhor.nota ? atual : melhor)).itens;
@@ -677,6 +679,12 @@ export function equilibrarLugares(itens: Item[], evento: Evento): Item[] {
   const novos = itens.map((i) => ({ ...i }));
   const estoque = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((s, m) => s + m.estoque, 0);
   const meta = Math.min(evento.lugaresSentados, estoque);
+  // Com as mesas escolhidas na mão, nenhuma mesa passa do número de cadeiras escolhido.
+  const escolha = mesasEscolhidas(evento);
+  const teto = (item: Item, movel: Movel) => {
+    const maximo = maximoDeCadeiras(item, movel);
+    return escolha?.movel.id === movel.id ? Math.min(maximo, escolha.cadeiras) : maximo;
+  };
   const lugares = () =>
     novos.reduce((s, i) => {
       const movel = moveis.get(i.movelId);
@@ -685,7 +693,7 @@ export function equilibrarLugares(itens: Item[], evento: Evento): Item[] {
   const ajustaveis = novos.flatMap((item) => {
     const movel = moveis.get(item.movelId);
     if (!movel || item.travado || !ehMesa(movel) || item.lado === 'nenhum' || item.cadeiras === 0) return [];
-    return [{ item, maximo: maximoDeCadeiras(item, movel) }];
+    return [{ item, maximo: teto(item, movel) }];
   });
   for (const { item, maximo } of ajustaveis) item.cadeiras = Math.min(item.cadeiras, maximo);
 

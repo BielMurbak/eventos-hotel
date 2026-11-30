@@ -1,5 +1,6 @@
 import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
 import { conferir } from './conferencia.ts';
+import { mesasEscolhidas } from './mesas.ts';
 import { limites } from './geometria.ts';
 import { completarEstruturas, equilibrarLugares, numerar } from './montador.ts';
 import type { Conferencia, Evento, Item } from './tipos.ts';
@@ -67,15 +68,36 @@ export function arrumar(evento: Evento, originais: Item[]): Arrumacao {
 function completarMesas(evento: Evento, itens: Item[], fim: number): Item[] {
   const cena = new Cena(evento, itens);
   let faltam = evento.lugaresSentados - cena.colocados.reduce((s, c) => s + lugaresDoItem(c.item, c.movel).length, 0);
-  const modelo = cena.colocados.find((c) => ehMesa(c.movel) && c.item.cadeiras > 0);
+  const escolha = mesasEscolhidas(evento);
+  const existente = cena.colocados.find((c) => ehMesa(c.movel) && c.item.cadeiras > 0 && (!escolha || c.movel.id === escolha.movel.id));
+  // Com as mesas escolhidas na mão, dá pra começar do zero: a primeira mesa serve de modelo.
+  const modelo =
+    existente ??
+    (escolha && {
+      movel: escolha.movel,
+      item: {
+        id: '',
+        rotulo: '',
+        grupo: '',
+        movelId: escolha.movel.id,
+        x: 0,
+        y: 0,
+        rotacao: 0,
+        cadeiras: escolha.cadeiras,
+        lado: escolha.movel.categoria === 'mesa_redonda' || escolha.movel.largura <= 1 ? ('volta' as const) : ('cima_e_baixo' as const),
+        travado: false,
+      },
+    });
   if (faltam <= 0 || !modelo) return itens;
 
   const { movel } = modelo;
+  const limite = escolha?.movel.id === movel.id ? Math.min(movel.estoque, escolha.quantidade) : movel.estoque;
+  const porMesa = escolha?.movel.id === movel.id ? escolha.cadeiras : Infinity;
   const novos: Item[] = [];
   const b = limites(cena.sala);
   for (let y = b.y0 + 0.5; y < b.y1; y += 0.25) {
     for (let x = b.x0 + 0.5; x < b.x1; x += 0.25) {
-      if (faltam <= 0 || cena.usados(movel.id) >= movel.estoque || Date.now() > fim) return juntar(itens, novos, evento);
+      if (faltam <= 0 || cena.usados(movel.id) >= limite || Date.now() > fim) return juntar(itens, novos, evento);
       const item: Item = {
         ...modelo.item,
         id: `extra-${novos.length + 1}-${Math.round(x * 100)}-${Math.round(y * 100)}`,
@@ -84,7 +106,7 @@ function completarMesas(evento: Evento, itens: Item[], fim: number): Item[] {
         x,
         y,
         travado: false,
-        cadeiras: Math.min(maximoDeCadeiras(modelo.item, movel), Math.max(1, faltam)),
+        cadeiras: Math.min(maximoDeCadeiras(modelo.item, movel), porMesa, Math.max(1, faltam)),
       };
       if (!cena.cabe(item)) continue;
       cena.colocar(item);

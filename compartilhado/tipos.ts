@@ -123,6 +123,18 @@ export const eventoSchema = z
     fixos: z.array(fixoSchema).max(60),
     moveis: z.array(movelSchema).min(1).max(40),
     regras: regrasSchema,
+    /**
+     * Mesas escolhidas na mão. Vazio = o gerador decide quantas mesas e cadeiras usar.
+     * Se a mesa sair do cadastro, a escolha é ignorada (não invalida o evento salvo).
+     */
+    mesasEscolhidas: z
+      .object({
+        movelId: texto(60).min(1),
+        quantidade: z.number().int().min(1).max(500),
+        cadeiras: z.number().int().min(1).max(40),
+      })
+      .nullable()
+      .default(null),
   })
   .superRefine((evento, ctx) => {
     evento.portas.forEach((porta, i) => {

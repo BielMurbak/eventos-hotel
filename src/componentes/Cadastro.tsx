@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compartilhado/edicao.ts';
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
+import { ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
 import { aplicarSugestoes, DESCRICOES_TIPO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
@@ -35,6 +36,8 @@ interface Props {
   aoMudar: (evento: Evento, grupo?: string) => void;
   aoEditarSala: (editando: boolean) => void;
   aoSelecionar: (s: Selecao) => void;
+  /** Monta as mesas escolhidas na hora, sem chamar o gerador. */
+  aoMontarSemGerador: () => void;
 }
 
 export function Cadastro(props: Props) {
@@ -57,8 +60,9 @@ export function Cadastro(props: Props) {
   );
 }
 
-function AbaEvento({ evento, aoMudar }: Props) {
+function AbaEvento({ evento, aoMudar, aoMontarSemGerador }: Props) {
   const mudar = (parte: Partial<Evento>, grupo: string) => aoMudar({ ...evento, ...parte }, grupo);
+  const escolha = mesasEscolhidas(evento);
   return (
     <div className="painel">
       <Texto rotulo="Nome do evento" valor={evento.nome} maximo={100} aoMudar={(nome) => mudar({ nome }, 'nome')} />
@@ -90,12 +94,21 @@ function AbaEvento({ evento, aoMudar }: Props) {
           minimo={1}
           maximo={3000}
           aoMudar={(pessoas) =>
-            // Os lugares acompanham as pessoas enquanto forem iguais.
-            mudar({ pessoas, lugaresSentados: evento.lugaresSentados === evento.pessoas ? pessoas : evento.lugaresSentados }, 'pessoas')
+            // Os lugares acompanham as pessoas enquanto forem iguais. Com mesas escolhidas, quem manda são as mesas.
+            mudar({ pessoas, lugaresSentados: !escolha && evento.lugaresSentados === evento.pessoas ? pessoas : evento.lugaresSentados }, 'pessoas')
           }
         />
-        <Numero rotulo="Lugares sentados" valor={evento.lugaresSentados} maximo={3000} aoMudar={(lugaresSentados) => mudar({ lugaresSentados }, 'lugares')} />
+        {escolha ? (
+          <label className="campo">
+            <span>Lugares sentados</span>
+            <input value={evento.lugaresSentados} readOnly aria-describedby="lugares-das-mesas" />
+          </label>
+        ) : (
+          <Numero rotulo="Lugares sentados" valor={evento.lugaresSentados} maximo={3000} aoMudar={(lugaresSentados) => mudar({ lugaresSentados }, 'lugares')} />
+        )}
       </div>
+
+      <MesasECadeiras evento={evento} aoMudar={aoMudar} aoMontarSemGerador={aoMontarSemGerador} />
       <label className="campo">
         <span>O que o cliente quer</span>
         <textarea
@@ -143,6 +156,122 @@ function AbaEvento({ evento, aoMudar }: Props) {
           onChange={(e) => mudar({ recado: e.target.value }, 'recado')}
         />
       </label>
+    </div>
+  );
+}
+
+const ladoDaMesa = (movel: Movel) => (movel.categoria === 'mesa_redonda' || movel.largura <= 1 ? 'volta' : 'cima_e_baixo');
+
+/** Escolher quantas mesas e quantas cadeiras por mesa, ou deixar o gerador decidir. */
+function MesasECadeiras({ evento, aoMudar, aoMontarSemGerador }: Pick<Props, 'evento' | 'aoMudar' | 'aoMontarSemGerador'>) {
+  const opcoes = evento.moveis.filter((m) => ehMesaComCadeira(m) && m.estoque > 0);
+  const escolha = mesasEscolhidas(evento);
+  if (opcoes.length === 0) return null;
+
+  const salvar = (movel: Movel, quantidade: number, cadeiras: number, grupo = 'mesas') => {
+    const q = Math.max(1, Math.min(quantidade, 500));
+    const c = Math.max(1, Math.min(cadeiras, movel.lugares, 40));
+    const lugaresSentados = lugaresDaEscolha({ quantidade: q, cadeiras: c });
+    aoMudar(
+      {
+        ...evento,
+        mesasEscolhidas: { movelId: movel.id, quantidade: q, cadeiras: c },
+        lugaresSentados,
+        pessoas: Math.max(evento.pessoas, lugaresSentados),
+      },
+      grupo,
+    );
+  };
+  /** Começa com mesas cheias que somam os lugares que já estavam no evento. */
+  const comecar = (movel: Movel) => {
+    const lugares = Math.max(1, evento.lugaresSentados);
+    const quantidade = Math.ceil(lugares / movel.lugares);
+    salvar(movel, quantidade, Math.ceil(lugares / quantidade), '');
+  };
+
+  return (
+    <section className="mesas-escolhidas" aria-labelledby="titulo-mesas">
+      <h3 id="titulo-mesas">Mesas e cadeiras</h3>
+      <div className="alternar" role="radiogroup" aria-label="Quem decide as mesas">
+        <button type="button" role="radio" aria-checked={!escolha} onClick={() => aoMudar({ ...evento, mesasEscolhidas: null })}>
+          Automático
+        </button>
+        <button type="button" role="radio" aria-checked={!!escolha} onClick={() => !escolha && comecar(opcoes[0]!)}>
+          Eu escolho
+        </button>
+      </div>
+      {!escolha ? (
+        <p className="dica">O gerador escolhe as mesas e as cadeiras pra chegar nos lugares sentados.</p>
+      ) : (
+        <>
+          <label className="campo">
+            <span>Tipo de mesa</span>
+            <select
+              value={escolha.movel.id}
+              onChange={(e) => {
+                const movel = opcoes.find((m) => m.id === e.target.value);
+                if (movel) salvar(movel, escolha.quantidade, escolha.cadeiras, '');
+              }}
+            >
+              {opcoes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome} (até {m.lugares} cadeiras)
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="estruturas">
+            <Contador
+              rotulo="Mesas"
+              valor={escolha.quantidade}
+              maximo={Math.min(500, escolha.movel.estoque)}
+              aoMudar={(q) => salvar(escolha.movel, q, escolha.cadeiras)}
+            />
+            <Contador
+              rotulo="Cadeiras por mesa"
+              valor={escolha.cadeiras}
+              maximo={escolha.movel.lugares}
+              aoMudar={(c) => salvar(escolha.movel, escolha.quantidade, c)}
+            />
+          </div>
+          <p className="dica" id="lugares-das-mesas">
+            {escolha.quantidade} {escolha.quantidade === 1 ? 'mesa' : 'mesas'} × {escolha.cadeiras} cadeiras ={' '}
+            <b>{lugaresDaEscolha(escolha)} lugares</b>. Estoque: {escolha.movel.estoque} mesas.
+            {ladoDaMesa(escolha.movel) === 'cima_e_baixo' && ' As cadeiras ficam nos dois lados compridos.'}
+          </p>
+          <button type="button" className="largo" onClick={aoMontarSemGerador}>
+            <Icone nome="planta" /> Montar estas mesas agora
+          </button>
+          <p className="dica">Monta na hora, sem o gerador: as estruturas vão pras paredes e as mesas ocupam o resto. Ou clique em Gerar layout.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Um número com − e +, que também dá pra digitar. */
+function Contador({ rotulo, valor, maximo, aoMudar }: { rotulo: string; valor: number; maximo: number; aoMudar: (v: number) => void }) {
+  return (
+    <div className="estrutura contador" data-ativa="true">
+      <span>{rotulo}</span>
+      <button type="button" aria-label={`Menos ${rotulo.toLowerCase()}`} disabled={valor <= 1} onClick={() => aoMudar(valor - 1)}>
+        −
+      </button>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={maximo}
+        value={valor}
+        aria-label={rotulo}
+        onChange={(e) => {
+          const n = Math.round(Number(e.target.value));
+          if (Number.isFinite(n) && n >= 1) aoMudar(Math.min(n, maximo));
+        }}
+      />
+      <button type="button" aria-label={`Mais ${rotulo.toLowerCase()}`} disabled={valor >= maximo} onClick={() => aoMudar(valor + 1)}>
+        +
+      </button>
     </div>
   );
 }
@@ -410,7 +539,13 @@ function AbaMoveis({ evento, aoMudar }: Props) {
               <button
                 type="button"
                 disabled={evento.moveis.length <= 1}
-                onClick={() => aoMudar({ ...evento, moveis: tirar(evento.moveis, i) })}
+                onClick={() =>
+                  aoMudar({
+                    ...evento,
+                    moveis: tirar(evento.moveis, i),
+                    mesasEscolhidas: evento.mesasEscolhidas?.movelId === movel.id ? null : evento.mesasEscolhidas,
+                  })
+                }
               >
                 <Icone nome="remover" /> Remover do cadastro
               </button>
