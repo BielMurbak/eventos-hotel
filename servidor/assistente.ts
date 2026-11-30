@@ -39,19 +39,21 @@ export const respostaSchema = z.object({
   /** O que aparece no chat, em português, curto. */
   mensagem: z.string(),
   /** O que falta saber. Com perguntas e sem plano, nada é montado. */
-  perguntas: z.array(z.string()),
+  perguntas: z.array(z.string()).default([]),
   /** Salão sugerido (retangular), em metros. */
-  salao: z.object({ largura: z.number(), profundidade: z.number() }).nullable(),
+  salao: z.object({ largura: z.number(), profundidade: z.number() }).nullable().default(null),
+  /** Evento ao ar livre (sem paredes). null = não muda. */
+  ar_livre: z.boolean().nullable().default(null),
   /** Tipo do evento, se a conversa mudou (ex.: show em pé = "coquetel"). */
-  tipo_evento: z.enum(TIPOS_EVENTO).nullable(),
-  pessoas: z.number().int().nullable(),
-  lugares_sentados: z.number().int().nullable(),
-  novos_moveis: z.array(novoMovelSchema),
+  tipo_evento: z.enum(TIPOS_EVENTO).nullable().default(null),
+  pessoas: z.number().int().nullable().default(null),
+  lugares_sentados: z.number().int().nullable().default(null),
+  novos_moveis: z.array(novoMovelSchema).default([]),
   /** Áreas com nome por cima da planta (pista, VIP, camarotes...). Vazio = mantém as que existem. */
-  setores: z.array(setorPedidoSchema),
-  plano: planoSchema.nullable(),
+  setores: z.array(setorPedidoSchema).default([]),
+  plano: planoSchema.nullable().default(null),
 });
-export type RespostaDoAssistente = z.infer<typeof respostaSchema>;
+export type RespostaDoAssistente = z.output<typeof respostaSchema>;
 
 export const ESQUEMA_RESPOSTA: object = (() => {
   const { $schema: _, ...esquema } = z.toJSONSchema(respostaSchema, { io: 'input' }) as Record<string, unknown>;
@@ -99,6 +101,7 @@ Você conversa com a equipe de eventos do hotel. Responda em português do Brasi
   - Lembre em "avisos" que saídas de emergência, banheiros e lotação precisam ser conferidos com os bombeiros.
 - **Tamanho do salão:** se a pessoa pedir recomendação, ou se o salão atual não comportar, mande "salao" com largura e profundidade (retangular). Conta: show em pé 1 m² por pessoa, jantar em mesas 1,5 m², auditório 0,8 m²; some o palco, o backstage, os camarotes e 25% de circulação. Com "salao", as coordenadas do plano usam o salão novo: x de 0 até a largura e y de 0 até a profundidade, com a porta principal no meio da parede de baixo.
 - Se a pessoa mudar o número de pessoas ou de lugares sentados, mande em "pessoas" e "lugares_sentados"; senão, null.
+- Se o evento for ao ar livre (gramado, praia, área externa), mande "ar_livre": true; se for num salão fechado, false; sem mudança, null.
 - Se o tipo do evento mudou (show ou festa em pé = "coquetel", palestra = "auditorio", jantar = "banquete"...), mande em "tipo_evento"; senão, null.
 - Show em pé, sem lugares sentados: "lugares_sentados": 0 e nenhuma área de cadeiras.
 - Pra mudar só uma parte, mantenha o resto parecido com o layout atual.`;
@@ -140,6 +143,7 @@ export function aplicarResposta(evento: Evento, r: RespostaDoAssistente): Evento
     novo.fixos = [];
   }
   if (r.tipo_evento) novo.tipo = r.tipo_evento;
+  if (r.ar_livre !== null) novo.sala = { ...novo.sala, aberto: r.ar_livre, piso: r.ar_livre && novo.sala.piso === 'madeira_clara' ? 'grama' : novo.sala.piso };
   if (r.pessoas !== null) novo.pessoas = limitar(Math.round(r.pessoas), 1, 3000);
   if (r.lugares_sentados !== null) novo.lugaresSentados = limitar(Math.round(r.lugares_sentados), 0, 3000);
 

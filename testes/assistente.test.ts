@@ -25,6 +25,7 @@ const base: RespostaDoAssistente = {
   perguntas: [],
   salao: null,
   tipo_evento: null,
+  ar_livre: null,
   pessoas: null,
   lugares_sentados: null,
   novos_moveis: [],
@@ -119,5 +120,12 @@ describe('assistente da conversa', () => {
     expect(pedido).toContain('300 pessoas');
     expect(pedido).not.toContain('<pessoas>');
     expect(pedido).toContain('novos_moveis');
+  });
+});
+
+describe('resposta incompleta do assistente', () => {
+  it('aceita quando faltam campos opcionais', async () => {
+    const r = await rodar({ mensagem: 'Quantas pessoas?', perguntas: ['Quantas pessoas?'] });
+    expect(r).toEqual({ tipo: 'resposta', mensagem: 'Quantas pessoas?', perguntas: ['Quantas pessoas?'] });
   });
 });

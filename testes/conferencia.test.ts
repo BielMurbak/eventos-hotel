@@ -100,7 +100,7 @@ describe('conferência', () => {
 
   it('acusa parede, porta, item fixo e mesas coladas', () => {
     const e = salaSimples();
-    e.fixos = [{ id: 'f', nome: 'Pilar', x: 8, y: 4, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true }];
+    e.fixos = [{ id: 'f', nome: 'Pilar', x: 8, y: 4, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true, tipo: 'pilar' as const }];
     expect(erros(e, [redonda(1, 3)]).join()).toContain('parede');
     expect(erros(e, [redonda(5, 6)]).join()).toContain('porta "Entrada"');
     expect(erros(e, [redonda(7, 4)]).join()).toContain('Pilar');
@@ -139,7 +139,7 @@ describe('conferência', () => {
 
   it('acusa lugares sem caminho até a porta', () => {
     const e = salaSimples(1);
-    e.fixos = [{ id: 'f', nome: 'Divisória', x: 5, y: 3, largura: 10, profundidade: 0.1, rotacao: 0, redondo: false, tapaVisao: false }];
+    e.fixos = [{ id: 'f', nome: 'Divisória', x: 5, y: 3, largura: 10, profundidade: 0.1, rotacao: 0, redondo: false, tapaVisao: false, tipo: 'outro' as const }];
     expect(erros(e, [item('cadeira', 5, 1)]).join()).toContain('sem caminho');
     e.fixos[0]!.largura = 8;
     expect(erros(e, [item('cadeira', 5, 1)])).toEqual([]);
@@ -150,7 +150,7 @@ describe('conferência', () => {
     e.portas.push({ id: 'q', nome: 'Serviço', parede: 0, posicao: 5, largura: 1, livre: 1 });
     e.moveis.find((m) => m.id === 'pista')!.largura = 10;
     expect(erros(e, [item('pista', 5, 4)])).toEqual([]);
-    e.fixos = [{ id: 'f', nome: 'Divisória', x: 4.5, y: 4, largura: 9, profundidade: 0.1, rotacao: 0, redondo: false, tapaVisao: false }];
+    e.fixos = [{ id: 'f', nome: 'Divisória', x: 4.5, y: 4, largura: 9, profundidade: 0.1, rotacao: 0, redondo: false, tapaVisao: false, tipo: 'outro' as const }];
     expect(erros(e, []).join()).toContain('Falta um corredor de 1,20 m');
   });
 
@@ -174,7 +174,7 @@ describe('checagens de conforto', () => {
     const palco = item('palco', 5, 1);
     expect(avisos(e, [palco, item('cadeira', 5, 2.8)])).toContain('O recomendado é 1,50 m');
     expect(avisos(e, [palco, item('cadeira', 5, 5, { rotacao: 180 })])).toContain('de costas');
-    e.fixos = [{ id: 'f', nome: 'Pilar', x: 5, y: 4, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: true, tapaVisao: true }];
+    e.fixos = [{ id: 'f', nome: 'Pilar', x: 5, y: 4, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: true, tapaVisao: true, tipo: 'pilar' as const }];
     expect(avisos(e, [palco, item('cadeira', 5, 5.5)])).toContain('visão');
     e.fixos[0]!.tapaVisao = false;
     expect(avisos(e, [palco, item('cadeira', 5, 5.5)])).not.toContain('visão');
@@ -201,7 +201,7 @@ describe('checagens de conforto', () => {
     const e = salaSimples(1);
     e.regras.lugaresAcessiveis = 1;
     e.fixos = [
-      { id: 'f', nome: 'Divisória', x: 4.65, y: 3, largura: 9.3, profundidade: 0.1, rotacao: 0, redondo: false, tapaVisao: false },
+      { id: 'f', nome: 'Divisória', x: 4.65, y: 3, largura: 9.3, profundidade: 0.1, rotacao: 0, redondo: false, tapaVisao: false, tipo: 'outro' as const },
     ];
     expect(erros(e, [item('cadeira', 5, 1)]).join()).toContain('0 lugar(es) têm caminho de 0,90 m');
     expect(erros(e, [item('cadeira', 5, 5)])).toEqual([]);

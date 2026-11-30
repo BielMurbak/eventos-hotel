@@ -12,7 +12,7 @@ import {
   paredesDaSala,
 } from '../../compartilhado/geometria.ts';
 import { distanciasAteParedes, emMetros } from '../../compartilhado/montagem.ts';
-import type { Canto, Evento, Item, Movel, Ponto, Porta, Setor } from '../../compartilhado/tipos.ts';
+import type { Canto, Evento, Fixo, Item, Movel, Ponto, Porta, Setor } from '../../compartilhado/tipos.ts';
 import { CORES, CORES_DO_VISUAL } from '../cores.ts';
 
 /** Espaço em volta do salão pros textos. No celular, eles são mais curtos. */
@@ -44,6 +44,8 @@ interface Props {
   aoMudarEvento?: (evento: Evento) => void;
   aoDividirParede?: (indice: number) => void;
   aoTirarCanto?: (indice: number) => void;
+  /** Mudou o tamanho de uma peça puxando as alças (em metros). */
+  aoRedimensionar?: (id: string, largura: number, profundidade: number) => void;
 }
 
 export function Planta({
@@ -67,6 +69,10 @@ export function Planta({
   const [cantosSoltos, setCantosSoltos] = useState<Canto[] | null>(null);
   // Setor sendo arrastado ou redimensionado: só vai pro evento quando solta.
   const [setorSolto, setSetorSolto] = useState<Setor | null>(null);
+  // Item fixo sendo redimensionado pelas alças.
+  const [fixoSolto, setFixoSolto] = useState<Fixo | null>(null);
+  // Peça sendo redimensionada: só o desenho muda até soltar.
+  const [tamanhoSolto, setTamanhoSolto] = useState<{ id: string; largura: number; profundidade: number } | null>(null);
   const [laco, setLaco] = useState<{ de: Ponto; ate: Ponto } | null>(null);
   // Os eventos do mouse podem chegar antes de a tela atualizar, então leem daqui.
   const lacoRef = useRef<{ de: Ponto; ate: Ponto } | null>(null);
@@ -315,15 +321,24 @@ export function Planta({
                 <Line key={i} points={pontos} stroke={CORES.grade} strokeWidth={1} />
               ))}
             </Group>
+            {/* A planta baixa aparece só dentro do salão: o resto do PDF em volta não interessa. */}
             {fundo && imagemDoFundo && (
-              <KonvaImage
-                image={imagemDoFundo}
-                x={px(fundo.x)}
-                y={py(fundo.y)}
-                width={fundo.largura * escala}
-                height={fundo.altura * escala}
-                opacity={fundo.opacidade}
-              />
+              <Group
+                clipFunc={(ctx) => {
+                  ctx.beginPath();
+                  sala.forEach((p, i) => (i === 0 ? ctx.moveTo(px(p.x), py(p.y)) : ctx.lineTo(px(p.x), py(p.y))));
+                  ctx.closePath();
+                }}
+              >
+                <KonvaImage
+                  image={imagemDoFundo}
+                  x={px(fundo.x)}
+                  y={py(fundo.y)}
+                  width={fundo.largura * escala}
+                  height={fundo.altura * escala}
+                  opacity={fundo.opacidade}
+                />
+              </Group>
             )}
             {setores.map((st) => (
               <Rect
@@ -343,34 +358,31 @@ export function Planta({
               const local = localizarPorta(porta, cantos);
               return local && <Line key={porta.id} points={achatar(local.areaLivre.pontos)} closed fill={CORES.portaLivre} />;
             })}
-            <Line points={achatar(sala)} closed stroke={CORES.parede} strokeWidth={6} lineJoin="round" />
+            {/* Ao ar livre não tem parede: só o limite da área, tracejado. */}
+            <Line
+              points={achatar(sala)}
+              closed
+              stroke={evento.sala.aberto ? '#4f7a32' : CORES.parede}
+              strokeWidth={evento.sala.aberto ? 2.5 : 6}
+              dash={evento.sala.aberto ? [14, 8] : undefined}
+              lineJoin="round"
+            />
             {paredes.map((parede, i) => (
               <MedidaDaParede key={i} numero={i + 1} pontos={parede.pontos} comprimento={parede.comprimento} escala={escala} sala={sala} px={px} py={py} />
             ))}
           </Layer>
 
           <Layer>
-            {setores.map((st) => (
-              <EtiquetaDoSetor
-                key={st.id}
-                setor={st}
-                escala={escala}
-                px={px}
-                py={py}
-                podeMexer={podeMexer}
-                naSala={naSala}
-                aoMexer={setSetorSolto}
-                aoSoltar={(novo) => {
-                  setSetorSolto(null);
-                  acoes.aoMudarEvento?.({ ...evento, setores: evento.setores.map((x) => (x.id === novo.id ? novo : x)) });
-                }}
-              />
-            ))}
-            {evento.fixos.map((f) => {
+            {evento.fixos.map((original) => {
+              const f = fixoSolto?.id === original.id ? fixoSolto : original;
               const largura = f.largura * escala;
               const profundidade = (f.redondo ? f.largura : f.profundidade) * escala;
               const marcado = selecao.tipo === 'fixo' && selecao.id === f.id;
-              const estilo = { fill: CORES.fixo, stroke: marcado ? CORES.selecao : CORES.parede, strokeWidth: marcado ? 3 : 1 };
+              const estilo = { fill: COR_DO_FIXO[f.tipo], stroke: marcado ? CORES.selecao : CORES.parede, strokeWidth: marcado ? 3 : 1 };
+              const salvarFixo = (novo: Fixo) => {
+                setFixoSolto(null);
+                acoes.aoMudarEvento?.({ ...evento, fixos: evento.fixos.map((x) => (x.id === novo.id ? novo : x)) });
+              };
               return (
                 <Group
                   key={f.id}
@@ -395,6 +407,16 @@ export function Planta({
                     ) : (
                       <Rect x={-largura / 2} y={-profundidade / 2} width={largura} height={profundidade} {...estilo} hitStrokeWidth={14} />
                     )}
+                    {!f.redondo && <DesenhoDoFixo tipo={f.tipo} largura={largura} profundidade={profundidade} />}
+                    {marcado && podeMexer && !f.redondo && (
+                      <AlcasDeTamanho
+                        largura={largura}
+                        profundidade={profundidade}
+                        escala={escala}
+                        aoMexer={(l, p) => setFixoSolto({ ...f, largura: l, profundidade: p })}
+                        aoSoltar={(l, p) => salvarFixo({ ...f, largura: l, profundidade: p })}
+                      />
+                    )}
                   </Group>
                   <Text x={-60} y={profundidade / 2 + 4} width={120} align="center" text={f.nome} fontSize={10.5} fontFamily={FONTE} fill={CORES.suave} listening={false} />
                 </Group>
@@ -402,8 +424,16 @@ export function Planta({
             })}
 
             {ordenados.map((item) => {
-              const movel = moveis.get(item.movelId);
-              if (!movel) return null;
+              const original = moveis.get(item.movelId);
+              if (!original) return null;
+              const movel = tamanhoSolto?.id === item.id ? { ...original, largura: tamanhoSolto.largura, profundidade: tamanhoSolto.profundidade } : original;
+              // Só uma peça escolhida, que não seja mesa redonda nem cadeira, ganha as alças.
+              const redimensionavel =
+                podeMexer &&
+                !item.travado &&
+                idsSelecionados.length === 1 &&
+                idsSelecionados[0] === item.id &&
+                (movel.categoria === 'estrutura' || movel.categoria === 'mesa_retangular');
               return (
                 <Group
                   key={item.id}
@@ -428,6 +458,18 @@ export function Planta({
                     situacao={idsSelecionados.includes(item.id) ? 'selecionado' : comErro.has(item.id) ? 'erro' : comAviso.has(item.id) ? 'aviso' : 'normal'}
                     erro={comErro.has(item.id)}
                   />
+                  {redimensionavel && acoes.aoRedimensionar && (
+                    <AlcasDeTamanho
+                      largura={movel.largura * escala}
+                      profundidade={movel.profundidade * escala}
+                      escala={escala}
+                      aoMexer={(largura, profundidade) => setTamanhoSolto({ id: item.id, largura, profundidade })}
+                      aoSoltar={(largura, profundidade) => {
+                        setTamanhoSolto(null);
+                        acoes.aoRedimensionar?.(item.id, largura, profundidade);
+                      }}
+                    />
+                  )}
                 </Group>
               );
             })}
@@ -560,6 +602,28 @@ export function Planta({
                 ))}
               </>
             )}
+          </Layer>
+          {/* Nomes dos setores por cima dos móveis, pra nunca ficarem escondidos. */}
+          <Layer>
+            {posicionarEtiquetas(setores, escala, px, py).map(({ setor, x, y, largura }) => (
+              <EtiquetaDoSetor
+                key={setor.id}
+                setor={setor}
+                x={x}
+                y={y}
+                largura={largura}
+                escala={escala}
+                px={px}
+                py={py}
+                podeMexer={podeMexer}
+                naSala={naSala}
+                aoMexer={setSetorSolto}
+                aoSoltar={(novo) => {
+                  setSetorSolto(null);
+                  acoes.aoMudarEvento?.({ ...evento, setores: evento.setores.map((x) => (x.id === novo.id ? novo : x)) });
+                }}
+              />
+            ))}
           </Layer>
         </Stage>
       )}
@@ -789,6 +853,35 @@ function useImagem(src: string | undefined): HTMLImageElement | null {
 }
 
 const area = (st: Setor) => Math.round(st.largura * st.profundidade);
+const ALTURA_DA_ETIQUETA = 22;
+const textoDaEtiqueta = (st: Setor) => `${st.nome} · ${area(st)} m²`;
+
+/**
+ * Onde fica o nome de cada setor: como uma aba em cima do canto esquerdo do
+ * setor, com o texto inteiro. Se bater no nome de outro setor, desce até achar
+ * espaço (no máximo umas vezes; depois aceita encostar).
+ */
+function posicionarEtiquetas(setores: Setor[], escala: number, px: (x: number) => number, py: (y: number) => number) {
+  const postas: { setor: Setor; x: number; y: number; largura: number }[] = [];
+  const bate = (a: { x: number; y: number; largura: number }, b: { x: number; y: number; largura: number }) =>
+    a.x < b.x + b.largura + 4 && b.x < a.x + a.largura + 4 && a.y < b.y + ALTURA_DA_ETIQUETA + 2 && b.y < a.y + ALTURA_DA_ETIQUETA + 2;
+  // De cima pra baixo e da esquerda pra direita: quem está em cima fica no lugar.
+  const ordem = [...setores].sort((a, b) => a.y - a.profundidade / 2 - (b.y - b.profundidade / 2) || a.x - b.x);
+  for (const setor of ordem) {
+    const largura = textoDaEtiqueta(setor).length * 6.9 + 20;
+    const x0 = px(setor.x - setor.largura / 2);
+    const y0 = py(setor.y - setor.profundidade / 2);
+    const alturaDoSetor = setor.profundidade * escala;
+    const candidata = { x: x0, y: y0 - ALTURA_DA_ETIQUETA - 2, largura };
+    for (let tentativa = 0; tentativa < 6 && postas.some((o) => bate(candidata, o)); tentativa++) {
+      // Primeiro tenta dentro do setor, logo abaixo da borda; depois vai descendo.
+      candidata.y = y0 + 4 + tentativa * (ALTURA_DA_ETIQUETA + 3);
+      if (candidata.y > y0 + alturaDoSetor - ALTURA_DA_ETIQUETA) break;
+    }
+    postas.push({ setor, ...candidata });
+  }
+  return postas;
+}
 
 /**
  * Nome do setor (arrasta pra mover) e o canto de baixo (arrasta pra mudar o
@@ -796,6 +889,9 @@ const area = (st: Setor) => Math.round(st.largura * st.profundidade);
  */
 function EtiquetaDoSetor({
   setor,
+  x,
+  y,
+  largura,
   escala,
   px,
   py,
@@ -805,6 +901,9 @@ function EtiquetaDoSetor({
   aoSoltar,
 }: {
   setor: Setor;
+  x: number;
+  y: number;
+  largura: number;
   escala: number;
   px: (x: number) => number;
   py: (y: number) => number;
@@ -815,36 +914,47 @@ function EtiquetaDoSetor({
 }) {
   const x0 = px(setor.x - setor.largura / 2);
   const y0 = py(setor.y - setor.profundidade / 2);
-  const texto = `${setor.nome} · ${area(setor)} m²`;
+  // Quanto a etiqueta está deslocada do canto do setor, pra mover o setor junto.
+  const dx = x - x0;
+  const dy = y - y0;
+  const texto = textoDaEtiqueta(setor);
   const fonte = 12;
-  const largura = Math.min(setor.largura * escala - 8, texto.length * 6.6 + 16);
   const arredondar = (v: number) => Math.round(v * 20) / 20;
   const cursor = (e: Konva.KonvaEventObject<MouseEvent>, nome: string) => {
     const palco = e.target.getStage();
     if (palco && podeMexer) palco.container().style.cursor = nome;
   };
-  // Pega a posição do mouse em metros, a partir do nó arrastado.
-  const ondeEsta = (no: Konva.Node) => naSala({ x: no.x(), y: no.y() });
+  // Canto de cima à esquerda do setor, em metros, a partir da etiqueta arrastada.
+  const ondeEsta = (no: Konva.Node) => naSala({ x: no.x() - dx, y: no.y() - dy });
 
   return (
     <>
       <Group
-        x={x0 + 4}
-        y={y0 + 4}
+        x={x}
+        y={y}
         draggable={podeMexer}
         onMouseEnter={(e) => cursor(e, 'move')}
         onMouseLeave={(e) => cursor(e, 'default')}
         onDragMove={(e) => {
           const p = ondeEsta(e.target);
-          aoMexer({ ...setor, x: arredondar(p.x - 4 / escala + setor.largura / 2), y: arredondar(p.y - 4 / escala + setor.profundidade / 2) });
+          aoMexer({ ...setor, x: arredondar(p.x + setor.largura / 2), y: arredondar(p.y + setor.profundidade / 2) });
         }}
         onDragEnd={(e) => {
           const p = ondeEsta(e.target);
-          aoSoltar({ ...setor, x: arredondar(p.x - 4 / escala + setor.largura / 2), y: arredondar(p.y - 4 / escala + setor.profundidade / 2) });
+          aoSoltar({ ...setor, x: arredondar(p.x + setor.largura / 2), y: arredondar(p.y + setor.profundidade / 2) });
         }}
       >
-        <Rect width={Math.max(24, largura)} height={fonte + 10} fill={setor.cor} cornerRadius={(fonte + 10) / 2} opacity={0.92} />
-        <Text x={8} y={5} width={Math.max(10, largura - 16)} text={texto} fontSize={fonte} fontStyle="bold" fill="#ffffff" wrap="none" ellipsis listening={false} />
+        <Rect
+          width={largura}
+          height={ALTURA_DA_ETIQUETA}
+          fill={setor.cor}
+          cornerRadius={ALTURA_DA_ETIQUETA / 2}
+          shadowColor="#17262b"
+          shadowBlur={4}
+          shadowOpacity={0.18}
+          shadowOffsetY={1}
+        />
+        <Text x={10} y={5} width={largura - 20} text={texto} fontSize={fonte} fontStyle="bold" fill="#ffffff" wrap="none" listening={false} />
       </Group>
       {podeMexer && (
         <Rect
@@ -877,6 +987,123 @@ function EtiquetaDoSetor({
           }}
         />
       )}
+    </>
+  );
+}
+
+const COR_DO_FIXO: Record<Fixo['tipo'], string> = {
+  pilar: CORES.fixo,
+  escada: '#e4e7e9',
+  desnivel: '#fbe8c8',
+  divisoria: CORES.parede,
+  balcao: '#8a6242',
+  outro: CORES.fixo,
+};
+
+/** Os detalhes de cada tipo: degraus da escada, hachura do desnível. */
+function DesenhoDoFixo({ tipo, largura, profundidade }: { tipo: Fixo['tipo']; largura: number; profundidade: number }) {
+  if (tipo === 'escada') {
+    const degraus = Math.max(3, Math.round(profundidade / 9));
+    return (
+      <Group listening={false}>
+        {Array.from({ length: degraus - 1 }, (_, k) => {
+          const y = -profundidade / 2 + (profundidade / degraus) * (k + 1);
+          return <Line key={k} points={[-largura / 2, y, largura / 2, y]} stroke={CORES.parede} strokeWidth={1} />;
+        })}
+        {/* Seta subindo a escada. */}
+        <Line points={[0, profundidade / 2 - 4, 0, -profundidade / 2 + 6]} stroke={CORES.parede} strokeWidth={1.2} />
+        <Line points={[-4, -profundidade / 2 + 11, 0, -profundidade / 2 + 5, 4, -profundidade / 2 + 11]} stroke={CORES.parede} strokeWidth={1.2} />
+      </Group>
+    );
+  }
+  if (tipo === 'desnivel') {
+    const passo = 9;
+    const linhas: number[][] = [];
+    for (let d = -profundidade; d < largura; d += passo) {
+      linhas.push([-largura / 2 + d, profundidade / 2, -largura / 2 + d + profundidade, -profundidade / 2]);
+    }
+    return (
+      <Group
+        listening={false}
+        clipFunc={(ctx) => {
+          ctx.rect(-largura / 2, -profundidade / 2, largura, profundidade);
+        }}
+      >
+        {linhas.map((pontos, k) => (
+          <Line key={k} points={pontos} stroke="#c98a12" strokeWidth={1} opacity={0.7} />
+        ))}
+      </Group>
+    );
+  }
+  return null;
+}
+
+/**
+ * Alças pra mudar o tamanho puxando, como no AutoCAD: a da direita muda a
+ * largura e a de baixo, a profundidade. O centro fica parado.
+ */
+function AlcasDeTamanho({
+  largura,
+  profundidade,
+  escala,
+  aoMexer,
+  aoSoltar,
+}: {
+  largura: number;
+  profundidade: number;
+  escala: number;
+  aoMexer: (largura: number, profundidade: number) => void;
+  aoSoltar: (largura: number, profundidade: number) => void;
+}) {
+  const metros = (pixels: number) => Math.max(0.1, Math.round(((2 * Math.abs(pixels)) / escala) * 20) / 20);
+  const alca = (eixo: 'x' | 'y') => {
+    const naLargura = eixo === 'x';
+    const ler = (no: Konva.Node): [number, number] =>
+      naLargura ? [metros(no.x()), profundidade / escala] : [largura / escala, metros(no.y())];
+    return (
+      <Rect
+        key={eixo}
+        x={naLargura ? largura / 2 : 0}
+        y={naLargura ? 0 : profundidade / 2}
+        offsetX={6}
+        offsetY={6}
+        width={12}
+        height={12}
+        cornerRadius={3}
+        fill="#ffffff"
+        stroke={CORES.selecao}
+        strokeWidth={2}
+        draggable
+        onMouseEnter={(e) => {
+          const palco = e.target.getStage();
+          if (palco) palco.container().style.cursor = naLargura ? 'ew-resize' : 'ns-resize';
+        }}
+        onMouseLeave={(e) => {
+          const palco = e.target.getStage();
+          if (palco) palco.container().style.cursor = 'default';
+        }}
+        // O arrasto da alça não pode subir pra peça: senão a peça "anda" junto pro lugar da alça.
+        onDragStart={(e) => {
+          e.cancelBubble = true;
+        }}
+        onDragMove={(e) => {
+          e.cancelBubble = true;
+          // Só anda no próprio eixo.
+          if (naLargura) e.target.y(0);
+          else e.target.x(0);
+          aoMexer(...ler(e.target));
+        }}
+        onDragEnd={(e) => {
+          e.cancelBubble = true;
+          aoSoltar(...ler(e.target));
+        }}
+      />
+    );
+  };
+  return (
+    <>
+      {alca('x')}
+      {alca('y')}
     </>
   );
 }

@@ -28,7 +28,7 @@ export const cantoSchema = z.object({
 });
 
 /** Acabamento do piso, usado no 3D. */
-export const PISOS = ['madeira_clara', 'madeira_escura', 'porcelanato', 'marmore', 'carpete', 'concreto', 'granito'] as const;
+export const PISOS = ['madeira_clara', 'madeira_escura', 'porcelanato', 'marmore', 'carpete', 'concreto', 'granito', 'grama'] as const;
 
 /** Imagem da planta baixa, embaixo do salão. Posição e tamanho em metros. */
 export const fundoSchema = z.object({
@@ -71,6 +71,9 @@ export const portaSchema = z.object({
   livre: z.number().finite().min(0).max(10),
 });
 
+/** O que é o item fixo: muda o desenho na planta e no 3D. Mesa nenhuma vai em cima de um item fixo. */
+export const TIPOS_DE_FIXO = ['pilar', 'escada', 'desnivel', 'divisoria', 'balcao', 'outro'] as const;
+
 export const fixoSchema = z.object({
   id: texto(60).min(1),
   nome: texto(60),
@@ -82,6 +85,7 @@ export const fixoSchema = z.object({
   redondo: z.boolean().default(false),
   /** Pilares e paredes tapam a visão; um balcão baixo, não. */
   tapaVisao: z.boolean().default(true),
+  tipo: z.enum(TIPOS_DE_FIXO).default('pilar'),
 });
 
 export const CATEGORIAS = ['mesa_redonda', 'mesa_retangular', 'cadeira', 'estrutura'] as const;
@@ -159,6 +163,8 @@ export const eventoSchema = z
       /** Planta baixa importada, pra desenhar por cima. */
       planta: fundoSchema.nullable().default(null),
       piso: z.enum(PISOS).default('madeira_clara'),
+      /** Evento ao ar livre: sem paredes, só o limite da área. */
+      aberto: z.boolean().default(false),
     }),
     portas: z.array(portaSchema).max(20),
     fixos: z.array(fixoSchema).max(60),
@@ -269,6 +275,7 @@ export const layoutSchema = z.object({
 export type Canto = z.infer<typeof cantoSchema>;
 export type Porta = z.infer<typeof portaSchema>;
 export type Fundo = z.infer<typeof fundoSchema>;
+export type TipoDeFixo = (typeof TIPOS_DE_FIXO)[number];
 export type Setor = z.infer<typeof setorSchema>;
 export type Piso = (typeof PISOS)[number];
 export type Fixo = z.infer<typeof fixoSchema>;

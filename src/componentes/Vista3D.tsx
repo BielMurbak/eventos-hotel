@@ -25,6 +25,9 @@ const CAMERAS: { id: Camera; nome: string }[] = [
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+/** Filtro das texturas vistas de lado. O máximo da placa de vídeo tira as listras do piso de longe. */
+let anisotropia = 4;
+
 /** Texturas desenhadas na hora, sem baixar imagens. */
 function textura(tamanho: number, desenhar: (c: CanvasRenderingContext2D, t: number) => void, repetir: [number, number] = [1, 1]) {
   const tela = document.createElement('canvas');
@@ -34,7 +37,7 @@ function textura(tamanho: number, desenhar: (c: CanvasRenderingContext2D, t: num
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(...repetir);
-  t.anisotropy = 4;
+  t.anisotropy = anisotropia;
   return t;
 }
 
@@ -72,17 +75,58 @@ function tacos(tons: string[], linha: string) {
   };
 }
 
-/** Fundo de uma cor com pontinhos (carpete, concreto, granito). */
+/**
+ * Fundo de uma cor com manchinhas suaves (carpete, concreto, granito).
+ * Pontinhos finos e de alto contraste tremem e fazem listras quando a câmera
+ * mexe; por isso as manchas são borradas e de pouco contraste.
+ */
 function granulado(fundo: string, pontos: string[], quantos: number, tamanho: number) {
   return (c: CanvasRenderingContext2D, t: number) => {
     c.fillStyle = fundo;
     c.fillRect(0, 0, t, t);
     const sorte = sorteio(11);
     for (let k = 0; k < quantos; k++) {
+      c.globalAlpha = 0.35 + sorte() * 0.35;
       c.fillStyle = pontos[k % pontos.length]!;
-      c.fillRect(sorte() * t, sorte() * t, 1 + sorte() * tamanho, 1 + sorte() * tamanho);
+      const r = 1.5 + sorte() * tamanho;
+      c.beginPath();
+      c.arc(sorte() * t, sorte() * t, r, 0, Math.PI * 2);
+      c.fill();
     }
+    c.globalAlpha = 1;
+    borrar(c, t, 1.2);
   };
+}
+
+/** Borra a textura inteira de uma vez (bem mais rápido que borrar cada mancha). */
+function borrar(c: CanvasRenderingContext2D, t: number, raio: number) {
+  const copia = document.createElement('canvas');
+  copia.width = copia.height = t;
+  copia.getContext('2d')!.drawImage(c.canvas, 0, 0);
+  c.filter = `blur(${raio}px)`;
+  c.drawImage(copia, 0, 0);
+  c.filter = 'none';
+}
+
+/** Grama: verde com folhinhas de vários tons. */
+function grama(c: CanvasRenderingContext2D, t: number) {
+  c.fillStyle = '#5f8f3e';
+  c.fillRect(0, 0, t, t);
+  const sorte = sorteio(5);
+  const tons = ['#6fa047', '#558236', '#7aab50', '#4c7731', '#86b55c'];
+  for (let k = 0; k < 9000; k++) {
+    c.strokeStyle = tons[k % tons.length]!;
+    c.globalAlpha = 0.5 + sorte() * 0.4;
+    c.lineWidth = 1 + sorte() * 1.5;
+    const x = sorte() * t;
+    const y = sorte() * t;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + (sorte() - 0.5) * 6, y - 4 - sorte() * 8);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+  borrar(c, t, 0.6);
 }
 
 /** Placas lisas com rejunte (porcelanato e mármore). */
@@ -129,6 +173,7 @@ export const NOMES_DOS_PISOS: Record<Piso, string> = {
   carpete: 'Carpete',
   concreto: 'Concreto',
   granito: 'Granito escuro',
+  grama: 'Grama',
 };
 
 /** Textura e brilho de cada piso. "metros" é quanto cada repetição da textura cobre. */
@@ -137,14 +182,15 @@ const PISOS_3D: Record<Piso, { desenhar: (c: CanvasRenderingContext2D, t: number
   madeira_escura: { desenhar: tacos(['#6b4429', '#7a5032', '#5f3b23', '#734a2d', '#664027'], 'rgb(25 14 6 / 45%)'), metros: 2, brilho: 0.45 },
   porcelanato: { desenhar: placas('#e4e2dd', 'rgb(150 145 138 / 55%)', 2), metros: 1.2, brilho: 0.25 },
   marmore: { desenhar: placas('#f1efea', 'rgb(160 155 150 / 50%)', 1, 'rgb(120 118 115 / 28%)'), metros: 1.2, brilho: 0.15 },
-  carpete: { desenhar: granulado('#4a2f3d', ['#5a3a4b', '#3d2632', '#6a4658'], 9000, 2), metros: 1, brilho: 1 },
-  concreto: { desenhar: granulado('#a7a8a6', ['#9a9b99', '#b5b6b3', '#8f908e'], 7000, 2), metros: 2, brilho: 0.85 },
-  granito: { desenhar: granulado('#2b2c2f', ['#4a4b50', '#1c1d20', '#6d6e73', '#8a7f74'], 12000, 3), metros: 1.2, brilho: 0.3 },
+  carpete: { desenhar: granulado('#4a2f3d', ['#56374a', '#402834', '#5e4152'], 2500, 3), metros: 2, brilho: 1 },
+  concreto: { desenhar: granulado('#a7a8a6', ['#9d9e9c', '#b1b2af', '#959694'], 2200, 5), metros: 3, brilho: 0.85 },
+  granito: { desenhar: granulado('#2e2f33', ['#3f4045', '#26272a', '#55565b', '#6b6258'], 3500, 3), metros: 2, brilho: 0.35 },
+  grama: { desenhar: grama, metros: 2, brilho: 1 },
 };
 
 function materialDoPiso(tipo: Piso, largura: number, profundidade: number) {
   const piso = PISOS_3D[tipo] ?? PISOS_3D.madeira_clara;
-  const mapa = textura(512, piso.desenhar, [largura / piso.metros, profundidade / piso.metros]);
+  const mapa = textura(1024, piso.desenhar, [largura / piso.metros, profundidade / piso.metros]);
   return new THREE.MeshStandardMaterial({ color: '#ffffff', map: mapa, roughness: piso.brilho });
 }
 
@@ -226,7 +272,7 @@ const painelDeLed = () =>
 
 /** Altura do piso de cada estrutura que tem gente em cima. */
 const ALTURA_DO_PALCO = 1;
-const ALTURA_DO_CAMAROTE = 0.9;
+const ALTURA_DO_CAMAROTE = 0.6;
 
 interface Cenario {
   grupo: THREE.Group;
@@ -285,6 +331,14 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     dourado: material('#d4a83a', { metalness: 0.8, roughness: 0.3 }),
     cordao: material('#9b1030', { roughness: 0.7 }),
     areaPiso: material('#9fb8c4', { transparent: true, opacity: 0.35, roughness: 1 }),
+    pedra: material('#ece9e4', { roughness: 0.2, metalness: 0.05 }),
+    ripado: material('#7a5234', { roughness: 0.55 }),
+    ledQuente: material('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 1.2 }),
+    tecidoPreto: material('#18191d', { roughness: 1 }),
+    garrafas: [material('#2f6b3a', { roughness: 0.15 }), material('#8a3b1e', { roughness: 0.15 }), material('#d9cfa8', { roughness: 0.15 }), material('#3b2a5a', { roughness: 0.15 })],
+    planta: material('#4f7f3a', { roughness: 0.9 }),
+    cromado: material('#dfe3e6', { metalness: 0.55, roughness: 0.28 }),
+    faixaAmarela: material('#f2c230', { roughness: 0.6 }),
   };
 
   // Geometrias repetidas são criadas uma vez só.
@@ -327,7 +381,8 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
 
   // Paredes. Cada trecho sabe pra que lado fica a rua, pra sumir quando a câmera estiver lá.
   const paredes: Cenario['paredes'] = [];
-  for (const parede of paredesDaSala(evento.sala.pontos)) {
+  const aberto = evento.sala.aberto;
+  for (const parede of aberto ? [] : paredesDaSala(evento.sala.pontos)) {
     parede.pontos.slice(1).forEach((fim, k) => {
       const inicio = parede.pontos[k]!;
       const tamanho = Math.hypot(fim.x - inicio.x, fim.y - inicio.y);
@@ -362,10 +417,16 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     const giro = Math.atan2(local.fim.y - local.inicio.y, local.fim.x - local.inicio.x);
     const g = noItem(local.centro.x - (local.paraDentro.x * ESPESSURA_PAREDE) / 2, local.centro.y - (local.paraDentro.y * ESPESSURA_PAREDE) / 2, 0);
     g.rotation.y = -giro;
+    if (aberto) {
+      // Ao ar livre, a entrada é um pórtico: dois postes e uma faixa em cima.
+      for (const lado of [-1, 1]) por(g, cilindro(0.08, 0.08, 3, 12), m.balcao, lado * (porta.largura / 2 + 0.1), 1.5, 0);
+      por(g, caixa(porta.largura + 0.5, 0.5, 0.06), m.palco, 0, 2.85, 0);
+    } else {
     por(g, caixa(porta.largura, ALTURA_PORTA, ESPESSURA_PAREDE + 0.04), m.porta, 0, ALTURA_PORTA / 2, 0, false);
     por(g, caixa(porta.largura + 0.16, 0.1, ESPESSURA_PAREDE + 0.06), m.batente, 0, ALTURA_PORTA + 0.05, 0, false);
     for (const lado of [-1, 1]) por(g, caixa(0.08, ALTURA_PORTA, ESPESSURA_PAREDE + 0.06), m.batente, lado * (porta.largura / 2 + 0.04), ALTURA_PORTA / 2, 0, false);
     if (porta.largura > 1.3) por(g, caixa(0.02, ALTURA_PORTA - 0.05, ESPESSURA_PAREDE + 0.05), m.batente, 0, ALTURA_PORTA / 2, 0, false);
+    }
     if (!entrada) {
       const dentro = (d: number): Ponto => ({ x: local.centro.x + local.paraDentro.x * d, y: local.centro.y + local.paraDentro.y * d });
       const p = dentro(0.6);
@@ -374,9 +435,32 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   }
 
   for (const f of evento.fixos) {
-    const altura = f.tapaVisao ? ALTURA_PAREDE : 1;
     const g = noItem(f.x, f.y, f.rotacao);
-    por(g, f.redondo ? cilindro(f.largura / 2, f.largura / 2, altura, 28) : caixa(f.largura, altura, f.profundidade), m.fixo, 0, altura / 2, 0);
+    if (f.tipo === 'escada' && !f.redondo) {
+      // Degraus subindo pro fundo (o -z da peça), até uns 60 cm.
+      const degraus = Math.max(3, Math.round(f.profundidade / 0.3));
+      const passo = f.profundidade / degraus;
+      for (let k = 0; k < degraus; k++) {
+        const alto = (0.6 * (k + 1)) / degraus;
+        por(g, caixa(f.largura, alto, passo), m.pedra, 0, alto / 2, f.profundidade / 2 - passo * (k + 0.5));
+        por(g, caixa(f.largura, 0.012, 0.04), m.faixaAmarela, 0, alto + 0.006, f.profundidade / 2 - passo * k - 0.02, false);
+      }
+    } else if (f.tipo === 'desnivel' && !f.redondo) {
+      // Piso mais alto, com faixa amarela de aviso na borda.
+      por(g, caixa(f.largura, 0.2, f.profundidade), m.pedra, 0, 0.1, 0);
+      for (const lado of [-1, 1]) {
+        por(g, caixa(f.largura, 0.012, 0.06), m.faixaAmarela, 0, 0.206, lado * (f.profundidade / 2 - 0.03), false);
+        por(g, caixa(0.06, 0.012, f.profundidade), m.faixaAmarela, lado * (f.largura / 2 - 0.03), 0.206, 0, false);
+      }
+    } else if (f.tipo === 'divisoria' && !f.redondo) {
+      por(g, caixa(f.largura, 2.2, Math.max(0.08, f.profundidade)), m.fixo, 0, 1.1, 0);
+    } else if (f.tipo === 'balcao' && !f.redondo) {
+      por(g, caixa(f.largura, 1.02, f.profundidade), m.balcao, 0, 0.51, 0);
+      por(g, caixa(f.largura + 0.06, 0.04, f.profundidade + 0.06), m.pedra, 0, 1.04, 0);
+    } else {
+      const altura = f.tapaVisao ? ALTURA_PAREDE : 1;
+      por(g, f.redondo ? cilindro(f.largura / 2, f.largura / 2, altura, 28) : caixa(f.largura, altura, f.profundidade), m.fixo, 0, altura / 2, 0);
+    }
   }
 
   const moveis = new Map(evento.moveis.map((mv) => [mv.id, mv]));
@@ -431,9 +515,15 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   function mesa(g: THREE.Group, movel: Movel, comToalha: boolean) {
     const { largura: l, profundidade: p } = movel;
     if (movel.categoria === 'mesa_redonda' && !comToalha) {
-      // Bistrô alta, com capa justa.
-      por(g, cilindro(l / 2, l / 2, 0.04, 28), m.toalha, 0, 1.08, 0);
-      por(g, cilindro(l / 2 - 0.02, 0.22, 1.06, 28, true), m.toalha, 0, 0.53, 0);
+      // Mesa bistrô alta: tampo claro com borda, coluna cromada, base redonda e uma vela no meio.
+      const alto = 1.08;
+      por(g, cilindro(l / 2, l / 2, 0.035, 32), m.pedra, 0, alto, 0);
+      por(g, cilindro(l / 2 + 0.005, l / 2 + 0.005, 0.012, 32), m.cromado, 0, alto - 0.022, 0, false);
+      por(g, cilindro(0.03, 0.03, alto - 0.04, 14), m.cromado, 0, (alto - 0.04) / 2 + 0.02, 0);
+      por(g, cilindro(0.08, 0.06, 0.06, 16), m.cromado, 0, alto - 0.06, 0, false);
+      por(g, cilindro(0.24, 0.26, 0.025, 28), m.cromado, 0, 0.0125, 0);
+      por(g, cilindro(0.04, 0.04, 0.08, 14), m.copo, 0, alto + 0.058, 0, false);
+      por(g, cilindro(0.025, 0.025, 0.05, 10), m.ledQuente, 0, alto + 0.045, 0, false);
       return;
     }
     if (movel.categoria === 'mesa_redonda') {
@@ -558,23 +648,46 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   /** Camarote: deck elevado, guarda-corpo de vidro, sofás e escada atrás. */
   function camarote(g: THREE.Group, l: number, p: number) {
     const h = ALTURA_DO_CAMAROTE;
-    por(g, caixa(l, h, p), m.preto, 0, h / 2, 0);
-    por(g, caixa(l, 0.05, p), m.madeiraClara, 0, h + 0.025, 0);
-    // Vidro na frente e nos lados (a frente, +z, olha pro palco ou pro salão).
-    por(g, caixa(l, 1, 0.03), m.vidro, 0, h + 0.55, p / 2 - 0.02, false);
-    por(g, caixa(0.03, 1, p), m.vidro, -l / 2 + 0.02, h + 0.55, 0, false);
-    por(g, caixa(0.03, 1, p), m.vidro, l / 2 - 0.02, h + 0.55, 0, false);
-    por(g, caixa(l, 0.04, 0.06), m.dourado, 0, h + 1.05, p / 2 - 0.02, false);
-    const sofas = Math.max(1, Math.floor(l / 2));
-    for (let i = 0; i < sofas; i++) {
-      const x = -l / 2 + (l / sofas) * (i + 0.5);
-      por(g, caixa(1.6, 0.4, 0.75), m.sofa, x, h + 0.25, -p / 2 + 0.7);
-      por(g, caixa(1.6, 0.45, 0.18), m.sofa, x, h + 0.55, -p / 2 + 0.3);
-      por(g, caixa(0.45, 0.12, 0.45), m.almofada, x - 0.45, h + 0.5, -p / 2 + 0.6, false);
-      por(g, cilindro(0.3, 0.3, 0.45, 20), m.dourado, x, h + 0.27, -p / 2 + 1.6);
+    // Base com tecido preto, friso dourado e luz quente embaixo da borda.
+    por(g, caixa(l, h - 0.05, p), m.tecidoPreto, 0, (h - 0.05) / 2, 0);
+    por(g, caixa(l + 0.04, 0.05, p + 0.04), m.madeiraClara, 0, h - 0.025, 0);
+    por(g, caixa(l + 0.05, 0.015, 0.02), m.dourado, 0, h - 0.06, p / 2 + 0.02, false);
+    por(g, caixa(l - 0.2, 0.02, 0.02), m.ledQuente, 0, 0.08, p / 2 + 0.005, false);
+    por(g, caixa(l - 0.3, 0.012, p - 0.3), m.carpete, 0, h + 0.006, 0, false);
+    // Guarda-corpo de vidro com postes de inox e corrimão, deixando a escada livre.
+    const vidros: [number, number, number, number][] = [
+      [0, p / 2 - 0.04, l - 0.1, 0],
+      [-l / 2 + 0.04, 0.2, p - 0.4, Math.PI / 2],
+      [l / 2 - 0.04, 0, p - 0.1, Math.PI / 2],
+    ];
+    for (const [x, z, comprimento, giro] of vidros) {
+      const vidro = por(g, caixa(comprimento, 0.9, 0.02), m.vidro, x, h + 0.5, z, false);
+      vidro.rotation.y = giro;
+      const corrimao = por(g, caixa(comprimento, 0.04, 0.05), m.cromado, x, h + 0.97, z, false);
+      corrimao.rotation.y = giro;
+      const postes = Math.max(2, Math.round(comprimento));
+      for (let k = 0; k <= postes; k++) {
+        const d = -comprimento / 2 + (comprimento / postes) * k;
+        por(g, cilindro(0.02, 0.02, 0.97, 8), m.cromado, x + (giro ? 0 : d), h + 0.49, z + (giro ? d : 0), false);
+      }
     }
-    for (let k = 0; k < 3; k++) {
-      por(g, caixa(1, h * ((k + 1) / 3), 0.3), m.preto, -l / 2 + 0.8, (h * ((k + 1) / 3)) / 2, -p / 2 - 0.15 - (2 - k) * 0.3);
+    // Lounge: sofá em L, poltrona, mesinha de centro e plantas nos cantos.
+    const sofaL = Math.min(2.4, l - 1.2);
+    por(g, caixa(sofaL, 0.4, 0.8), m.sofa, -l / 2 + 0.4 + sofaL / 2, h + 0.2, -p / 2 + 0.6);
+    por(g, caixa(sofaL, 0.4, 0.18), m.sofa, -l / 2 + 0.4 + sofaL / 2, h + 0.6, -p / 2 + 0.29);
+    por(g, caixa(0.8, 0.4, Math.min(1.6, p - 1.6)), m.sofa, -l / 2 + 0.8, h + 0.2, -p / 2 + 0.6 + Math.min(1.6, p - 1.6) / 2 + 0.4);
+    for (let k = 0; k < 3; k++) por(g, caixa(0.42, 0.14, 0.42), m.almofada, -l / 2 + 0.8 + k * 0.7, h + 0.47, -p / 2 + 0.55, false);
+    por(g, cilindro(0.38, 0.38, 0.04, 28), m.pedra, -l / 2 + 0.4 + sofaL / 2, h + 0.42, -p / 2 + 1.6);
+    por(g, cilindro(0.05, 0.12, 0.4, 14), m.dourado, -l / 2 + 0.4 + sofaL / 2, h + 0.2, -p / 2 + 1.6, false);
+    por(g, caixa(0.75, 0.4, 0.75), m.sofa, l / 2 - 0.8, h + 0.2, -p / 2 + 0.9);
+    por(g, caixa(0.75, 0.35, 0.15), m.sofa, l / 2 - 0.8, h + 0.55, -p / 2 + 0.6);
+    for (const [x, z] of [[l / 2 - 0.35, -p / 2 + 0.35], [l / 2 - 0.35, p / 2 - 0.4]] as const) {
+      por(g, cilindro(0.18, 0.14, 0.4, 16), m.vaso, x, h + 0.2, z);
+      por(g, geo('folhagem', () => new THREE.IcosahedronGeometry(0.3, 1)), m.planta, x, h + 0.6, z);
+    }
+    // Escada de dois degraus na frente, do lado esquerdo.
+    for (let k = 0; k < 2; k++) {
+      por(g, caixa(1, (h * (k + 1)) / 3, 0.32), m.tecidoPreto, -l / 2 + 0.7, (h * (k + 1)) / 6, p / 2 + 0.16 + (1 - k) * 0.32);
     }
   }
 
@@ -667,22 +780,57 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       return;
     }
     if (movel.papel === 'comida' && (movel.visual === 'bar' || nome.includes('bar'))) {
-      por(g, caixa(l, 1.1, p), m.balcao, 0, 0.55, 0);
-      por(g, caixa(l + 0.06, 0.05, p + 0.06), m.tampo, 0, 1.12, 0);
-      for (let i = 0; i < Math.max(2, Math.round(l * 2)); i++) {
-        por(g, cilindro(0.035, 0.03, 0.16, 12), m.copo, -l / 2 + 0.2 + i * ((l - 0.4) / Math.max(1, Math.round(l * 2) - 1)), 1.22, 0);
+      // Bar: balcão ripado com luz na base e tampo de pedra na frente; prateleira com garrafas atrás.
+      const balcao = Math.min(0.7, p * 0.55);
+      const zBalcao = p / 2 - balcao / 2;
+      por(g, caixa(l, 1.05, balcao), m.ripado, 0, 0.525, zBalcao);
+      for (let x = -l / 2 + 0.06; x < l / 2; x += 0.12) por(g, caixa(0.03, 0.95, 0.02), m.balcao, x, 0.55, p / 2 + 0.005, false);
+      por(g, caixa(l - 0.1, 0.03, 0.02), m.ledQuente, 0, 0.05, p / 2 + 0.012, false);
+      por(g, caixa(l + 0.1, 0.05, balcao + 0.18), m.pedra, 0, 1.075, zBalcao + 0.05);
+      const copos = Math.max(2, Math.round(l * 1.5));
+      for (let i2 = 0; i2 < copos; i2++) {
+        por(g, cilindro(0.035, 0.028, 0.15, 12), m.copo, -l / 2 + 0.25 + i2 * ((l - 0.5) / Math.max(1, copos - 1)), 1.175, zBalcao + 0.12, false);
+      }
+      por(g, cilindro(0.13, 0.1, 0.22, 16), m.inox, l / 2 - 0.35, 1.21, zBalcao - 0.05, false);
+      if (p >= 1.1) {
+        const zFundo = -p / 2 + 0.18;
+        por(g, caixa(l, 1.9, 0.3), m.balcao, 0, 0.95, zFundo);
+        for (const y of [1.15, 1.6]) {
+          por(g, caixa(l - 0.1, 0.03, 0.26), m.pedra, 0, y, zFundo + 0.02, false);
+          const garrafas = Math.max(3, Math.floor((l - 0.3) / 0.16));
+          for (let k = 0; k < garrafas; k++) {
+            const x = -l / 2 + 0.2 + k * ((l - 0.4) / Math.max(1, garrafas - 1));
+            const mat = m.garrafas[(k + Math.round(y * 10)) % m.garrafas.length]!;
+            por(g, cilindro(0.035, 0.035, 0.22, 10), mat, x, y + 0.13, zFundo + 0.04, false);
+            por(g, cilindro(0.012, 0.03, 0.07, 8), mat, x, y + 0.27, zFundo + 0.04, false);
+          }
+        }
+        por(g, caixa(l - 0.1, 0.02, 0.02), m.ledQuente, 0, 1.88, zFundo + 0.16, false);
       }
       return;
     }
     if (movel.papel === 'comida') {
-      // Buffet: mesa com toalha e réchauds de inox.
-      por(g, caixa(l + 0.05, ALTURA_MESA + 0.15, p + 0.05), m.toalha, 0, (ALTURA_MESA + 0.15) / 2, 0);
-      const quantos = Math.max(1, Math.floor(l / 0.6));
-      for (let i = 0; i < quantos; i++) {
-        const x = -l / 2 + (l / quantos) * (i + 0.5);
-        por(g, caixa(0.5, 0.12, Math.min(0.35, p * 0.6)), m.inox, x, ALTURA_MESA + 0.21, 0);
-        por(g, cilindro(0.17, 0.17, 0.04, 20), m.inox, x, ALTURA_MESA + 0.29, 0).scale.set(1.35, 1, Math.min(0.35, p * 0.6) / 0.34);
+      // Buffet: toalha até o chão com saia, réchauds de tampa redonda, pilha de pratos e arranjo.
+      const alto = ALTURA_MESA + 0.15;
+      por(g, caixa(l + 0.05, 0.03, p + 0.05), m.toalha, 0, alto, 0);
+      por(g, caixa(l + 0.07, alto - 0.02, p + 0.07), m.toalha, 0, (alto - 0.02) / 2, 0);
+      por(g, caixa(l + 0.08, 0.18, 0.02), m.dourado, 0, alto - 0.1, p / 2 + 0.04, false);
+      const util = l - 0.9;
+      const quantos = Math.max(1, Math.floor(util / 0.62));
+      const funda = Math.min(0.36, p * 0.6);
+      for (let i2 = 0; i2 < quantos; i2++) {
+        const x = -l / 2 + 0.75 + (util / quantos) * (i2 + 0.5);
+        por(g, caixa(0.56, 0.03, funda + 0.06), m.cromado, x, alto + 0.05, 0, false);
+        for (const lado of [-1, 1]) por(g, cilindro(0.012, 0.012, 0.1, 6), m.cromado, x + lado * 0.24, alto + 0.03, 0, false);
+        por(g, caixa(0.5, 0.1, funda), m.inox, x, alto + 0.12, 0);
+        const tampa = por(g, geo('tampa', () => new THREE.SphereGeometry(0.25, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), m.cromado, x, alto + 0.17, 0);
+        tampa.scale.set(1, 0.45, funda / 0.5);
+        por(g, geo('puxador', () => new THREE.SphereGeometry(0.022, 10, 8)), m.dourado, x, alto + 0.29, 0, false);
       }
+      // Pilha de pratos e talheres na ponta onde a fila começa.
+      for (let k = 0; k < 10; k++) por(g, cilindro(0.12, 0.1, 0.012, 24), m.prato, -l / 2 + 0.3, alto + 0.02 + k * 0.013, 0, false);
+      por(g, caixa(0.22, 0.05, 0.3), m.cromado, -l / 2 + 0.3, alto + 0.03, funda / 2 + 0.05, false);
+      arranjo(g, l / 2 - 0.25, 0, 0.8);
       return;
     }
     por(g, caixa(l, 0.8, p), m.estrutura, 0, 0.4, 0);
@@ -793,8 +941,11 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
     desenhista.toneMappingExposure = 1.05;
     alvo.append(desenhista.domElement);
 
+    anisotropia = desenhista.capabilities.getMaxAnisotropy();
     const cena = new THREE.Scene();
-    cena.background = new THREE.Color('#dfe6ea');
+    const aberto = evento.sala.aberto;
+    // Ao ar livre: céu azul e chão de grama (ou de pedra clara) em volta.
+    cena.background = new THREE.Color(aberto ? '#cfe5f5' : '#dfe6ea');
     const b = limites(contorno(evento.sala.pontos));
     const centro = new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.y0 + b.y1) / 2);
     const tamanho = Math.max(b.x1 - b.x0, b.y1 - b.y0, 4);
@@ -804,7 +955,8 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
     cena.add(modelo.grupo);
 
     // Chão em volta do salão, pra sombra das paredes cair em algum lugar.
-    const entorno = new THREE.Mesh(new THREE.PlaneGeometry(tamanho * 8, tamanho * 8), new THREE.MeshStandardMaterial({ color: '#cdd6db', roughness: 1 }));
+    const corEmVolta = aberto ? (evento.sala.piso === 'grama' ? '#6f9a4a' : '#9fb38a') : '#cdd6db';
+    const entorno = new THREE.Mesh(new THREE.PlaneGeometry(tamanho * 8, tamanho * 8), new THREE.MeshStandardMaterial({ color: corEmVolta, roughness: 1 }));
     entorno.rotation.x = -Math.PI / 2;
     entorno.position.set(centro.x, -0.005, centro.z);
     entorno.receiveShadow = true;

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
-import { arredondar, dividirParede, mudarCantos, tirarCanto } from '../compartilhado/edicao.ts';
+import { arredondar, colarItens, dividirParede, mudarCantos, redimensionarItem, tirarCanto } from '../compartilhado/edicao.ts';
 import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
 import { planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar, numerar } from '../compartilhado/montador.ts';
@@ -67,6 +67,8 @@ export function App() {
   const [conversas, setConversas] = useState<Conversas>(lerConversas);
   const [propostas, setPropostas] = useState<{ base: unknown; lista: Proposta[]; atual: number }>({ base: null, lista: [], atual: 0 });
   const cancelar = useRef<AbortController | null>(null);
+  // Ctrl+C / Ctrl+V: o que foi copiado e quantas vezes já colou (cada colagem desloca mais um pouco).
+  const copiados = useRef<{ itens: Item[]; vezes: number }>({ itens: [], vezes: 0 });
 
   useEffect(() => {
     // A tela pode abrir um instante antes do servidor terminar de subir. Tenta de novo por uns segundos.
@@ -194,6 +196,14 @@ export function App() {
         else if (tecla === 'y') atalho(editor.refazer);
         else if (editandoSala) return;
         else if (tecla === 'd') atalho(acoes.duplicar);
+        else if (tecla === 'c' && escolhidos.length > 0) atalho(() => (copiados.current = { itens: escolhidos, vezes: 0 }));
+        else if (tecla === 'v' && copiados.current.itens.length > 0)
+          atalho(() => {
+            copiados.current.vezes++;
+            const novos = colarItens(copiados.current.itens, 0.5 * copiados.current.vezes);
+            mudarItens(numerar([...itens, ...novos], evento));
+            setSelecao({ tipo: 'itens', ids: novos.map((n) => n.id) });
+          });
         else if (tecla === 'a') atalho(() => setSelecao({ tipo: 'itens', ids: itens.map((i) => i.id) }));
         return;
       }
@@ -450,6 +460,12 @@ export function App() {
             selecao={selecao}
             aoMudar={editor.mudarEvento}
             aoMontarSemGerador={montarSemGerador}
+            aoTrocarSalao={(novo) => {
+              // Salão novo: o layout antigo não cabe nele, então começa vazio.
+              editor.mudar({ evento: novo, itens: [], explicacao: null });
+              setSelecao(NADA);
+              setAjustes([]);
+            }}
             aoEditarSala={(editando) => {
               setEditandoSala(editando);
               setSelecao(NADA);
@@ -490,6 +506,10 @@ export function App() {
                   aoMudarEvento={editor.mudarEvento}
                   aoDividirParede={(i) => editor.mudarEvento(dividirParede(evento, i))}
                   aoTirarCanto={(i) => editor.mudarEvento(tirarCanto(evento, i))}
+                  aoRedimensionar={(itemId, largura, profundidade) => {
+                    const r = redimensionarItem(evento, itens, itemId, largura, profundidade);
+                    if (r) editor.mudar({ evento: r.evento, itens: r.itens });
+                  }}
                 >
                   {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} aoCancelar={() => cancelar.current?.abort()} />}
                 </Planta>

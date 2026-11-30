@@ -91,7 +91,7 @@ Na aba **Salão**, clique em **Importar planta baixa** e escolha o **PDF ou a im
 2. **Tamanho.** Com `GERADOR=haiku` ou `sonnet`, a IA lê as medidas escritas na planta. Num PDF de projeto, basta digitar a **escala** (ex.: 1:125, escrita perto do título da planta). Sem nada disso, digite a largura do salão.
 3. **Nome.** Digite o nome (ex.: "Restaurante Allegro") e clique em **Salvar e usar**.
 
-O salão vai pra **Meus salões**, pronto pra escolher em outros eventos, e a planta fica embaixo do desenho, pra você arrastar as portas e os pilares por cima. Dá pra esconder a planta ou mudar a transparência. **Salvar este salão** guarda qualquer salão, mesmo desenhado à mão. Os salões ficam só neste navegador.
+O salão vai pra **Meus salões**, pronto pra escolher em outros eventos. Ao importar (ou escolher um salão salvo), os móveis do layout anterior saem, porque eram de outro salão (Ctrl+Z desfaz). A planta fica embaixo do desenho, só dentro do salão, pra você arrastar as portas e os pilares por cima. Dá pra esconder a planta ou mudar a transparência. **Salvar este salão** guarda qualquer salão, mesmo desenhado à mão. Os salões ficam só neste navegador.
 
 ### Montar o salão
 Na aba **Salão**, escolha o formato mais parecido e ajuste as medidas. O formato **Dois salões com diagonal** serve pra um salão grande ligado a um menor. Em **Desenhar no salão**:
@@ -134,6 +134,12 @@ Clique no **microfone** ao lado de **O que o cliente quer** ou no **Assistente**
 
 Usa o reconhecimento de voz do próprio navegador: **não precisa de chave e não gasta tokens**. Funciona no Chrome e no Edge (no Firefox o botão não aparece). Na primeira vez, o navegador pede permissão pro microfone. Pra virar texto, o áudio vai pro serviço do navegador (Google no Chrome, Microsoft no Edge).
 
+### Escadas, desníveis e pilares
+Na aba **Salão**, em **Pilares, escadas e itens fixos**, marque o que o salão tem e que não pode receber mesa: pilar, escada, desnível (degrau ou rampa), divisória e balcão fixo. Cada tipo tem desenho próprio na planta e no 3D. Selecione na planta e puxe as alças pra mudar o tamanho. O layout gerado nunca põe móvel em cima deles.
+
+### Evento ao ar livre
+Marque **Evento ao ar livre (sem paredes)** na aba **Salão**: o 3D fica sem paredes, com céu e pórtico nas entradas, e a planta mostra só o limite da área. Combine com o piso **Grama**.
+
 ### Setores (mapa de áreas)
 Na aba **Salão**, em **Setores**, dá pra marcar áreas com nome e cor por cima da planta: pista geral, VIP, camarotes, bares, backstage, entrada. Cada setor mostra a área em m². Arraste o nome pra mover e o quadradinho do canto pra mudar o tamanho. O assistente também cria setores quando monta um evento. Os setores não aparecem no 3D.
 
@@ -149,12 +155,14 @@ Na aba **Salão**, em **Setores**, dá pra marcar áreas com nome e cor por cima
 | Desfazer e refazer | `Ctrl+Z` e `Ctrl+Y`. |
 | Aproximar e mover a planta | Rodinha do mouse e botão direito. |
 | Manter algo no lugar | Selecione e trave. O novo layout é montado em volta. |
+| Mudar o tamanho de uma peça | Selecione uma só (bar, buffet, palco, bancada, mesa retangular) e puxe as alças brancas. Vira uma variante "fora do estoque" com o tamanho novo. |
+| Copiar e colar | `Ctrl+C` e `Ctrl+V` (cada colagem fica um pouco deslocada). |
 
 ### Depois de gerar
 - **Corrigir pra mim** afasta móveis, acerta as cadeiras e coloca o que falta. Não mexe no que está travado.
 - **Ver outra** cria uma proposta diferente. Dá pra comparar até 5.
 - **Assistente** (embaixo da planta) aceita pedidos como "leve o buffet pra perto da entrada".
-- **3D** mostra o salão pronto, com toalhas, pratos, palco, telão e pista. Em **Piso**, escolha madeira clara ou escura, porcelanato, mármore, carpete, concreto ou granito. As paredes do lado da câmera ficam transparentes. Dá pra ir direto pra **Visão geral**, **De cima**, **Da entrada** e **Do palco**, ligar os números das mesas e baixar a imagem.
+- **3D** mostra o salão pronto, com toalhas, pratos, palco, telão e pista. Em **Piso**, escolha madeira clara ou escura, porcelanato, mármore, carpete, concreto, granito ou grama. As paredes do lado da câmera ficam transparentes. Dá pra ir direto pra **Visão geral**, **De cima**, **Da entrada** e **Do palco**, ligar os números das mesas e baixar a imagem.
 - **Montagem** mostra a folha da equipe, inclusive como ela fica no celular. Dá pra imprimir, baixar a imagem ou copiar o texto pro WhatsApp.
 
 Os eventos ficam salvos só no navegador. Use **Salvar arquivo**, no topo, pra levar um evento a outro computador, e **Abrir arquivo**, em Meus eventos, pra abrir lá.

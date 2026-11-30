@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../compartilhado/edicao.ts';
+import { colarItens, dividirParede, mudarCantos, redimensionarItem, tirarCanto, trocarSala } from '../compartilhado/edicao.ts';
 import { area, conferirCadastro, contorno, localizarPorta } from '../compartilhado/geometria.ts';
 import { distanciasAteParedes, montarFileiras, montarFolha, textoDaMontagem } from '../compartilhado/montagem.ts';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
@@ -30,7 +30,7 @@ describe('edição do salão', () => {
 
   it('dividir uma parede curva mantém o formato', () => {
     const redondo = MODELOS_DE_SALA.find((m) => m.id === 'redondo')!;
-    const e = { ...eventoExemplo(), portas: [], sala: { nome: '', lotacao: 0, planta: null, piso: 'madeira_clara' as const, pontos: redondo.desenhar({ d: 14 }) } };
+    const e = { ...eventoExemplo(), portas: [], sala: { nome: '', lotacao: 0, planta: null, piso: 'madeira_clara' as const, aberto: false, pontos: redondo.desenhar({ d: 14 }) } };
     const antes = area(contorno(e.sala.pontos));
     expect(area(contorno(dividirParede(e, 0).sala.pontos)) / antes).toBeCloseTo(1, 1);
   });
@@ -105,5 +105,55 @@ describe('folha de montagem', () => {
     expect(texto).toContain('- 8x Cadeiras');
     expect(texto).toContain('Toalhas brancas');
     expect(textoDaMontagem(e, [item({})], 0)).not.toContain('ATENÇÃO');
+  });
+});
+
+describe('mudar o tamanho de uma peça puxando', () => {
+  const comBar = () => {
+    const e = eventoExemplo();
+    const itens = [
+      { id: 'a', rotulo: 'Bar', grupo: '', movelId: 'bar', x: 5, y: 2, rotacao: 0, cadeiras: 0, lado: 'nenhum' as const, travado: false },
+      { id: 'r', rotulo: 'M1', grupo: '', movelId: 'redonda', x: 8, y: 8, rotacao: 0, cadeiras: 8, lado: 'volta' as const, travado: false },
+    ];
+    return { e, itens };
+  };
+
+  it('cria uma variante com o tamanho novo, fora do estoque', () => {
+    const { e, itens } = comBar();
+    const r = redimensionarItem(e, itens, 'a', 4, 1.2)!;
+    const variante = r.evento.moveis.find((m) => m.id === 'bar-400x120')!;
+    expect(variante).toMatchObject({ nome: 'Bar 4,00 × 1,20 m', largura: 4, profundidade: 1.2, foraDoEstoque: true, estoque: 1 });
+    expect(r.itens.find((i) => i.id === 'a')!.movelId).toBe('bar-400x120');
+    // O bar original continua no cadastro, do mesmo tamanho.
+    expect(r.evento.moveis.find((m) => m.id === 'bar')!.largura).toBe(2.5);
+  });
+
+  it('peça criada pro evento e usada uma vez muda o próprio tamanho', () => {
+    const { e, itens } = comBar();
+    const r1 = redimensionarItem(e, itens, 'a', 4, 1.2)!;
+    const r2 = redimensionarItem(r1.evento, r1.itens, 'a', 5, 1.2)!;
+    expect(r2.evento.moveis.find((m) => m.id === 'bar-400x120')!.largura).toBe(5);
+    expect(r2.evento.moveis.filter((m) => m.id.startsWith('bar-'))).toHaveLength(1);
+  });
+
+  it('não mexe em mesa redonda nem quando o tamanho é o mesmo', () => {
+    const { e, itens } = comBar();
+    expect(redimensionarItem(e, itens, 'r', 3, 3)).toBeNull();
+    expect(redimensionarItem(e, itens, 'a', 2.5, 1.2)).toBeNull();
+  });
+
+  it('a obrigação do palco vai junto pra variante', () => {
+    const e = eventoExemplo();
+    const itens = [{ id: 'p', rotulo: 'Palco', grupo: '', movelId: 'palco', x: 9, y: 2, rotacao: 0, cadeiras: 0, lado: 'nenhum' as const, travado: false }];
+    const r = redimensionarItem(e, itens, 'p', 6, 3)!;
+    expect(r.evento.moveis.find((m) => m.id === 'palco')!.obrigatorio).toBe(0);
+    expect(r.evento.moveis.find((m) => m.id === 'palco-600x300')!.obrigatorio).toBe(1);
+  });
+
+  it('cola cópias deslocadas, destravadas e com outro id', () => {
+    const { itens } = comBar();
+    const coladas = colarItens([{ ...itens[0]!, travado: true }], 1);
+    expect(coladas[0]).toMatchObject({ x: 6, y: 3, travado: false, rotulo: '', movelId: 'bar' });
+    expect(coladas[0]!.id).not.toBe('a');
   });
 });

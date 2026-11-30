@@ -33,6 +33,7 @@ const pilar = (n: number, x: number, y: number): Fixo => ({
   rotacao: 0,
   redondo: true,
   tapaVisao: true,
+  tipo: 'pilar',
 });
 
 interface Caso {
@@ -59,7 +60,7 @@ function montarEvento(c: Caso): Evento {
     pessoas: c.pessoas,
     lugaresSentados: c.lugares ?? c.pessoas,
     pedido: c.pedido,
-    sala: { nome: c.nomeSala, lotacao: 0, planta: null, piso: 'madeira_clara', pontos: modelo.desenhar({ ...medidasIniciais(modelo), ...c.medidas }) },
+    sala: { nome: c.nomeSala, lotacao: 0, planta: null, piso: 'madeira_clara', aberto: false, pontos: modelo.desenhar({ ...medidasIniciais(modelo), ...c.medidas }) },
     portas: c.portas,
     fixos: c.fixos ?? [],
     moveis: aplicarSugestoes(base.moveis, c.tipo),

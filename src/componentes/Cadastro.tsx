@@ -3,9 +3,9 @@ import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compar
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
-import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
+import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, FIXOS_PADRAO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
-import { CATEGORIAS, PAPEIS, TIPOS_EVENTO, type Evento, type Movel, type TipoEvento } from '../../compartilhado/tipos.ts';
+import { CATEGORIAS, PAPEIS, TIPOS_DE_FIXO, TIPOS_EVENTO, type Evento, type Movel, type TipoDeFixo, type TipoEvento } from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
 import { salaoDoEvento, usarSalao, useSaloes } from '../saloes.ts';
 import { Marcar, Numero, Secao, Texto } from './Campos.tsx';
@@ -26,6 +26,15 @@ const NOMES_PAPEL: Record<Movel['papel'], string> = {
   pista: 'Pista de dança',
 };
 
+const NOMES_DE_FIXO: Record<TipoDeFixo, string> = {
+  pilar: 'Pilar ou coluna',
+  escada: 'Escada',
+  desnivel: 'Desnível (degrau, rampa)',
+  divisoria: 'Divisória ou parede',
+  balcao: 'Balcão fixo',
+  outro: 'Outro',
+};
+
 const ABAS = ['Evento', 'Salão', 'Móveis'] as const;
 const novoId = (prefixo: string) => `${prefixo}-${crypto.randomUUID().slice(0, 8)}`;
 const trocar = <T,>(lista: T[], i: number, parte: Partial<T>) => lista.map((x, k) => (k === i ? { ...x, ...parte } : x));
@@ -41,6 +50,8 @@ interface Props {
   aoSelecionar: (s: Selecao) => void;
   /** Monta as mesas escolhidas na hora, sem chamar o gerador. */
   aoMontarSemGerador: () => void;
+  /** Troca o salão inteiro (planta importada ou salão salvo) e tira os móveis do layout antigo. */
+  aoTrocarSalao: (evento: Evento) => void;
 }
 
 export function Cadastro(props: Props) {
@@ -305,7 +316,7 @@ function Contador({ rotulo, valor, maximo, aoMudar }: { rotulo: string; valor: n
   );
 }
 
-function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSelecionar }: Props) {
+function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSelecionar, aoTrocarSalao }: Props) {
   const [modelo, setModelo] = useState<{ id: string; medidas: Record<string, number> } | null>(null);
   const [importando, setImportando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -323,6 +334,11 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
   return (
     <div className="painel">
       <Texto rotulo="Nome do salão" valor={evento.sala.nome} maximo={100} aoMudar={(nome) => aoMudar({ ...evento, sala: { ...evento.sala, nome } }, 'sala-nome')} />
+      <Marcar
+        rotulo="Evento ao ar livre (sem paredes)"
+        valor={evento.sala.aberto}
+        aoMudar={(aberto) => aoMudar({ ...evento, sala: { ...evento.sala, aberto, piso: aberto && evento.sala.piso === 'madeira_clara' ? 'grama' : evento.sala.piso } })}
+      />
 
       <button type="button" className="largo principal" onClick={() => setImportando(true)}>
         <Icone nome="abrir" /> Importar planta baixa
@@ -334,9 +350,9 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
             // As portas e os pilares vão junto pro novo formato; depois é só arrastar por cima da planta.
             const novo = trocarSala(evento, cantos);
             // Os pilares eram do salão antigo; os da planta nova a pessoa põe por cima do desenho.
-            const pronto = { ...novo, fixos: [], sala: { ...novo.sala, nome, planta: fundo } };
+            const pronto = { ...novo, fixos: [], setores: [], sala: { ...novo.sala, nome, planta: fundo } };
             setModelo(null);
-            aoMudar(pronto);
+            aoTrocarSalao(pronto);
             salvarSalao(pronto);
           }}
         />
@@ -355,8 +371,8 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
                     title={`Usar ${salao.sala.nome}`}
                     onClick={() => {
                       setModelo(null);
-                      setAviso('');
-                      aoMudar(usarSalao(evento, salao));
+                      aoTrocarSalao(usarSalao(evento, salao));
+                      setAviso(`Usando "${salao.sala.nome}". Os móveis do layout anterior saíram (Ctrl+Z desfaz).`);
                     }}
                   >
                     <svg viewBox={desenho.caixa} aria-hidden="true">
@@ -498,7 +514,8 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
         </button>
       </Secao>
 
-      <Secao titulo="Pilares e itens fixos" resumo={String(evento.fixos.length)} aberta>
+      <Secao titulo="Pilares, escadas e itens fixos" resumo={String(evento.fixos.length)} aberta>
+        <p className="dica">Marque o que não pode receber mesa: pilares, escadas, desníveis, divisórias. Selecione na planta e puxe as alças pra mudar o tamanho.</p>
         {evento.fixos.map((fixo, i) => {
           const salvar = (parte: Partial<typeof fixo>, campo: string) =>
             aoMudar({ ...evento, fixos: trocar(evento.fixos, i, parte) }, campo && `fixo-${fixo.id}-${campo}`);
@@ -510,6 +527,22 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
               onFocus={() => aoSelecionar({ tipo: 'fixo', id: fixo.id })}
             >
               <div className="linha">
+                <label className="campo">
+                  <span>Tipo</span>
+                  <select
+                    value={fixo.tipo}
+                    onChange={(e) => {
+                      const tipo = e.target.value as TipoDeFixo;
+                      salvar({ tipo, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, redondo: tipo === 'pilar' ? fixo.redondo : false }, '');
+                    }}
+                  >
+                    {TIPOS_DE_FIXO.map((t) => (
+                      <option key={t} value={t}>
+                        {NOMES_DE_FIXO[t]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <Texto rotulo="Nome" valor={fixo.nome} aoMudar={(nome) => salvar({ nome }, 'nome')} />
                 <button type="button" className="so-icone" aria-label={`Remover ${fixo.nome}`} onClick={() => aoMudar({ ...evento, fixos: tirar(evento.fixos, i) })}>
                   <Icone nome="remover" />
@@ -532,22 +565,34 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
                   <Numero rotulo="Girar" unidade="°" minimo={-360} maximo={360} valor={fixo.rotacao} aoMudar={(rotacao) => salvar({ rotacao }, 'rotacao')} />
                 )}
               </div>
-              <Marcar rotulo="É redondo" valor={fixo.redondo} aoMudar={(redondo) => salvar({ redondo }, '')} />
+              {fixo.tipo === 'pilar' && <Marcar rotulo="É redondo" valor={fixo.redondo} aoMudar={(redondo) => salvar({ redondo }, '')} />}
               <Marcar rotulo="Tapa a visão (pilar ou parede)" valor={fixo.tapaVisao} aoMudar={(tapaVisao) => salvar({ tapaVisao }, '')} />
             </div>
           );
         })}
-        <button
-          type="button"
-          disabled={evento.fixos.length >= 60}
-          onClick={() => {
-            const novo = { id: novoId('fixo'), nome: 'Pilar', ...meio, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true };
-            aoMudar({ ...evento, fixos: [...evento.fixos, novo] });
-            aoSelecionar({ tipo: 'fixo', id: novo.id });
-          }}
-        >
-          <Icone nome="pilar" /> Adicionar pilar ou item fixo
-        </button>
+        <label className="campo">
+          <span>Adicionar</span>
+          <select
+            value=""
+            disabled={evento.fixos.length >= 60}
+            onChange={(e) => {
+              const tipo = e.target.value as TipoDeFixo;
+              const { nome, largura, profundidade, tapaVisao } = FIXOS_PADRAO[tipo];
+              const novo = { id: novoId('fixo'), nome, ...meio, largura, profundidade, rotacao: 0, redondo: false, tapaVisao, tipo };
+              aoMudar({ ...evento, fixos: [...evento.fixos, novo] });
+              aoSelecionar({ tipo: 'fixo', id: novo.id });
+            }}
+          >
+            <option value="" disabled>
+              Pilar, escada, desnível...
+            </option>
+            {TIPOS_DE_FIXO.map((t) => (
+              <option key={t} value={t}>
+                {NOMES_DE_FIXO[t]}
+              </option>
+            ))}
+          </select>
+        </label>
       </Secao>
 
       <Secao titulo="Setores (mapa de áreas)" resumo={String(evento.setores.length)} aberta={evento.setores.length > 0}>

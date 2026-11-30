@@ -110,13 +110,14 @@ export function eventoExemplo(): Evento {
       lotacao: 0,
       planta: null,
       piso: 'madeira_clara',
+      aberto: false,
     },
     portas: [
       { id: 'porta-1', nome: 'Entrada principal', parede: 4, posicao: 6, largura: 1.8, livre: 1.5 },
       { id: 'porta-2', nome: 'Serviço / cozinha', parede: 1, posicao: 6.5, largura: 1, livre: 1.2 },
     ],
     fixos: [
-      { id: 'fixo-1', nome: 'Pilar', x: 12, y: 5, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true },
+      { id: 'fixo-1', nome: 'Pilar', x: 12, y: 5, largura: 0.5, profundidade: 0.5, rotacao: 0, redondo: false, tapaVisao: true, tipo: 'pilar' },
     ],
     setores: [],
     moveis: aplicarSugestoes(MOVEIS_PADRAO, 'banquete'),
@@ -146,3 +147,13 @@ export function corDoSetor(nome: string, indice: number): string {
   if (/pista|geral|publico/.test(n)) return '#2f7fc1';
   return CORES_DE_SETOR[indice % CORES_DE_SETOR.length]!;
 }
+
+/** Nome, tamanho inicial e se tapa a visão, pra cada tipo de item fixo. */
+export const FIXOS_PADRAO = {
+  pilar: { nome: 'Pilar', largura: 0.5, profundidade: 0.5, tapaVisao: true },
+  escada: { nome: 'Escada', largura: 2, profundidade: 1.5, tapaVisao: false },
+  desnivel: { nome: 'Desnível', largura: 3, profundidade: 2, tapaVisao: false },
+  divisoria: { nome: 'Divisória', largura: 3, profundidade: 0.15, tapaVisao: true },
+  balcao: { nome: 'Balcão fixo', largura: 2.5, profundidade: 0.7, tapaVisao: false },
+  outro: { nome: 'Item fixo', largura: 1, profundidade: 1, tapaVisao: false },
+} as const;
