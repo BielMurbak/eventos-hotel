@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compartilhado/edicao.ts';
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
@@ -8,6 +8,7 @@ import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
 import { CATEGORIAS, PAPEIS, TIPOS_EVENTO, type Evento, type Movel, type TipoEvento } from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
 import { Marcar, Numero, Secao, Texto } from './Campos.tsx';
+import { juntarFala, Microfone } from './Microfone.tsx';
 import type { Selecao } from './Planta.tsx';
 
 const NOMES_CATEGORIA: Record<Movel['categoria'], string> = {
@@ -109,16 +110,7 @@ function AbaEvento({ evento, aoMudar, aoMontarSemGerador }: Props) {
       </div>
 
       <MesasECadeiras evento={evento} aoMudar={aoMudar} aoMontarSemGerador={aoMontarSemGerador} />
-      <label className="campo">
-        <span>O que o cliente quer</span>
-        <textarea
-          rows={4}
-          maxLength={2000}
-          value={evento.pedido}
-          placeholder="Ex.: palco longe da entrada, corredor no meio e buffet perto da cozinha"
-          onChange={(e) => mudar({ pedido: e.target.value }, 'pedido')}
-        />
-      </label>
+      <Pedido evento={evento} aoMudar={aoMudar} />
 
       <h3>Estruturas do evento</h3>
       <div className="estruturas">
@@ -156,6 +148,41 @@ function AbaEvento({ evento, aoMudar, aoMontarSemGerador }: Props) {
           onChange={(e) => mudar({ recado: e.target.value }, 'recado')}
         />
       </label>
+    </div>
+  );
+}
+
+/** O pedido do cliente, digitado ou falado no microfone. */
+function Pedido({ evento, aoMudar }: Pick<Props, 'evento' | 'aoMudar'>) {
+  const [ouvindo, setOuvindo] = useState('');
+  const [erro, setErro] = useState('');
+  // A fala chega aos pedaços; a referência evita perder um pedaço entre duas renderizações.
+  const atual = useRef(evento);
+  atual.current = evento;
+  return (
+    <div className="campo pedido">
+      <div className="campo-topo">
+        <label htmlFor="pedido-do-cliente">O que o cliente quer</label>
+        <Microfone
+          rotulo="Falar o pedido do cliente"
+          aoFalar={(texto) => {
+            setErro('');
+            aoMudar({ ...atual.current, pedido: juntarFala(atual.current.pedido, texto, 2000) }, 'pedido');
+          }}
+          aoOuvir={setOuvindo}
+          aoErrar={setErro}
+        />
+      </div>
+      <textarea
+        id="pedido-do-cliente"
+        rows={4}
+        maxLength={2000}
+        value={evento.pedido}
+        placeholder="Ex.: palco longe da entrada, corredor no meio e buffet perto da cozinha. Ou clique no microfone e fale."
+        onChange={(e) => aoMudar({ ...evento, pedido: e.target.value }, 'pedido')}
+      />
+      {ouvindo && <p className="dica ouvindo">Ouvindo: {ouvindo}</p>}
+      {erro && <p className="dica erro-microfone">{erro}</p>}
     </div>
   );
 }

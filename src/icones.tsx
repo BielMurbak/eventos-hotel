@@ -31,6 +31,8 @@ const DESENHOS = {
   alinharX: 'M12 3v18M6 7h12M8 16h8',
   alinharY: 'M3 12h18M7 6v12M16 8v8',
   distribuir: 'M4 4v16M20 4v16M9 8h6v8H9z',
+  microfone: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7',
+  parar: 'M7 7h10v10H7z',
 } as const;
 
 export type NomeDoIcone = keyof typeof DESENHOS;

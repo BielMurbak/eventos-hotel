@@ -11,6 +11,7 @@ import { buscarModelos, planejar } from './api.ts';
 import { Cadastro } from './componentes/Cadastro.tsx';
 import { Ferramentas, type AcoesDoLayout } from './componentes/Ferramentas.tsx';
 import { Gerando } from './componentes/Gerando.tsx';
+import { juntarFala, Microfone } from './componentes/Microfone.tsx';
 import { MeusEventos } from './componentes/MeusEventos.tsx';
 import { Montagem } from './componentes/Montagem.tsx';
 import { NADA, Planta, type Selecao } from './componentes/Planta.tsx';
@@ -438,6 +439,12 @@ export function App() {
                         disabled={gerando}
                         placeholder='Peça uma mudança. Ex.: "leve o buffet pra perto da entrada"'
                         onChange={(e) => setMudanca(e.target.value)}
+                      />
+                      <Microfone
+                        rotulo="Falar a mudança"
+                        desativado={gerando}
+                        aoFalar={(texto) => setMudanca((atual) => juntarFala(atual, texto, 500))}
+                        aoErrar={setFalha}
                       />
                       <button type="submit" className="so-icone" aria-label="Fazer a mudança" disabled={gerando || mudanca.trim().length < 3 || problemasDoCadastro.length > 0}>
                         <Icone nome="enviar" />

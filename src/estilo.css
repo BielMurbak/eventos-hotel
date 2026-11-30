@@ -726,6 +726,51 @@ input[type='checkbox'] {
   width: 42px;
 }
 
+.campo-topo label {
+  font-size: 12px;
+  color: var(--suave);
+}
+
+.campo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pedido .microfone {
+  min-height: 30px;
+  width: 30px;
+  padding: 0;
+}
+
+button.so-icone.microfone[aria-pressed='true'] {
+  border-color: var(--erro);
+  background: var(--erro-fundo);
+  color: var(--erro);
+  animation: ouvindo 1.2s ease-in-out infinite;
+}
+
+@keyframes ouvindo {
+  50% {
+    box-shadow: 0 0 0 5px rgb(179 42 24 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.so-icone.microfone[aria-pressed='true'] {
+    animation: none;
+  }
+}
+
+.ouvindo {
+  font-style: italic;
+}
+
+.erro-microfone {
+  color: var(--erro);
+}
+
 .gerando {
   position: absolute;
   inset: 0;
