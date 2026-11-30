@@ -1,0 +1,370 @@
+{
+ "nome": "Workshop",
+ "evento": {
+  "nome": "Workshop",
+  "tipo": "meia_lua",
+  "data": "",
+  "horario": "",
+  "pessoas": 50,
+  "lugaresSentados": 50,
+  "pedido": "Workshop em grupos, com apresentações no palco.",
+  "recado": "",
+  "sala": {
+   "nome": "Salão principal",
+   "pontos": [
+    {
+     "x": 0,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 13,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 13,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada",
+    "nome": "Entrada",
+    "parede": 2,
+    "posicao": 8,
+    "largura": 1.8,
+    "livre": 1.2
+   },
+   {
+    "id": "porta-Serviço",
+    "nome": "Serviço",
+    "parede": 1,
+    "posicao": 11,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Palco centralizado na parede do fundo, com as mesas em meia-lua voltadas para ele.",
+  "decisoes": [
+   "O palco fica no centro da parede longa do fundo, longe da entrada, para quem chega atrasado não passar na frente da apresentação.",
+   "As mesas ficam em grade logo abaixo do palco, com as cadeiras só do lado de trás, para ninguém ficar de costas para o palco e todos verem as apresentações dos grupos.",
+   "A área ocupa quase toda a largura do salão, deixando as laterais livres para a equipe de serviço chegar a todas as mesas.",
+   "A área central foi dimensionada com folga para caber as mesas com cinco lugares cada."
+  ],
+  "avisos": [
+   "Confira se o salão comporta as dez mesas com cinco lugares cada antes de confirmar com o cliente."
+  ]
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Palco",
+   "grupo": "",
+   "movelId": "palco",
+   "x": 8,
+   "y": 1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-28",
+   "rotulo": "M1",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 2.9,
+   "y": 2.85,
+   "rotacao": 70,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-29",
+   "rotulo": "M2",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 13.1,
+   "y": 2.85,
+   "rotacao": -70,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-30",
+   "rotulo": "M4",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 6.3,
+   "y": 6.25,
+   "rotacao": 18,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-31",
+   "rotulo": "M5",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 9.7,
+   "y": 6.25,
+   "rotacao": -18,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-32",
+   "rotulo": "M3",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 2.9,
+   "y": 6.25,
+   "rotacao": 44,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-33",
+   "rotulo": "M6",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 13.1,
+   "y": 6.25,
+   "rotacao": -44,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-34",
+   "rotulo": "M8",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 6.3,
+   "y": 9.65,
+   "rotacao": 11,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-35",
+   "rotulo": "M9",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 9.7,
+   "y": 9.65,
+   "rotacao": -11,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-36",
+   "rotulo": "M7",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 2.9,
+   "y": 9.65,
+   "rotacao": 31,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  },
+  {
+   "id": "item-37",
+   "rotulo": "M10",
+   "grupo": "Mesas do workshop em meia-lua",
+   "movelId": "redonda",
+   "x": 13.1,
+   "y": 9.65,
+   "rotacao": -31,
+   "lado": "meia_lua",
+   "cadeiras": 5,
+   "travado": false
+  }
+ ]
+}

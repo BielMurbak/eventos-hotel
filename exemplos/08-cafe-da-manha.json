@@ -1,0 +1,464 @@
+{
+ "nome": "Café da manhã",
+ "evento": {
+  "nome": "Café da manhã",
+  "tipo": "cafe",
+  "data": "",
+  "horario": "",
+  "pessoas": 60,
+  "lugaresSentados": 60,
+  "pedido": "Café da manhã dos hóspedes, sem fila.",
+  "recado": "",
+  "sala": {
+   "nome": "Restaurante em L",
+   "pontos": [
+    {
+     "x": 0,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 8,
+     "curva": 0
+    },
+    {
+     "x": 11,
+     "y": 8,
+     "curva": 0
+    },
+    {
+     "x": 11,
+     "y": 13,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 13,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada",
+    "nome": "Entrada",
+    "parede": 4,
+    "posicao": 5,
+    "largura": 1.4,
+    "livre": 1.2
+   },
+   {
+    "id": "porta-Cozinha",
+    "nome": "Cozinha",
+    "parede": 1,
+    "posicao": 4,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [
+   {
+    "id": "pilar-1",
+    "nome": "Pilar",
+    "x": 7,
+    "y": 6,
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "rotacao": 0,
+    "redondo": true,
+    "tapaVisao": true
+   }
+  ],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 2
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Um salão único de mesas pequenas no centro, com dois buffets em paredes diferentes e circulação livre até a entrada.",
+  "decisoes": [
+   "As mesas quadradas ficam espalhadas pelo salão, então os hóspedes têm espaço para levantar e voltar sem atrapalhar os outros.",
+   "Os dois buffets ficam em paredes diferentes, uma perto da porta da cozinha e outra no lado esquerdo, para dividir a fila e evitar aglomeração.",
+   "A frente dos buffets fica livre e há um caminho direto da entrada até cada um deles, pelo corredor do lado das paredes.",
+   "A área principal de mesas fica afastada da entrada, sem bloquear a passagem de quem chega."
+  ],
+  "avisos": [
+   "Confirmar com a cozinha o ponto exato de reabastecimento dos buffets, já que a porta de serviço fica perto de um deles."
+  ]
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Buffet",
+   "grupo": "",
+   "movelId": "buffet",
+   "x": 15.6,
+   "y": 1.6,
+   "rotacao": 90,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "Buffet 2",
+   "grupo": "",
+   "movelId": "buffet",
+   "x": 0.4,
+   "y": 6.5,
+   "rotacao": -90,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-1050",
+   "rotulo": "M4",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 8.6,
+   "y": 1.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1051",
+   "rotulo": "M3",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 6.2,
+   "y": 1.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1052",
+   "rotulo": "M5",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 11,
+   "y": 1.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1053",
+   "rotulo": "M2",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 3.8,
+   "y": 1.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1054",
+   "rotulo": "M6",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 13.4,
+   "y": 1.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1055",
+   "rotulo": "M1",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 1.4,
+   "y": 1.3,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1057",
+   "rotulo": "M10",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 8.6,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1058",
+   "rotulo": "M9",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 6.2,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1059",
+   "rotulo": "M11",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 11,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1060",
+   "rotulo": "M8",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 3.8,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1061",
+   "rotulo": "M12",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 13.4,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1062",
+   "rotulo": "M7",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 1.4,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1067",
+   "rotulo": "M13",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 3.8,
+   "y": 6.1,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1071",
+   "rotulo": "M15",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 8.6,
+   "y": 8.5,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  },
+  {
+   "id": "item-1074",
+   "rotulo": "M14",
+   "grupo": "Salão de café da manhã",
+   "movelId": "quadrada",
+   "x": 3.8,
+   "y": 8.5,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 4,
+   "travado": false
+  }
+ ]
+}

@@ -4,6 +4,8 @@ import {
   corpo,
   distancia,
   formaDoFixo,
+  formaRetangular,
+  girar,
   localizarPorta,
   maximoPorTamanho,
   ocupacao,
@@ -15,6 +17,8 @@ import type { Evento, Item, Movel, Ponto, Porta } from './tipos.ts';
 export const TOLERANCIA = 0.01;
 /** Passagem mínima até um lugar (gente passando de lado entre fileiras). */
 export const PASSAGEM_ATE_LUGAR = 0.4;
+/** Espaço livre na frente do buffet ou bar, pra fila. */
+export const ESPACO_DA_FILA = 1;
 /** Passagem usada pra contar os lugares com acesso largo. */
 export const PASSAGEM_ACESSIVEL = 0.9;
 
@@ -45,6 +49,12 @@ export function lugaresDoItem(item: Item, movel: Movel): { x: number; y: number;
 
 export function maximoDeCadeiras(item: Pick<Item, 'lado'>, movel: Movel): number {
   return Math.min(movel.lugares, maximoPorTamanho(item, movel));
+}
+
+/** A faixa da fila, na frente (1) ou atrás (-1) do buffet. */
+export function faixaDaFila({ item, movel }: Colocado, lado: 1 | -1): Forma {
+  const centro = girar({ x: 0, y: (lado * (movel.profundidade + ESPACO_DA_FILA)) / 2 }, item.rotacao);
+  return formaRetangular(item.x + centro.x, item.y + centro.y, movel.largura, ESPACO_DA_FILA, item.rotacao);
 }
 
 /** Duas mesas retangulares encostadas formam uma mesa só e não precisam de passagem. */

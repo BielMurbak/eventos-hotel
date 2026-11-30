@@ -1,0 +1,384 @@
+{
+ "nome": "Treinamento de equipe",
+ "evento": {
+  "nome": "Treinamento de equipe",
+  "tipo": "espinha_de_peixe",
+  "data": "",
+  "horario": "",
+  "pessoas": 24,
+  "lugaresSentados": 24,
+  "pedido": "Treinamento com bastante conversa entre a equipe.",
+  "recado": "",
+  "sala": {
+   "nome": "Sala em leque",
+   "pontos": [
+    {
+     "x": 3.5,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 12.5,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 12,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 12,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada",
+    "nome": "Entrada",
+    "parede": 2,
+    "posicao": 8,
+    "largura": 1.4,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Telão na parede do fundo do salão e mesas retangulares inclinadas virando para ele, com corredor no meio.",
+  "decisoes": [
+   "O telão fica na parede comprida mais afastada da entrada, então quem chega atrasado não passa na frente do público.",
+   "As mesas são retangulares, em espinha de peixe, com dois lugares por mesa, o que facilita a conversa entre a equipe.",
+   "Todas as mesas ficam viradas para o telão e o corredor central dá acesso fácil a cada uma delas.",
+   "A área ocupa a parte central do salão, com folga para o corredor e para quem serve."
+  ],
+  "avisos": []
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Telão",
+   "grupo": "",
+   "movelId": "telao",
+   "x": 8,
+   "y": 0.2,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "M3",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 6.53,
+   "y": 3,
+   "rotacao": 15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-3",
+   "rotulo": "M4",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 9.47,
+   "y": 3,
+   "rotacao": -15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-4",
+   "rotulo": "M1",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 4.79,
+   "y": 2.53,
+   "rotacao": 15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-5",
+   "rotulo": "M2",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 11.21,
+   "y": 2.53,
+   "rotacao": -15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-6",
+   "rotulo": "M7",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 6.53,
+   "y": 4.76,
+   "rotacao": 15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-7",
+   "rotulo": "M8",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 9.47,
+   "y": 4.76,
+   "rotacao": -15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-8",
+   "rotulo": "M5",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 4.79,
+   "y": 4.29,
+   "rotacao": 15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-9",
+   "rotulo": "M6",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 11.21,
+   "y": 4.29,
+   "rotacao": -15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-10",
+   "rotulo": "M11",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 6.53,
+   "y": 6.52,
+   "rotacao": 15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-11",
+   "rotulo": "M12",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 9.47,
+   "y": 6.52,
+   "rotacao": -15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-12",
+   "rotulo": "M9",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 4.79,
+   "y": 6.05,
+   "rotacao": 15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-13",
+   "rotulo": "M10",
+   "grupo": "Equipe",
+   "movelId": "retangular",
+   "x": 11.21,
+   "y": 6.05,
+   "rotacao": -15,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  }
+ ]
+}

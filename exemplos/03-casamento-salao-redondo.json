@@ -1,0 +1,404 @@
+{
+ "nome": "Casamento",
+ "evento": {
+  "nome": "Casamento",
+  "tipo": "casamento",
+  "data": "",
+  "horario": "",
+  "pessoas": 80,
+  "lugaresSentados": 80,
+  "pedido": "Festa elegante, com a pista no centro das atenções e os noivos bem visíveis.",
+  "recado": "",
+  "sala": {
+   "nome": "Salão redondo",
+   "pontos": [
+    {
+     "x": 9,
+     "y": 0,
+     "curva": 2.636038969321072
+    },
+    {
+     "x": 18,
+     "y": 9,
+     "curva": 2.636038969321072
+    },
+    {
+     "x": 9,
+     "y": 18,
+     "curva": 2.636038969321072
+    },
+    {
+     "x": 0,
+     "y": 9,
+     "curva": 2.636038969321072
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada principal",
+    "nome": "Entrada principal",
+    "parede": 2,
+    "posicao": 7,
+    "largura": 1.8,
+    "livre": 1.2
+   },
+   {
+    "id": "porta-Cozinha",
+    "nome": "Cozinha",
+    "parede": 0,
+    "posicao": 7,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 1
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Mesa dos noivos na parede do fundo, longe da entrada, com a pista logo à frente e as mesas em volta.",
+  "decisoes": [
+   "A mesa dos noivos fica numa parede comprida e sem porta, de frente pro salão, então quem chega vê os dois logo de cara.",
+   "A pista fica na frente deles, no centro das atenções, com as mesas redondas em volta dela.",
+   "O buffet fica na parede da cozinha, perto do serviço e longe da pista, para a equipe chegar fácil às mesas.",
+   "A mesa do bolo fica na mesma parede dos noivos, num ponto bom para fotos."
+  ],
+  "avisos": []
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Mesa principal",
+   "grupo": "",
+   "movelId": "noivos",
+   "x": 3.12,
+   "y": 3.12,
+   "rotacao": -45,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "Buffet",
+   "grupo": "",
+   "movelId": "buffet",
+   "x": 16.52,
+   "y": 5.18,
+   "rotacao": 61.88,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-3",
+   "rotulo": "Mesa do bolo",
+   "grupo": "",
+   "movelId": "bolo",
+   "x": 1.37,
+   "y": 5.12,
+   "rotacao": -61.88,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-4",
+   "rotulo": "Pista de dança",
+   "grupo": "",
+   "movelId": "pista",
+   "x": 4.60492424049175,
+   "y": 4.60492424049175,
+   "rotacao": -45,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-271",
+   "rotulo": "M5",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 7.3,
+   "y": 9.6,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-272",
+   "rotulo": "M1",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 7.3,
+   "y": 6.2,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-273",
+   "rotulo": "M8",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 7.3,
+   "y": 13,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-275",
+   "rotulo": "M6",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 10.7,
+   "y": 9.6,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-276",
+   "rotulo": "M2",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 10.7,
+   "y": 6.2,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-277",
+   "rotulo": "M9",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 10.7,
+   "y": 13,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-279",
+   "rotulo": "M7",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 14.1,
+   "y": 9.6,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-280",
+   "rotulo": "M3",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 14.1,
+   "y": 6.2,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-281",
+   "rotulo": "M10",
+   "grupo": "Mesas principais",
+   "movelId": "redonda",
+   "x": 14.1,
+   "y": 13,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-3196",
+   "rotulo": "M4",
+   "grupo": "Mesas do fundo",
+   "movelId": "redonda",
+   "x": 2.12,
+   "y": 9,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  }
+ ]
+}

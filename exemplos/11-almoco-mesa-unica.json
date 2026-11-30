@@ -1,0 +1,314 @@
+{
+ "nome": "Almoço executivo",
+ "evento": {
+  "nome": "Almoço executivo",
+  "tipo": "mesa_unica",
+  "data": "",
+  "horario": "",
+  "pessoas": 18,
+  "lugaresSentados": 18,
+  "pedido": "Almoço com uma mesa só, confortável pra conversar.",
+  "recado": "",
+  "sala": {
+   "nome": "Sala de ponta arredondada",
+   "pontos": [
+    {
+     "x": 0,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 10,
+     "y": 0,
+     "curva": 3
+    },
+    {
+     "x": 10,
+     "y": 8,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 8,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada",
+    "nome": "Entrada",
+    "parede": 2,
+    "posicao": 3,
+    "largura": 1.4,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Uma mesa comprida e central para o almoço, com o telão na ponta, para todos conversarem e se verem.",
+  "decisoes": [
+   "A mesa comprida fica no meio do salão, longe da entrada, para que todos os convidados fiquem voltados para o mesmo lado.",
+   "O telão fica na parede de uma das pontas da mesa, sem atrapalhar quem chega pela porta.",
+   "Sobra espaço dos dois lados da mesa para a equipe servir sem apertar os convidados.",
+   "Com uma mesa só, a conversa flui melhor e o clima fica mais íntimo."
+  ],
+  "avisos": [
+   "Confira se o telão será usado no almoço; ele foi colocado porque o estoque o marca como de uso obrigatório."
+  ]
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Telão",
+   "grupo": "",
+   "movelId": "telao",
+   "x": 0.2,
+   "y": 4,
+   "rotacao": -90,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "M2",
+   "grupo": "Mesa do almoço",
+   "movelId": "retangular",
+   "x": 5,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "cima",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-3",
+   "rotulo": "M5",
+   "grupo": "Mesa do almoço",
+   "movelId": "retangular",
+   "x": 5,
+   "y": 4.3,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-4",
+   "rotulo": "M1",
+   "grupo": "Mesa do almoço",
+   "movelId": "retangular",
+   "x": 3.2,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "cima",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-5",
+   "rotulo": "M4",
+   "grupo": "Mesa do almoço",
+   "movelId": "retangular",
+   "x": 3.2,
+   "y": 4.3,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-6",
+   "rotulo": "M3",
+   "grupo": "Mesa do almoço",
+   "movelId": "retangular",
+   "x": 6.8,
+   "y": 3.7,
+   "rotacao": 0,
+   "lado": "cima",
+   "cadeiras": 3,
+   "travado": false
+  },
+  {
+   "id": "item-7",
+   "rotulo": "M6",
+   "grupo": "Mesa do almoço",
+   "movelId": "retangular",
+   "x": 6.8,
+   "y": 4.3,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 3,
+   "travado": false
+  }
+ ]
+}

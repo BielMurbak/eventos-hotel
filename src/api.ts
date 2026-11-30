@@ -1,15 +1,4 @@
-import type { Evento, Item, Plano, Progresso } from '../compartilhado/tipos.ts';
-
-export type EscolhaIA = 'gemini' | 'haiku' | 'sonnet' | 'conversa';
-
-/** Um evento com o layout pronto, pra abrir sem usar IA. */
-export interface LayoutSalvo {
-  nome: string;
-  origem: string;
-  evento: Evento;
-  plano: Plano | null;
-  itens: Item[];
-}
+import type { Evento, Item, Layout, Progresso } from '../compartilhado/tipos.ts';
 
 /** Busca do servidor. Tenta por uns segundos, porque a tela pode abrir antes dele. */
 async function buscar<T>(caminho: string): Promise<T> {
@@ -21,28 +10,31 @@ async function buscar<T>(caminho: string): Promise<T> {
   }
 }
 
-export const buscarExemplos = () => buscar<LayoutSalvo[]>('/api/exemplos');
-export const buscarIAs = () => buscar<{ gemini: boolean; claude: boolean }>('/api/ias');
+export const buscarModelos = () => buscar<Layout[]>('/api/exemplos');
+export const buscarSituacao = () => buscar<{ pronto: boolean }>('/api/situacao');
 
-/** Pede o layout e avisa a cada passo, enquanto a IA trabalha. */
+export interface PedidoDeGeracao {
+  evento: Evento;
+  travados: Item[];
+  ajuste?: { instrucao: string; itens: Item[] };
+  evitar?: string[];
+}
+
+/** Pede o layout e avisa a cada passo. */
 export async function planejar(
-  evento: Evento,
-  travados: Item[],
-  ia: EscolhaIA,
+  pedido: PedidoDeGeracao,
   aoReceber: (p: Progresso) => void,
   sinal: AbortSignal,
 ): Promise<void> {
   const resposta = await fetch('/api/planejar', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ evento, travados, ia }),
+    body: JSON.stringify(pedido),
     signal: sinal,
   });
   if (!resposta.ok || !resposta.body) {
     const corpo = (await resposta.json().catch(() => null)) as { erro?: string; detalhes?: string[] } | null;
-    throw new Error(
-      corpo?.erro ? [corpo.erro, ...(corpo.detalhes ?? [])].join('\n') : 'O servidor não respondeu. Confira se o "npm run dev" está rodando.',
-    );
+    throw new Error(corpo?.erro ? [corpo.erro, ...(corpo.detalhes ?? [])].join('\n') : 'Sem conexão com o servidor. Tente de novo.');
   }
 
   const leitor = resposta.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -59,5 +51,5 @@ export async function planejar(
       aoReceber(p);
     }
   }
-  if (!terminou) throw new Error('A conexão com o servidor caiu antes de terminar.');
+  if (!terminou) throw new Error('A conexão caiu antes de terminar. Tente de novo.');
 }

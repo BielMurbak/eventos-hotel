@@ -1,5 +1,5 @@
 import { Mapa } from './caminhos.ts';
-import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
+import { Cena, ehMesa, faixaDaFila, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
 import { formaRetangular, girar, limites, ocupacao, paredesDaSala, pontoNaParede, quantoSaiDaSala, type Forma } from './geometria.ts';
 import type { AreaPlanejada, EstruturaPlanejada, Evento, Item, Movel, Plano, Ponto } from './tipos.ts';
 
@@ -31,7 +31,8 @@ export function montar(plano: Plano, evento: Evento, travados: Item[] = []): Ite
     }
   }
 
-  cena.reservas = reservarCorredores(cena, plano.areas);
+  const filas = cena.colocados.filter((c) => c.movel.papel === 'comida').map((c) => faixaDaFila(c, 1));
+  cena.reservas = [...filas, ...reservarCorredores(cena, plano.areas)];
   const areas = plano.areas
     .map((area) => ({ area, movel: cena.movel(area.movelId) }))
     .filter((a): a is { area: AreaPlanejada; movel: Movel } => a.movel !== undefined);

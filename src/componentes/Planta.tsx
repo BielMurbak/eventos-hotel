@@ -1,0 +1,693 @@
+import type Konva from 'konva';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Circle, Group, Layer, Line, Rect, Stage, Text } from 'react-konva';
+import { arredondar, mudarCantos } from '../../compartilhado/edicao.ts';
+import {
+  cadeirasDaMesa,
+  contorno,
+  dentroDoPoligono,
+  encaixarNaParede,
+  limites,
+  localizarPorta,
+  paredesDaSala,
+} from '../../compartilhado/geometria.ts';
+import { distanciasAteParedes, emMetros } from '../../compartilhado/montagem.ts';
+import type { Canto, Evento, Item, Movel, Ponto, Porta } from '../../compartilhado/tipos.ts';
+import { CORES } from '../cores.ts';
+
+const MARGEM = 54;
+/** Distância em que um item gruda no alinhamento de outro, em metros. */
+const IMA = 0.12;
+const FONTE = '"Segoe UI", system-ui, sans-serif';
+
+export type Selecao =
+  | { tipo: 'itens'; ids: string[] }
+  | { tipo: 'porta'; id: string }
+  | { tipo: 'fixo'; id: string };
+export const NADA: Selecao = { tipo: 'itens', ids: [] };
+
+interface Props {
+  evento: Evento;
+  itens: Item[];
+  palcoRef?: Ref<Konva.Stage>;
+  comErro?: Set<string>;
+  comAviso?: Set<string>;
+  selecao?: Selecao;
+  /** Sem edição: usada na folha da equipe e durante a geração. */
+  somenteVer?: boolean;
+  editandoSala?: boolean;
+  children?: ReactNode;
+  aoSelecionar?: (s: Selecao) => void;
+  aoMover?: (ids: string[], dx: number, dy: number) => void;
+  aoMudarEvento?: (evento: Evento) => void;
+  aoDividirParede?: (indice: number) => void;
+  aoTirarCanto?: (indice: number) => void;
+}
+
+export function Planta({
+  evento,
+  itens,
+  palcoRef,
+  comErro = new Set(),
+  comAviso = new Set(),
+  selecao = NADA,
+  somenteVer = false,
+  editandoSala = false,
+  children,
+  ...acoes
+}: Props) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [tamanho, setTamanho] = useState({ largura: 0, altura: 0 });
+  const [vista, setVista] = useState({ zoom: 1, x: 0, y: 0 });
+  const [guias, setGuias] = useState<{ x?: number; y?: number }>({});
+  const [portaSolta, setPortaSolta] = useState<Porta | null>(null);
+  const [cantosSoltos, setCantosSoltos] = useState<Canto[] | null>(null);
+  const [laco, setLaco] = useState<{ de: Ponto; ate: Ponto } | null>(null);
+  const puxando = useRef<Ponto | null>(null);
+  const arrasto = useRef<{ inicio: Ponto; outros: { no: Konva.Node; x: number; y: number }[] } | null>(null);
+
+  useEffect(() => {
+    if (!caixa.current) return;
+    const observador = new ResizeObserver(([entrada]) => {
+      if (entrada) setTamanho({ largura: entrada.contentRect.width, altura: entrada.contentRect.height });
+    });
+    observador.observe(caixa.current);
+    return () => observador.disconnect();
+  }, []);
+
+  const cantos = cantosSoltos ?? evento.sala.pontos;
+  const sala = useMemo(() => contorno(cantos), [cantos]);
+  const paredes = useMemo(() => paredesDaSala(cantos), [cantos]);
+  const b = limites(sala);
+
+  // O enquadramento usa o salão salvo. Assim, a tela não se mexe enquanto alguém arrasta um canto.
+  const enquadro = useMemo(() => limites(contorno(evento.sala.pontos)), [evento.sala.pontos]);
+  const larguraSala = Math.max(1, enquadro.x1 - enquadro.x0);
+  const alturaSala = Math.max(1, enquadro.y1 - enquadro.y0);
+  const ajuste = Math.max(
+    3,
+    Math.min((tamanho.largura - MARGEM * 2) / larguraSala, (tamanho.altura - MARGEM * 2) / alturaSala),
+  );
+  const escala = ajuste * vista.zoom;
+  const origem = {
+    x: tamanho.largura / 2 - ((enquadro.x0 + enquadro.x1) / 2) * escala + vista.x,
+    y: tamanho.altura / 2 - ((enquadro.y0 + enquadro.y1) / 2) * escala + vista.y,
+  };
+  const px = (x: number) => origem.x + x * escala;
+  const py = (y: number) => origem.y + y * escala;
+  const naSala = (p: Ponto): Ponto => ({ x: (p.x - origem.x) / escala, y: (p.y - origem.y) / escala });
+  const achatar = (pontos: Ponto[]) => pontos.flatMap((p) => [px(p.x), py(p.y)]);
+
+  const aproximar = (fator: number, alvo: Ponto = { x: tamanho.largura / 2, y: tamanho.altura / 2 }) => {
+    setVista((v) => {
+      const zoom = Math.max(0.6, Math.min(6, v.zoom * fator));
+      const real = zoom / v.zoom;
+      const cx = tamanho.largura / 2;
+      const cy = tamanho.altura / 2;
+      // Mantém parado o ponto que está embaixo do mouse.
+      return { zoom, x: (alvo.x - cx) * (1 - real) + v.x * real, y: (alvo.y - cy) * (1 - real) + v.y * real };
+    });
+  };
+
+  const moveis = useMemo(() => new Map(evento.moveis.map((m) => [m.id, m])), [evento.moveis]);
+  const idsSelecionados = selecao.tipo === 'itens' ? selecao.ids : [];
+  const portas = evento.portas.map((p) => (portaSolta?.id === p.id ? portaSolta : p));
+  const podeMexer = !somenteVer && !editandoSala;
+
+  // Estruturas embaixo, pra nunca esconder mesas. A pista fica embaixo de tudo.
+  const camada = (i: Item) => {
+    const movel = moveis.get(i.movelId);
+    return movel?.categoria !== 'estrutura' ? 2 : movel.circulavel ? 0 : 1;
+  };
+  const ordenados = [...itens].sort((p, q) => camada(p) - camada(q));
+
+  const cursor = (no: Konva.Node, nome: string) => {
+    const palco = no.getStage();
+    if (palco && !somenteVer) palco.container().style.cursor = nome;
+  };
+
+  const clicarItem = (item: Item, shift: boolean) => {
+    if (!podeMexer) return;
+    if (!shift) acoes.aoSelecionar?.({ tipo: 'itens', ids: [item.id] });
+    else if (idsSelecionados.includes(item.id)) acoes.aoSelecionar?.({ tipo: 'itens', ids: idsSelecionados.filter((x) => x !== item.id) });
+    else acoes.aoSelecionar?.({ tipo: 'itens', ids: [...idsSelecionados, item.id] });
+  };
+
+  const clicarDuasVezes = (item: Item) => {
+    if (!podeMexer || !item.grupo) return;
+    acoes.aoSelecionar?.({ tipo: 'itens', ids: itens.filter((i) => i.grupo === item.grupo).map((i) => i.id) });
+  };
+
+  /** Arredonda pra 5 cm e gruda no alinhamento dos vizinhos. */
+  const encaixar = (p: Ponto, movendo: string[]): { ponto: Ponto; guias: { x?: number; y?: number } } => {
+    const outros = itens.filter((i) => !movendo.includes(i.id));
+    const grudar = (eixo: 'x' | 'y') => {
+      let melhor: number | undefined;
+      for (const o of outros) {
+        const d = Math.abs(o[eixo] - p[eixo]);
+        if (d < IMA && (melhor === undefined || d < Math.abs(melhor - p[eixo]))) melhor = o[eixo];
+      }
+      return melhor;
+    };
+    const gx = grudar('x');
+    const gy = grudar('y');
+    return { ponto: { x: gx ?? arredondar(p.x), y: gy ?? arredondar(p.y) }, guias: { x: gx, y: gy } };
+  };
+
+  const idsDoArrasto = (item: Item) => (idsSelecionados.includes(item.id) ? idsSelecionados : [item.id]);
+
+  const comecarArrasto = (item: Item, no: Konva.Node) => {
+    if (!idsSelecionados.includes(item.id)) acoes.aoSelecionar?.({ tipo: 'itens', ids: [item.id] });
+    const outros = itens
+      .filter((i) => i.id !== item.id && !i.travado && idsSelecionados.includes(item.id) && idsSelecionados.includes(i.id))
+      .flatMap((i) => {
+        const outro = no.getLayer()?.findOne(`#${i.id}`);
+        return outro ? [{ no: outro, x: outro.x(), y: outro.y() }] : [];
+      });
+    arrasto.current = { inicio: { x: px(item.x), y: py(item.y) }, outros };
+  };
+
+  const arrastarItem = (item: Item, no: Konva.Node) => {
+    const { ponto, guias: novas } = encaixar(naSala(no.position()), idsDoArrasto(item));
+    no.position({ x: px(ponto.x), y: py(ponto.y) });
+    setGuias(novas);
+    const { inicio, outros } = arrasto.current ?? { inicio: no.position(), outros: [] };
+    for (const o of outros) o.no.position({ x: o.x + no.x() - inicio.x, y: o.y + no.y() - inicio.y });
+  };
+
+  const soltarItem = (item: Item, no: Konva.Node) => {
+    const { ponto } = encaixar(naSala(no.position()), idsDoArrasto(item));
+    setGuias({});
+    arrasto.current = null;
+    if (ponto.x !== item.x || ponto.y !== item.y) acoes.aoMover?.(idsDoArrasto(item), ponto.x - item.x, ponto.y - item.y);
+  };
+
+  const portaNoMouse = (porta: Porta, no: Konva.Node): Porta => {
+    const mouse = no.getStage()?.getPointerPosition();
+    const lugar = mouse && encaixarNaParede(naSala(mouse), evento.sala.pontos, porta.largura);
+    if (!lugar) return porta;
+    const { comprimento } = paredes[lugar.parede]!;
+    const posicao = Math.max(porta.largura / 2, Math.min(comprimento - porta.largura / 2, arredondar(lugar.posicao)));
+    return { ...porta, parede: lugar.parede, posicao };
+  };
+
+  /** Arredonda pra 10 cm e gruda no x ou y dos outros cantos, pra paredes saírem retas. */
+  const encaixarCanto = (p: Ponto, indice: number): Ponto => {
+    const eixo = (nome: 'x' | 'y') => {
+      const igual = evento.sala.pontos.find((c, k) => k !== indice && Math.abs(c[nome] - p[nome]) < 0.25);
+      return igual ? igual[nome] : arredondar(p[nome], 0.1);
+    };
+    return { x: eixo('x'), y: eixo('y') };
+  };
+
+  const curvaNoMouse = (indice: number, no: Konva.Node): Canto[] => {
+    const pontos = evento.sala.pontos;
+    const a = pontos[indice]!;
+    const c = pontos[(indice + 1) % pontos.length]!;
+    const corda = Math.hypot(c.x - a.x, c.y - a.y) || 1;
+    let fora = { x: (c.y - a.y) / corda, y: -(c.x - a.x) / corda };
+    const reta = pontos.map((p) => ({ ...p, curva: 0 }));
+    const meio = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
+    if (dentroDoPoligono({ x: meio.x + fora.x * 0.01, y: meio.y + fora.y * 0.01 }, reta)) fora = { x: -fora.x, y: -fora.y };
+    const p = naSala(no.position());
+    const flecha = (p.x - meio.x) * fora.x + (p.y - meio.y) * fora.y;
+    const limitada = Math.max(-corda / 2, Math.min(corda / 2, arredondar(flecha, 0.1)));
+    return pontos.map((q, k) => (k === indice ? { ...q, curva: Math.abs(limitada) < 0.25 ? 0 : limitada } : q));
+  };
+
+  const mouseDesce = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const palco = e.target.getStage();
+    const mouse = palco?.getPointerPosition();
+    if (!palco || !mouse) return;
+    const noVazio = e.target === palco;
+    if (e.evt.button === 1 || e.evt.button === 2 || (noVazio && (somenteVer || editandoSala || e.evt.altKey))) {
+      puxando.current = { x: mouse.x - vista.x, y: mouse.y - vista.y };
+      cursor(palco, 'grabbing');
+    } else if (noVazio) {
+      if (!e.evt.shiftKey) acoes.aoSelecionar?.(NADA);
+      setLaco({ de: mouse, ate: mouse });
+    }
+  };
+
+  const mouseMexe = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const mouse = e.target.getStage()?.getPointerPosition();
+    if (!mouse) return;
+    if (puxando.current) {
+      const { x, y } = puxando.current;
+      setVista((v) => ({ ...v, x: mouse.x - x, y: mouse.y - y }));
+    } else if (laco) {
+      setLaco({ ...laco, ate: mouse });
+    }
+  };
+
+  const mouseSobe = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (puxando.current) {
+      puxando.current = null;
+      cursor(e.target, 'default');
+    }
+    if (!laco) return;
+    const area = limites([naSala(laco.de), naSala(laco.ate)]);
+    if (Math.hypot(laco.ate.x - laco.de.x, laco.ate.y - laco.de.y) > 5) {
+      const dentro = itens.filter((i) => i.x >= area.x0 && i.x <= area.x1 && i.y >= area.y0 && i.y <= area.y1).map((i) => i.id);
+      const antes = e.evt.shiftKey ? idsSelecionados : [];
+      acoes.aoSelecionar?.({ tipo: 'itens', ids: [...new Set([...antes, ...dentro])] });
+    }
+    setLaco(null);
+  };
+
+  const unico = idsSelecionados.length === 1 ? itens.find((i) => i.id === idsSelecionados[0]) : undefined;
+  const medidas = unico && !somenteVer && !guias.x && !guias.y ? distanciasAteParedes(unico, evento.sala.pontos) : [];
+
+  const grade: number[][] = [];
+  for (let x = Math.ceil(b.x0); x <= b.x1; x++) grade.push([px(x), py(b.y0), px(x), py(b.y1)]);
+  for (let y = Math.ceil(b.y0); y <= b.y1; y++) grade.push([px(b.x0), py(y), px(b.x1), py(y)]);
+
+  return (
+    <div className="planta" ref={caixa} onContextMenu={(e) => e.preventDefault()}>
+      {tamanho.largura > 0 && (
+        <Stage
+          ref={palcoRef}
+          width={tamanho.largura}
+          height={tamanho.altura}
+          onWheel={(e) => {
+            // Na folha da equipe, a rodinha continua rolando a página.
+            if (somenteVer) return;
+            e.evt.preventDefault();
+            aproximar(e.evt.deltaY < 0 ? 1.12 : 1 / 1.12, e.target.getStage()?.getPointerPosition() ?? undefined);
+          }}
+          onMouseDown={mouseDesce}
+          onMouseMove={mouseMexe}
+          onMouseUp={mouseSobe}
+          onMouseLeave={() => {
+            puxando.current = null;
+            setLaco(null);
+          }}
+        >
+          <Layer listening={false}>
+            <Line points={achatar(sala)} closed fill={CORES.piso} shadowColor="#17262b" shadowBlur={18} shadowOpacity={0.1} shadowOffsetY={5} />
+            <Group
+              clipFunc={(ctx) => {
+                ctx.beginPath();
+                sala.forEach((p, i) => (i === 0 ? ctx.moveTo(px(p.x), py(p.y)) : ctx.lineTo(px(p.x), py(p.y))));
+                ctx.closePath();
+              }}
+            >
+              {grade.map((pontos, i) => (
+                <Line key={i} points={pontos} stroke={CORES.grade} strokeWidth={1} />
+              ))}
+            </Group>
+            {portas.map((porta) => {
+              const local = localizarPorta(porta, cantos);
+              return local && <Line key={porta.id} points={achatar(local.areaLivre.pontos)} closed fill={CORES.portaLivre} />;
+            })}
+            <Line points={achatar(sala)} closed stroke={CORES.parede} strokeWidth={6} lineJoin="round" />
+            {paredes.map((parede, i) => (
+              <MedidaDaParede key={i} numero={i + 1} pontos={parede.pontos} comprimento={parede.comprimento} sala={sala} px={px} py={py} />
+            ))}
+          </Layer>
+
+          <Layer>
+            {evento.fixos.map((f) => {
+              const largura = f.largura * escala;
+              const profundidade = (f.redondo ? f.largura : f.profundidade) * escala;
+              const marcado = selecao.tipo === 'fixo' && selecao.id === f.id;
+              const estilo = { fill: CORES.fixo, stroke: marcado ? CORES.selecao : CORES.parede, strokeWidth: marcado ? 3 : 1 };
+              return (
+                <Group
+                  key={f.id}
+                  x={px(f.x)}
+                  y={py(f.y)}
+                  draggable={podeMexer}
+                  onClick={() => podeMexer && acoes.aoSelecionar?.({ tipo: 'fixo', id: f.id })}
+                  onTap={() => podeMexer && acoes.aoSelecionar?.({ tipo: 'fixo', id: f.id })}
+                  onMouseEnter={(e) => podeMexer && cursor(e.target, 'move')}
+                  onMouseLeave={(e) => cursor(e.target, 'default')}
+                  onDragStart={() => acoes.aoSelecionar?.({ tipo: 'fixo', id: f.id })}
+                  onDragEnd={(e) => {
+                    const p = naSala(e.target.position());
+                    const novo = { x: arredondar(p.x), y: arredondar(p.y) };
+                    e.target.position({ x: px(novo.x), y: py(novo.y) });
+                    acoes.aoMudarEvento?.({ ...evento, fixos: evento.fixos.map((x) => (x.id === f.id ? { ...x, ...novo } : x)) });
+                  }}
+                >
+                  <Group rotation={f.redondo ? 0 : f.rotacao}>
+                    {f.redondo ? (
+                      <Circle radius={largura / 2} {...estilo} hitStrokeWidth={14} />
+                    ) : (
+                      <Rect x={-largura / 2} y={-profundidade / 2} width={largura} height={profundidade} {...estilo} hitStrokeWidth={14} />
+                    )}
+                  </Group>
+                  <Text x={-60} y={profundidade / 2 + 4} width={120} align="center" text={f.nome} fontSize={10.5} fontFamily={FONTE} fill={CORES.suave} listening={false} />
+                </Group>
+              );
+            })}
+
+            {ordenados.map((item) => {
+              const movel = moveis.get(item.movelId);
+              if (!movel) return null;
+              return (
+                <Group
+                  key={item.id}
+                  id={item.id}
+                  x={px(item.x)}
+                  y={py(item.y)}
+                  rotation={item.rotacao}
+                  draggable={podeMexer && !item.travado}
+                  onClick={(e) => clicarItem(item, e.evt.shiftKey)}
+                  onTap={() => clicarItem(item, false)}
+                  onDblClick={() => clicarDuasVezes(item)}
+                  onMouseEnter={(e) => podeMexer && cursor(e.target, item.travado ? 'pointer' : 'move')}
+                  onMouseLeave={(e) => cursor(e.target, 'default')}
+                  onDragStart={(e) => comecarArrasto(item, e.target)}
+                  onDragMove={(e) => arrastarItem(item, e.target)}
+                  onDragEnd={(e) => soltarItem(item, e.target)}
+                >
+                  <DesenhoDoItem
+                    item={item}
+                    movel={movel}
+                    escala={escala}
+                    situacao={idsSelecionados.includes(item.id) ? 'selecionado' : comErro.has(item.id) ? 'erro' : comAviso.has(item.id) ? 'aviso' : 'normal'}
+                    erro={comErro.has(item.id)}
+                  />
+                </Group>
+              );
+            })}
+
+            {portas.map((porta) => {
+              const local = localizarPorta(porta, cantos);
+              if (!local) return null;
+              const marcada = selecao.tipo === 'porta' && selecao.id === porta.id;
+              const { inicio, fim, centro, paraDentro } = local;
+              const angulo = anguloDeLeitura(inicio, fim);
+              return (
+                <Group key={porta.id}>
+                  <Text
+                    x={px(centro.x) + paraDentro.x * 17}
+                    y={py(centro.y) + paraDentro.y * 17}
+                    rotation={angulo}
+                    width={170}
+                    offsetX={85}
+                    offsetY={6}
+                    align="center"
+                    text={porta.nome}
+                    fontSize={11.5}
+                    fontFamily={FONTE}
+                    fontStyle="bold"
+                    fill={CORES.porta}
+                    listening={false}
+                  />
+                  {/* A porta é arrastada pelo centro e só anda pela linha das paredes. */}
+                  <Line
+                    x={px(centro.x)}
+                    y={py(centro.y)}
+                    points={[
+                      (inicio.x - centro.x) * escala,
+                      (inicio.y - centro.y) * escala,
+                      (fim.x - centro.x) * escala,
+                      (fim.y - centro.y) * escala,
+                    ]}
+                    stroke={marcada ? CORES.selecao : CORES.porta}
+                    strokeWidth={marcada ? 11 : 9}
+                    hitStrokeWidth={26}
+                    draggable={podeMexer}
+                    onClick={() => podeMexer && acoes.aoSelecionar?.({ tipo: 'porta', id: porta.id })}
+                    onTap={() => podeMexer && acoes.aoSelecionar?.({ tipo: 'porta', id: porta.id })}
+                    onMouseEnter={(e) => podeMexer && cursor(e.target, 'grab')}
+                    onMouseLeave={(e) => cursor(e.target, 'default')}
+                    onDragStart={() => acoes.aoSelecionar?.({ tipo: 'porta', id: porta.id })}
+                    onDragMove={(e) => {
+                      const nova = portaNoMouse(porta, e.target);
+                      const lugar = localizarPorta(nova, evento.sala.pontos);
+                      if (lugar) e.target.position({ x: px(lugar.centro.x), y: py(lugar.centro.y) });
+                      setPortaSolta(nova);
+                    }}
+                    onDragEnd={(e) => {
+                      const nova = portaNoMouse(porta, e.target);
+                      setPortaSolta(null);
+                      acoes.aoMudarEvento?.({ ...evento, portas: evento.portas.map((p) => (p.id === nova.id ? nova : p)) });
+                    }}
+                  />
+                </Group>
+              );
+            })}
+
+            {medidas.map((d) => (
+              <Group key={`${d.parede}-${d.ponto.x}-${d.ponto.y}`} listening={false}>
+                <Line points={achatar([unico!, d.ponto])} stroke={CORES.selecao} strokeWidth={1.2} dash={[5, 4]} />
+                <Etiqueta x={px((unico!.x + d.ponto.x) / 2)} y={py((unico!.y + d.ponto.y) / 2)} texto={emMetros(d.metros)} />
+              </Group>
+            ))}
+            {guias.x !== undefined && <Line points={[px(guias.x), 0, px(guias.x), tamanho.altura]} stroke={CORES.guia} strokeWidth={1} dash={[6, 4]} listening={false} />}
+            {guias.y !== undefined && <Line points={[0, py(guias.y), tamanho.largura, py(guias.y)]} stroke={CORES.guia} strokeWidth={1} dash={[6, 4]} listening={false} />}
+            {laco && (
+              <Rect
+                x={Math.min(laco.de.x, laco.ate.x)}
+                y={Math.min(laco.de.y, laco.ate.y)}
+                width={Math.abs(laco.ate.x - laco.de.x)}
+                height={Math.abs(laco.ate.y - laco.de.y)}
+                fill="rgba(37, 99, 235, 0.08)"
+                stroke={CORES.selecao}
+                strokeWidth={1}
+                listening={false}
+              />
+            )}
+
+            {editandoSala && !somenteVer && (
+              <>
+                {paredes.map((parede, i) => (
+                  <PontoDaCurva
+                    key={`curva-${i}`}
+                    pontos={parede.pontos}
+                    px={px}
+                    py={py}
+                    aoEntrar={(no) => cursor(no, 'ns-resize')}
+                    aoSair={(no) => cursor(no, 'default')}
+                    aoPuxar={(no) => setCantosSoltos(curvaNoMouse(i, no))}
+                    aoSoltar={(no) => {
+                      const novos = curvaNoMouse(i, no);
+                      setCantosSoltos(null);
+                      acoes.aoMudarEvento?.(mudarCantos(evento, novos));
+                    }}
+                    aoDividir={() => acoes.aoDividirParede?.(i)}
+                  />
+                ))}
+                {evento.sala.pontos.map((p, i) => (
+                  <Circle
+                    key={`canto-${i}`}
+                    x={px(p.x)}
+                    y={py(p.y)}
+                    radius={9}
+                    fill="#ffffff"
+                    stroke={CORES.selecao}
+                    strokeWidth={3}
+                    hitStrokeWidth={16}
+                    draggable
+                    onMouseEnter={(e) => cursor(e.target, 'move')}
+                    onMouseLeave={(e) => cursor(e.target, 'default')}
+                    onDblClick={() => acoes.aoTirarCanto?.(i)}
+                    onDragMove={(e) => {
+                      const novo = encaixarCanto(naSala(e.target.position()), i);
+                      e.target.position({ x: px(novo.x), y: py(novo.y) });
+                      setCantosSoltos(evento.sala.pontos.map((q, k) => (k === i ? { ...q, ...novo } : q)));
+                    }}
+                    onDragEnd={(e) => {
+                      const novo = encaixarCanto(naSala(e.target.position()), i);
+                      setCantosSoltos(null);
+                      acoes.aoMudarEvento?.(mudarCantos(evento, evento.sala.pontos.map((q, k) => (k === i ? { ...q, ...novo } : q))));
+                    }}
+                  />
+                ))}
+              </>
+            )}
+          </Layer>
+        </Stage>
+      )}
+      {children}
+      {!somenteVer && (
+        <div className="zoom" role="group" aria-label="Zoom">
+          <button type="button" aria-label="Afastar" onClick={() => aproximar(1 / 1.25)}>
+            −
+          </button>
+          <button type="button" className="zoom-valor" title="Mostrar o salão inteiro" onClick={() => setVista({ zoom: 1, x: 0, y: 0 })}>
+            {Math.round(vista.zoom * 100)}%
+          </button>
+          <button type="button" aria-label="Aproximar" onClick={() => aproximar(1.25)}>
+            +
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ângulo de leitura, sem deixar o texto de cabeça pra baixo. */
+function anguloDeLeitura(p: Ponto, q: Ponto): number {
+  const graus = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+  if (graus > 90) return graus - 180;
+  return graus <= -90 ? graus + 180 : graus;
+}
+
+function Etiqueta({ x, y, texto }: { x: number; y: number; texto: string }) {
+  const largura = texto.length * 6.4 + 10;
+  return (
+    <Group x={x} y={y}>
+      <Rect x={-largura / 2} y={-9} width={largura} height={18} cornerRadius={4} fill="#ffffff" stroke={CORES.selecao} strokeWidth={1} />
+      <Text x={-largura / 2} y={-5.5} width={largura} align="center" text={texto} fontSize={11} fontFamily={FONTE} fontStyle="bold" fill={CORES.selecao} />
+    </Group>
+  );
+}
+
+interface TrechoProps {
+  pontos: Ponto[];
+  px: (x: number) => number;
+  py: (y: number) => number;
+}
+
+function MedidaDaParede({ numero, pontos, comprimento, sala, px, py }: TrechoProps & { numero: number; comprimento: number; sala: Ponto[] }) {
+  const k = Math.max(1, Math.round((pontos.length - 1) / 2));
+  const p = pontos[k - 1]!;
+  const q = pontos[k]!;
+  const tamanho = Math.hypot(q.x - p.x, q.y - p.y);
+  if (tamanho === 0) return null;
+  const meio = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  // O texto vai pro lado de fora do salão.
+  let fora = { x: -(q.y - p.y) / tamanho, y: (q.x - p.x) / tamanho };
+  if (dentroDoPoligono({ x: meio.x + fora.x * 0.02, y: meio.y + fora.y * 0.02 }, sala)) fora = { x: -fora.x, y: -fora.y };
+  return (
+    <Text
+      x={px(meio.x) + fora.x * 18}
+      y={py(meio.y) + fora.y * 18}
+      rotation={anguloDeLeitura(p, q)}
+      width={140}
+      offsetX={70}
+      offsetY={6}
+      align="center"
+      text={`Parede ${numero} · ${emMetros(comprimento)}`}
+      fontSize={11}
+      fontFamily={FONTE}
+      fill={CORES.suave}
+    />
+  );
+}
+
+interface CurvaProps extends TrechoProps {
+  aoEntrar: (no: Konva.Node) => void;
+  aoSair: (no: Konva.Node) => void;
+  aoPuxar: (no: Konva.Node) => void;
+  aoSoltar: (no: Konva.Node) => void;
+  aoDividir: () => void;
+}
+
+/** O losango no meio da parede: puxe pra curvar, clique duas vezes pra criar um canto. */
+function PontoDaCurva({ pontos, px, py, ...acoes }: CurvaProps) {
+  const meio = (pontos.length - 1) / 2;
+  const p = pontos[Math.floor(meio)]!;
+  const q = pontos[Math.ceil(meio)]!;
+  return (
+    <Rect
+      x={px((p.x + q.x) / 2)}
+      y={py((p.y + q.y) / 2)}
+      width={13}
+      height={13}
+      offsetX={6.5}
+      offsetY={6.5}
+      rotation={45}
+      fill={CORES.porta}
+      stroke="#ffffff"
+      strokeWidth={2}
+      hitStrokeWidth={14}
+      draggable
+      onMouseEnter={(e) => acoes.aoEntrar(e.target)}
+      onMouseLeave={(e) => acoes.aoSair(e.target)}
+      onDblClick={acoes.aoDividir}
+      onDragMove={(e) => acoes.aoPuxar(e.target)}
+      onDragEnd={(e) => acoes.aoSoltar(e.target)}
+    />
+  );
+}
+
+interface DesenhoProps {
+  item: Item;
+  movel: Movel;
+  escala: number;
+  situacao: 'normal' | 'aviso' | 'erro' | 'selecionado';
+  erro: boolean;
+}
+
+function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
+  const largura = movel.largura * escala;
+  const profundidade = movel.profundidade * escala;
+  const borda = { normal: CORES.mesaBorda, aviso: CORES.aviso, erro: CORES.erro, selecionado: CORES.selecao }[situacao];
+  const grossura = situacao === 'normal' ? 1.2 : 2.5;
+  const lado = 0.45 * escala;
+
+  if (movel.categoria === 'cadeira') {
+    return (
+      <>
+        <Rect x={-lado / 2} y={-lado / 2} width={lado} height={lado} cornerRadius={lado / 5} fill={erro ? CORES.erroFundo : item.travado ? CORES.travado : CORES.mesa} stroke={borda} strokeWidth={grossura} />
+        {/* Encosto: fica do lado oposto ao que a pessoa olha. */}
+        <Line points={[-lado / 2, lado / 2, lado / 2, lado / 2]} stroke={borda} strokeWidth={Math.max(2, lado / 6)} listening={false} />
+      </>
+    );
+  }
+
+  const estrutura = movel.categoria === 'estrutura';
+  const corEstrutura = movel.circulavel ? CORES.pista : movel.papel === 'foco' ? CORES.foco : movel.papel === 'comida' ? CORES.comida : CORES.estrutura;
+  const fundo = erro ? CORES.erroFundo : estrutura ? corEstrutura : CORES.mesa;
+  const corTexto = estrutura && !movel.circulavel && !erro ? '#ffffff' : CORES.tinta;
+  // As cadeiras são desenhadas nas posições locais, porque o grupo já está girado.
+  const cadeiras = cadeirasDaMesa({ ...item, x: 0, y: 0, rotacao: 0 }, movel);
+  const fonte = Math.max(8, Math.min(15, escala * 0.32));
+  const cabemDuasLinhas = Math.min(largura, profundidade) > fonte * 2.6;
+  const texto = !estrutura && cadeiras.length > 0 && cabemDuasLinhas ? `${item.rotulo}\n${cadeiras.length} lug.` : item.rotulo;
+  const linhas = texto.split('\n').length;
+  // Texto na horizontal, limitado ao espaço que o móvel ocupa na tela.
+  const deitado = Math.abs(Math.sin((item.rotacao * Math.PI) / 180)) > 0.7;
+  const larguraTexto = Math.max(34, deitado ? profundidade : largura);
+
+  return (
+    <>
+      {cadeiras.map((c, i) => (
+        <Rect key={i} x={c.x * escala} y={c.y * escala} offsetX={lado / 2} offsetY={lado / 2} width={lado} height={lado} rotation={c.rotacao} cornerRadius={lado / 4} fill={CORES.cadeira} stroke={borda} strokeWidth={1} />
+      ))}
+      {movel.categoria === 'mesa_redonda' ? (
+        <Circle radius={largura / 2} fill={fundo} stroke={borda} strokeWidth={grossura} hitStrokeWidth={10} />
+      ) : (
+        <Rect
+          x={-largura / 2}
+          y={-profundidade / 2}
+          width={largura}
+          height={profundidade}
+          cornerRadius={3}
+          fill={fundo}
+          stroke={borda}
+          strokeWidth={grossura}
+          dash={movel.circulavel ? [8, 5] : undefined}
+          hitStrokeWidth={10}
+        />
+      )}
+      <Text
+        text={texto}
+        width={larguraTexto}
+        offsetX={larguraTexto / 2}
+        offsetY={(fonte * linhas) / 2}
+        rotation={-item.rotacao}
+        align="center"
+        wrap="none"
+        ellipsis
+        fontSize={fonte}
+        fontFamily={FONTE}
+        fontStyle="bold"
+        fill={corTexto}
+        listening={false}
+      />
+      {item.travado && (
+        <Group x={largura / 2 - 4} y={-profundidade / 2 + 4} rotation={-item.rotacao} listening={false}>
+          <Circle radius={9} fill={CORES.tinta} />
+          <Rect x={-4} y={-1} width={8} height={5.5} cornerRadius={1} fill="#ffffff" />
+          <Line points={[-2.4, -1, -2.4, -3.2, 0, -4.8, 2.4, -3.2, 2.4, -1]} stroke="#ffffff" strokeWidth={1.4} />
+        </Group>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,606 @@
+{
+ "nome": "Coquetel de lançamento",
+ "evento": {
+  "nome": "Coquetel de lançamento",
+  "tipo": "coquetel",
+  "data": "",
+  "horario": "",
+  "pessoas": 100,
+  "lugaresSentados": 20,
+  "pedido": "Coquetel com bar e alguns lugares pra sentar.",
+  "recado": "",
+  "sala": {
+   "nome": "Salão de cantos cortados",
+   "pontos": [
+    {
+     "x": 2.5,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 13.5,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 2.5,
+     "curva": 0
+    },
+    {
+     "x": 16,
+     "y": 9.5,
+     "curva": 0
+    },
+    {
+     "x": 13.5,
+     "y": 12,
+     "curva": 0
+    },
+    {
+     "x": 2.5,
+     "y": 12,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 9.5,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 2.5,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada principal",
+    "nome": "Entrada principal",
+    "parede": 4,
+    "posicao": 5,
+    "largura": 1.8,
+    "livre": 1.2
+   },
+   {
+    "id": "porta-Cozinha",
+    "nome": "Cozinha",
+    "parede": 2,
+    "posicao": 3.5,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 8
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Coquetel com bar na parede do fundo, longe da entrada, bistrôs espalhados no centro e os lugares sentados junto às paredes laterais e do fundo.",
+  "decisoes": [
+   "O bar fica na parede oposta à entrada principal, o que puxa o público para dentro do salão.",
+   "Os bistrôs ocupam a área central grande, deixando as bordas livres para circulação e para quem serve.",
+   "Os lugares sentados ficam encostados nas paredes laterais e perto da entrada, para quem quer descansar sem atrapalhar a passagem.",
+   "A chegada pela entrada principal fica livre, e a cozinha continua com acesso direto para o serviço."
+  ],
+  "avisos": [
+   "A lotação em pé segue a capacidade autorizada do local."
+  ]
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Bar",
+   "grupo": "",
+   "movelId": "bar",
+   "x": 8,
+   "y": 0.6,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "M1",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 7.19,
+   "y": 3.82,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-3",
+   "rotulo": "M2",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 8.81,
+   "y": 3.82,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-4",
+   "rotulo": "M3",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 7.19,
+   "y": 5.44,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-5",
+   "rotulo": "M4",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 8.81,
+   "y": 5.44,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-6",
+   "rotulo": "M5",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 7.19,
+   "y": 7.06,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-7",
+   "rotulo": "M6",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 8.81,
+   "y": 7.06,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-8",
+   "rotulo": "M7",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 7.19,
+   "y": 8.68,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-9",
+   "rotulo": "M8",
+   "grupo": "Bistrôs centrais",
+   "movelId": "bistro",
+   "x": 8.81,
+   "y": 8.68,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-17",
+   "rotulo": "C16",
+   "grupo": "Lugares sentados do fundo",
+   "movelId": "cadeira",
+   "x": 4.13,
+   "y": 10.75,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-18",
+   "rotulo": "C17",
+   "grupo": "Lugares sentados do fundo",
+   "movelId": "cadeira",
+   "x": 5.87,
+   "y": 10.75,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-19",
+   "rotulo": "C15",
+   "grupo": "Lugares sentados do fundo",
+   "movelId": "cadeira",
+   "x": 3.59,
+   "y": 10.75,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-20",
+   "rotulo": "C18",
+   "grupo": "Lugares sentados do fundo",
+   "movelId": "cadeira",
+   "x": 6.41,
+   "y": 10.75,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-21",
+   "rotulo": "C19",
+   "grupo": "Lugares sentados do fundo",
+   "movelId": "cadeira",
+   "x": 4.13,
+   "y": 11.7,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-22",
+   "rotulo": "C20",
+   "grupo": "Lugares sentados do fundo",
+   "movelId": "cadeira",
+   "x": 5.87,
+   "y": 11.7,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-31",
+   "rotulo": "C1",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 1.75,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-33",
+   "rotulo": "C3",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 2.7,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-34",
+   "rotulo": "C2",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 0.38,
+   "y": 2.7,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-35",
+   "rotulo": "C5",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 3.65,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-36",
+   "rotulo": "C4",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 0.38,
+   "y": 3.65,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-37",
+   "rotulo": "C7",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 4.6,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-38",
+   "rotulo": "C6",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 0.38,
+   "y": 4.6,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-39",
+   "rotulo": "C9",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 5.55,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-40",
+   "rotulo": "C8",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 0.38,
+   "y": 5.55,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-41",
+   "rotulo": "C11",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 6.5,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-42",
+   "rotulo": "C10",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 0.38,
+   "y": 6.5,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-43",
+   "rotulo": "C13",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 7.45,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-44",
+   "rotulo": "C12",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 0.38,
+   "y": 7.45,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-45",
+   "rotulo": "C14",
+   "grupo": "Lugares sentados laterais",
+   "movelId": "cadeira",
+   "x": 2.12,
+   "y": 8.4,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  }
+ ]
+}

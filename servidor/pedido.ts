@@ -22,6 +22,7 @@ async function lerSkills(evento: Evento): Promise<string> {
 function descreverMovel(movel: Movel, evento: Evento): string {
   const partes = [`- \`${movel.id}\`: ${limpo(movel.nome)}, ${n(movel.largura)} x ${n(movel.profundidade)} m, estoque ${movel.estoque}`];
   if (movel.obrigatorio > 0) partes.push(`**usar ${movel.obrigatorio}**`);
+  else if (movel.categoria === 'estrutura') partes.push('só se o cliente pedir');
   if (movel.papel === 'foco') partes.push('é um foco');
   if (movel.papel === 'comida') partes.push('serve comida ou bebida');
   if (ehMesa(movel) && movel.lugares > 0) {

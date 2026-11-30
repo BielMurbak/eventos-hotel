@@ -3,7 +3,9 @@ import {
   cadeirasSeBatem,
   Cena,
   ehMesa,
+  ESPACO_DA_FILA,
   estaoEncostadas,
+  faixaDaFila,
   lugaresDoItem,
   maximoDeCadeiras,
   PASSAGEM_ACESSIVEL,
@@ -16,8 +18,6 @@ import type { Conferencia, Evento, Item, Problema, TipoEvento } from './tipos.ts
 
 /** Formatos em que todo mundo precisa olhar pra frente. */
 const VIRADOS_PRO_FOCO: TipoEvento[] = ['auditorio', 'meia_lua', 'escolar', 'espinha_de_peixe'];
-/** Espaço livre na frente do buffet ou bar, pra fila. */
-const ESPACO_DA_FILA = 1;
 
 const m = (valor: number) => `${valor.toFixed(2).replace('.', ',')} m`;
 
@@ -145,11 +145,10 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
   if (comidas.length > 0) {
     const fila = checar('Espaço pra fila');
     for (const comida of comidas) {
-      const { item, movel } = comida;
+      const { item } = comida;
       // Basta um dos lados compridos estar livre.
-      const livre = [-1, 1].some((lado) => {
-        const centro = girar({ x: 0, y: (lado * (movel.profundidade + ESPACO_DA_FILA)) / 2 }, item.rotacao);
-        const faixa = retanguloDaFila(item.x + centro.x, item.y + centro.y, movel.largura, item.rotacao);
+      const livre = ([1, -1] as const).some((lado) => {
+        const faixa = faixaDaFila(comida, lado);
         return (
           quantoSaiDaSala(faixa, sala) <= 0.05 &&
           cena.fixos.every((f) => distancia(faixa, f.forma) >= -0.05) &&
@@ -221,19 +220,6 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
     lugares,
     problemas: problemas.sort((a, b) => Number(a.nivel === 'aviso') - Number(b.nivel === 'aviso')),
     checagens: [...checagens.values()],
-  };
-}
-
-function retanguloDaFila(x: number, y: number, largura: number, rotacao: number): Forma {
-  const l = largura / 2;
-  const p = ESPACO_DA_FILA / 2;
-  const cantos = [{ x: -l, y: -p }, { x: l, y: -p }, { x: l, y: p }, { x: -l, y: p }];
-  return {
-    raio: 0,
-    pontos: cantos.map((c) => {
-      const g = girar(c, rotacao);
-      return { x: x + g.x, y: y + g.y };
-    }),
   };
 }
 

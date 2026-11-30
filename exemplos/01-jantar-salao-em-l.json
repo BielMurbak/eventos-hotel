@@ -1,0 +1,404 @@
+{
+ "nome": "Jantar de confraternização",
+ "evento": {
+  "nome": "Jantar de confraternização",
+  "tipo": "banquete",
+  "data": "",
+  "horario": "",
+  "pessoas": 80,
+  "lugaresSentados": 80,
+  "pedido": "Jantar com palco pra uma banda pequena. Quero um corredor bom pros garçons e que a maioria consiga ver o palco.",
+  "recado": "",
+  "sala": {
+   "nome": "Salão em L",
+   "pontos": [
+    {
+     "x": 0,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 18,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 18,
+     "y": 9,
+     "curva": 0
+    },
+    {
+     "x": 12,
+     "y": 9,
+     "curva": 0
+    },
+    {
+     "x": 12,
+     "y": 15,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 15,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-1",
+    "nome": "Entrada principal",
+    "parede": 4,
+    "posicao": 6,
+    "largura": 1.8,
+    "livre": 1.5
+   },
+   {
+    "id": "porta-2",
+    "nome": "Serviço / cozinha",
+    "parede": 1,
+    "posicao": 6.5,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [
+   {
+    "id": "fixo-1",
+    "nome": "Pilar",
+    "x": 12,
+    "y": 5,
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "rotacao": 0,
+    "redondo": false,
+    "tapaVisao": true
+   }
+  ],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Palco na parede comprida do fundo, longe da entrada principal, com as mesas em grade de frente pra ele e o buffet encostado na porta da cozinha.",
+  "decisoes": [
+   "O palco fica na parede comprida sem porta, longe da entrada, para que quem chega atrasado não passe na frente da banda.",
+   "As mesas ficam de frente para o palco, com uma faixa livre entre as áreas para os garçons circularem até o fundo do salão.",
+   "O buffet fica encostado na parede da cozinha, sem bloquear a porta de serviço, e longe do palco para não atrapalhar a visão.",
+   "A mesa extra fica na lateral, ao lado da área principal, para completar os 80 lugares sem apertar o corredor."
+  ],
+  "avisos": [
+   "Conferir se a fila do buffet não invade o corredor da porta de serviço no dia do evento."
+  ]
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Palco",
+   "grupo": "",
+   "movelId": "palco",
+   "x": 9,
+   "y": 1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "Buffet",
+   "grupo": "",
+   "movelId": "buffet",
+   "x": 17.6,
+   "y": 4.05,
+   "rotacao": 90,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-237",
+   "rotulo": "M2",
+   "grupo": "Lateral",
+   "movelId": "redonda",
+   "x": 14.5,
+   "y": 4.5,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-979",
+   "rotulo": "M1",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 2.5,
+   "y": 1.8,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-983",
+   "rotulo": "M4",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 5.9,
+   "y": 5.2,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-984",
+   "rotulo": "M3",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 2.5,
+   "y": 5.2,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-985",
+   "rotulo": "M5",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 9.3,
+   "y": 5.2,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-988",
+   "rotulo": "M7",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 5.9,
+   "y": 8.6,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-989",
+   "rotulo": "M6",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 2.5,
+   "y": 8.6,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-990",
+   "rotulo": "M8",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 9.3,
+   "y": 8.6,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-993",
+   "rotulo": "M10",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 5.9,
+   "y": 12,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  },
+  {
+   "id": "item-994",
+   "rotulo": "M9",
+   "grupo": "Salão principal",
+   "movelId": "redonda",
+   "x": 2.5,
+   "y": 12,
+   "rotacao": 0,
+   "lado": "volta",
+   "cadeiras": 8,
+   "travado": false
+  }
+ ]
+}

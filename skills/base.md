@@ -44,4 +44,4 @@ Quem lê é a equipe do hotel. Escreva em português do Brasil, simples e direto
 - `decisoes`: de 2 a 4 frases curtas com o motivo das escolhas. Diga o que melhora pro público ou pra equipe.
 - `avisos`: no máximo 2, só se a equipe precisar saber ou conferir algo. Pode ficar vazio.
 
-Nos textos, fale "parede do palco" ou "perto da cozinha". **Não use coordenadas, códigos de móveis, nomes de campos nem palavras como IA, modelo, sistema ou programa.** Não prometa medidas nem quantidades por mesa, porque elas são definidas depois.
+Nos textos, fale "parede do palco" ou "perto da cozinha". **Não use coordenadas, códigos de móveis, nomes de campos nem palavras como IA, modelo, sistema ou programa.** Não cite medidas nem números de mesas ou cadeiras, porque eles são definidos depois.

@@ -1,0 +1,348 @@
+{
+ "nome": "Reunião da diretoria",
+ "evento": {
+  "nome": "Reunião da diretoria",
+  "tipo": "formato_u",
+  "data": "",
+  "horario": "",
+  "pessoas": 18,
+  "lugaresSentados": 18,
+  "pedido": "Reunião com apresentação no telão.",
+  "recado": "",
+  "sala": {
+   "nome": "Sala de reunião",
+   "pontos": [
+    {
+     "x": 0,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 10,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 10,
+     "y": 9,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 9,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada",
+    "nome": "Entrada",
+    "parede": 1,
+    "posicao": 7,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 1
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 0
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Telão no centro da parede do fundo, com as mesas em U viradas para ele e o buffet afastado da entrada.",
+  "decisoes": [
+   "O telão fica na parede do fundo, longe da entrada, para que quem chegar atrasado não passe na frente da apresentação.",
+   "As mesas em U ficam centralizadas com o telão, com a abertura virada para ele, para que todos vejam a tela sem girar a cabeça.",
+   "O buffet fica na parede da esquerda, longe da porta, sem atrapalhar a circulação de quem chega.",
+   "Há espaço livre entre o U e a parede da entrada, para que a equipe possa circular sem interromper a reunião."
+  ],
+  "avisos": []
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Telão",
+   "grupo": "",
+   "movelId": "telao",
+   "x": 5,
+   "y": 0.2,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-21",
+   "rotulo": "M7",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 3.6,
+   "y": 6.95,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-22",
+   "rotulo": "M8",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 5.4,
+   "y": 6.95,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-23",
+   "rotulo": "M6",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 1.8,
+   "y": 6.95,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-24",
+   "rotulo": "M9",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 7.2,
+   "y": 6.95,
+   "rotacao": 0,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-25",
+   "rotulo": "M4",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 1.2,
+   "y": 5.75,
+   "rotacao": 90,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-26",
+   "rotulo": "M5",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 7.8,
+   "y": 5.75,
+   "rotacao": 90,
+   "lado": "cima",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-27",
+   "rotulo": "M2",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 1.2,
+   "y": 3.95,
+   "rotacao": 90,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-28",
+   "rotulo": "M3",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 7.8,
+   "y": 3.95,
+   "rotacao": 90,
+   "lado": "cima",
+   "cadeiras": 2,
+   "travado": false
+  },
+  {
+   "id": "item-29",
+   "rotulo": "M1",
+   "grupo": "Diretoria em U",
+   "movelId": "retangular",
+   "x": 1.2,
+   "y": 2.15,
+   "rotacao": 90,
+   "lado": "baixo",
+   "cadeiras": 2,
+   "travado": false
+  }
+ ]
+}

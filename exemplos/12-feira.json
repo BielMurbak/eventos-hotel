@@ -1,0 +1,402 @@
+{
+ "nome": "Feira de fornecedores",
+ "evento": {
+  "nome": "Feira de fornecedores",
+  "tipo": "feira",
+  "data": "",
+  "horario": "",
+  "pessoas": 60,
+  "lugaresSentados": 0,
+  "pedido": "Feira com 8 estandes e circulação fácil.",
+  "recado": "",
+  "sala": {
+   "nome": "Salão em T",
+   "pontos": [
+    {
+     "x": 0,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 20,
+     "y": 0,
+     "curva": 0
+    },
+    {
+     "x": 20,
+     "y": 9,
+     "curva": 0
+    },
+    {
+     "x": 14.5,
+     "y": 9,
+     "curva": 0
+    },
+    {
+     "x": 14.5,
+     "y": 15,
+     "curva": 0
+    },
+    {
+     "x": 5.5,
+     "y": 15,
+     "curva": 0
+    },
+    {
+     "x": 5.5,
+     "y": 9,
+     "curva": 0
+    },
+    {
+     "x": 0,
+     "y": 9,
+     "curva": 0
+    }
+   ],
+   "lotacao": 0
+  },
+  "portas": [
+   {
+    "id": "porta-Entrada principal",
+    "nome": "Entrada principal",
+    "parede": 4,
+    "posicao": 4.5,
+    "largura": 1.8,
+    "livre": 1.2
+   },
+   {
+    "id": "porta-Serviço",
+    "nome": "Serviço",
+    "parede": 1,
+    "posicao": 4.5,
+    "largura": 1,
+    "livre": 1.2
+   }
+  ],
+  "fixos": [],
+  "moveis": [
+   {
+    "id": "redonda",
+    "nome": "Mesa redonda 1,80",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 1.8,
+    "lugares": 10,
+    "estoque": 20,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "retangular",
+    "nome": "Mesa retangular 1,80 x 0,60",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 1.8,
+    "profundidade": 0.6,
+    "lugares": 8,
+    "estoque": 40,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "quadrada",
+    "nome": "Mesa quadrada 0,80",
+    "categoria": "mesa_retangular",
+    "papel": "nenhum",
+    "largura": 0.8,
+    "profundidade": 0.8,
+    "lugares": 4,
+    "estoque": 30,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bistro",
+    "nome": "Mesa bistrô alta",
+    "categoria": "mesa_redonda",
+    "papel": "nenhum",
+    "largura": 0.6,
+    "profundidade": 0.6,
+    "lugares": 0,
+    "estoque": 15,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "cadeira",
+    "nome": "Cadeira",
+    "categoria": "cadeira",
+    "papel": "nenhum",
+    "largura": 0.5,
+    "profundidade": 0.5,
+    "lugares": 0,
+    "estoque": 250,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "palco",
+    "nome": "Palco",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 4,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "telao",
+    "nome": "Telão",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.5,
+    "profundidade": 0.4,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "noivos",
+    "nome": "Mesa principal",
+    "categoria": "estrutura",
+    "papel": "foco",
+    "largura": 2.4,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "pista",
+    "nome": "Pista de dança",
+    "categoria": "estrutura",
+    "papel": "pista",
+    "largura": 4,
+    "profundidade": 3,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": true,
+    "obrigatorio": 0
+   },
+   {
+    "id": "buffet",
+    "nome": "Buffet",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 3,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 2,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bar",
+    "nome": "Bar",
+    "categoria": "estrutura",
+    "papel": "comida",
+    "largura": 2.5,
+    "profundidade": 1.2,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "bolo",
+    "nome": "Mesa do bolo",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 1.2,
+    "profundidade": 0.8,
+    "lugares": 0,
+    "estoque": 1,
+    "circulavel": false,
+    "obrigatorio": 0
+   },
+   {
+    "id": "estande",
+    "nome": "Estande 2 x 2",
+    "categoria": "estrutura",
+    "papel": "nenhum",
+    "largura": 2,
+    "profundidade": 2,
+    "lugares": 0,
+    "estoque": 12,
+    "circulavel": false,
+    "obrigatorio": 8
+   }
+  ],
+  "regras": {
+   "corredor": 0.6,
+   "corredorPrincipal": 1.2,
+   "espacoCadeira": 0.5,
+   "distanciaFoco": 1.5,
+   "cadeirasSeguidas": 12,
+   "lugaresAcessiveis": 2
+  }
+ },
+ "explicacao": {
+  "resumo": "Dois blocos de estandes com um corredor central largo e uma faixa livre no topo, para o público circular por todos os estandes sem beco sem saída.",
+  "decisoes": [
+   "Os estandes ficam em duas áreas, uma de cada lado, com um corredor central largo que liga a entrada ao fundo do salão.",
+   "A faixa livre no topo do salão conecta os dois lados, então quem visita um lado pode voltar pelo outro sem ficar preso.",
+   "A área perto da entrada principal fica totalmente aberta, para a fila de chegada e a recepção não travarem a circulação.",
+   "Nenhum estande fica encostado na parede de serviço, o que deixa a porta de serviço livre para a equipe."
+  ],
+  "avisos": [
+   "Conferir se a faixa de circulação do topo e o corredor central ficam livres de cabos e caixas durante a montagem."
+  ]
+ },
+ "itens": [
+  {
+   "id": "item-1",
+   "rotulo": "Estande 2 x 2 2",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 10,
+   "y": 1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-2",
+   "rotulo": "Estande 2 x 2 3",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 12,
+   "y": 1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-3",
+   "rotulo": "Estande 2 x 2 6",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 10,
+   "y": 3,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-4",
+   "rotulo": "Estande 2 x 2",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 8,
+   "y": 1.0000000000000002,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-5",
+   "rotulo": "Estande 2 x 2 7",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 12.121320343559642,
+   "y": 3.121320343559643,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-6",
+   "rotulo": "Estande 2 x 2 5",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 7.878679656440357,
+   "y": 3.121320343559643,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-7",
+   "rotulo": "Estande 2 x 2 4",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 14,
+   "y": 1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-8",
+   "rotulo": "Estande 2 x 2 10",
+   "grupo": "",
+   "movelId": "estande",
+   "x": 10,
+   "y": 5.000000000000001,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-13",
+   "rotulo": "Estande 2 x 2 8",
+   "grupo": "Estandes lado esquerdo",
+   "movelId": "estande",
+   "x": 2.65,
+   "y": 3.9,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-14",
+   "rotulo": "Estande 2 x 2 9",
+   "grupo": "Estandes lado esquerdo",
+   "movelId": "estande",
+   "x": 5.85,
+   "y": 3.9,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-15",
+   "rotulo": "Estande 2 x 2 11",
+   "grupo": "Estandes lado esquerdo",
+   "movelId": "estande",
+   "x": 2.65,
+   "y": 7.1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  },
+  {
+   "id": "item-16",
+   "rotulo": "Estande 2 x 2 12",
+   "grupo": "Estandes lado esquerdo",
+   "movelId": "estande",
+   "x": 5.85,
+   "y": 7.1,
+   "rotacao": 0,
+   "lado": "nenhum",
+   "cadeiras": 0,
+   "travado": false
+  }
+ ]
+}
