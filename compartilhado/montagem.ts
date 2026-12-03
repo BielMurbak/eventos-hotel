@@ -1,5 +1,5 @@
 import { ehMesa, lugaresDoItem } from './cena.ts';
-import { contorno, girar, paredesDaSala } from './geometria.ts';
+import { contorno, girar, noTamanho, paredesDaSala, sobMedida } from './geometria.ts';
 import type { Canto, Evento, Item, Movel, Ponto } from './tipos.ts';
 
 export interface DistanciaAteParede {
@@ -96,17 +96,27 @@ export function montarFolha(evento: Evento, itens: Item[]): FolhaDeMontagem {
   const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
   const linhas = itens
     .flatMap((item): ItemDaFolha[] => {
-      const movel = moveis.get(item.movelId);
-      if (!movel) return [];
+      const cadastrado = moveis.get(item.movelId);
+      if (!cadastrado) return [];
+      const movel = noTamanho(item, cadastrado);
       const distancias = movel.categoria === 'cadeira' ? [] : distanciasAteParedes(item, evento.sala.pontos);
       return [{ item, movel, cadeiras: lugaresDoItem(item, movel).length, distancias }];
     })
     .sort((a, b) => ordemNatural.compare(a.item.rotulo, b.item.rotulo));
   const totalCadeiras = linhas.reduce((s, l) => s + l.cadeiras, 0);
 
-  const separar = evento.moveis
-    .filter((m) => m.categoria !== 'cadeira')
-    .map((m) => ({ nome: m.foraDoEstoque ? `${m.nome} (fora do estoque)` : m.nome, quantidade: linhas.filter((l) => l.movel.id === m.id).length }));
+  // Cada tamanho é uma linha: a peça puxada sob medida não é a mesma que está no depósito.
+  const porTamanho = new Map<string, { nome: string; quantidade: number }>();
+  for (const m of evento.moveis.filter((x) => x.categoria !== 'cadeira')) {
+    porTamanho.set(m.id, { nome: m.foraDoEstoque ? `${m.nome} (fora do estoque)` : m.nome, quantidade: 0 });
+  }
+  for (const { item, movel } of linhas) {
+    if (movel.categoria === 'cadeira') continue;
+    const chave = sobMedida(item) ? `${movel.id}/${movel.largura}x${movel.profundidade}` : movel.id;
+    const linha = porTamanho.get(chave) ?? { nome: `${movel.nome} sob medida ${medida(movel.largura)} × ${medida(movel.profundidade)} m`, quantidade: 0 };
+    porTamanho.set(chave, { ...linha, quantidade: linha.quantidade + 1 });
+  }
+  const separar = [...porTamanho.values()];
   separar.push({ nome: 'Cadeiras', quantidade: totalCadeiras });
 
   const mesas = linhas.filter((l) => ehMesa(l.movel));
@@ -128,6 +138,8 @@ export function montarFolha(evento: Evento, itens: Item[]): FolhaDeMontagem {
     totalCadeiras,
   };
 }
+
+const medida = (v: number) => v.toFixed(2).replace('.', ',');
 
 /** O espaço especial não deixa o número e o "m" ficarem em linhas diferentes. */
 export const emMetros = (v: number) => `${v.toFixed(2).replace('.', ',')}\u00a0m`;

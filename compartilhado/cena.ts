@@ -8,6 +8,7 @@ import {
   girar,
   localizarPorta,
   maximoPorTamanho,
+  noTamanho,
   ocupacao,
   quantoSaiDaSala,
   type Forma,
@@ -40,7 +41,8 @@ export interface Colocado {
   alcance: number;
 }
 
-export function medir(item: Item, movel: Movel, espacoCadeira: number, passagem = PASSAGEM_ATE_LUGAR): Colocado {
+export function medir(item: Item, original: Movel, espacoCadeira: number, passagem = PASSAGEM_ATE_LUGAR): Colocado {
+  const movel = noTamanho(item, original);
   const comPassagem = ocupacao(item, movel, espacoCadeira + passagem);
   const alcance = comPassagem.raio + Math.max(...comPassagem.pontos.map((p) => Math.hypot(p.x - item.x, p.y - item.y)));
   return { item, movel, corpo: corpo(item, movel), ocupacao: ocupacao(item, movel, espacoCadeira), comPassagem, alcance };
@@ -51,7 +53,7 @@ export function lugaresDoItem(item: Item, movel: Movel): { x: number; y: number;
   return movel.categoria === 'cadeira' ? [item] : cadeirasDaMesa(item, movel);
 }
 
-export function maximoDeCadeiras(item: Pick<Item, 'lado'>, movel: Movel): number {
+export function maximoDeCadeiras(item: Pick<Item, 'lado'> & Partial<Pick<Item, 'largura' | 'profundidade'>>, movel: Movel): number {
   return Math.min(movel.lugares, maximoPorTamanho(item, movel));
 }
 

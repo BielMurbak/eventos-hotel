@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { colarItens, dividirParede, mudarCantos, redimensionarItem, tirarCanto, trocarSala } from '../compartilhado/edicao.ts';
-import { area, conferirCadastro, contorno, localizarPorta } from '../compartilhado/geometria.ts';
+import { colarItens, dividirParede, girarJuntos, mudarCantos, redimensionarItem, tirarCanto, trocarSala } from '../compartilhado/edicao.ts';
+import { area, conferirCadastro, contorno, corpo, localizarPorta } from '../compartilhado/geometria.ts';
 import { distanciasAteParedes, montarFileiras, montarFolha, textoDaMontagem } from '../compartilhado/montagem.ts';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../compartilhado/salas.ts';
@@ -118,22 +118,30 @@ describe('mudar o tamanho de uma peça puxando', () => {
     return { e, itens };
   };
 
-  it('cria uma variante com o tamanho novo, fora do estoque', () => {
+  it('guarda o tamanho novo na própria peça, sem mexer no cadastro', () => {
     const { e, itens } = comBar();
-    const r = redimensionarItem(e, itens, 'a', 4, 1.2)!;
-    const variante = r.evento.moveis.find((m) => m.id === 'bar-400x120')!;
-    expect(variante).toMatchObject({ nome: 'Bar 4,00 × 1,20 m', largura: 4, profundidade: 1.2, foraDoEstoque: true, estoque: 1 });
-    expect(r.itens.find((i) => i.id === 'a')!.movelId).toBe('bar-400x120');
-    // O bar original continua no cadastro, do mesmo tamanho.
-    expect(r.evento.moveis.find((m) => m.id === 'bar')!.largura).toBe(2.5);
+    const novos = redimensionarItem(e, itens, 'a', 4, 1.2)!;
+    expect(novos.find((i) => i.id === 'a')).toMatchObject({ movelId: 'bar', largura: 4 });
+    // A profundidade é a do cadastro, então não fica guardada.
+    expect(novos.find((i) => i.id === 'a')!.profundidade).toBeUndefined();
+    expect(e.moveis.find((m) => m.id === 'bar')!.largura).toBe(2.5);
+    const folha = montarFolha(e, novos);
+    expect(folha.separar.map((s) => s.nome)).toContain('Bar sob medida 4,00 × 1,20 m');
   });
 
-  it('peça criada pro evento e usada uma vez muda o próprio tamanho', () => {
+  it('o lado oposto fica parado: o centro anda junto', () => {
     const { e, itens } = comBar();
-    const r1 = redimensionarItem(e, itens, 'a', 4, 1.2)!;
-    const r2 = redimensionarItem(r1.evento, r1.itens, 'a', 5, 1.2)!;
-    expect(r2.evento.moveis.find((m) => m.id === 'bar-400x120')!.largura).toBe(5);
-    expect(r2.evento.moveis.filter((m) => m.id.startsWith('bar-'))).toHaveLength(1);
+    // Puxando a direita do bar (2,5 m em x = 5) até 4 m, o centro vai pra 5,75.
+    const novos = redimensionarItem(e, itens, 'a', 4, 1.2, { x: 5.75, y: 2 })!;
+    expect(novos.find((i) => i.id === 'a')).toMatchObject({ x: 5.75, y: 2, largura: 4 });
+    expect(corpo(novos[0]!, e.moveis.find((m) => m.id === 'bar')!).pontos.map((p) => p.x).sort((a, b) => a - b)[0]).toBeCloseTo(3.75);
+  });
+
+  it('voltar ao tamanho do cadastro tira a medida especial', () => {
+    const { e, itens } = comBar();
+    const maior = redimensionarItem(e, itens, 'a', 4, 1.2)!;
+    const devolta = redimensionarItem(e, maior, 'a', 2.5, 1.2)!;
+    expect(devolta.find((i) => i.id === 'a')!.largura).toBeUndefined();
   });
 
   it('não mexe em mesa redonda nem quando o tamanho é o mesmo', () => {
@@ -142,12 +150,41 @@ describe('mudar o tamanho de uma peça puxando', () => {
     expect(redimensionarItem(e, itens, 'a', 2.5, 1.2)).toBeNull();
   });
 
-  it('a obrigação do palco vai junto pra variante', () => {
+  it('mesa retangular menor fica com menos cadeiras', () => {
     const e = eventoExemplo();
-    const itens = [{ id: 'p', rotulo: 'Palco', grupo: '', movelId: 'palco', x: 9, y: 2, rotacao: 0, cadeiras: 0, lado: 'nenhum' as const, travado: false }];
-    const r = redimensionarItem(e, itens, 'p', 6, 3)!;
-    expect(r.evento.moveis.find((m) => m.id === 'palco')!.obrigatorio).toBe(0);
-    expect(r.evento.moveis.find((m) => m.id === 'palco-600x300')!.obrigatorio).toBe(1);
+    const ret = e.moveis.find((m) => m.categoria === 'mesa_retangular')!;
+    const itens: Item[] = [item({ movelId: ret.id, lado: 'cima_e_baixo', cadeiras: 6 })];
+    const novos = redimensionarItem(e, itens, 'i', 1, ret.profundidade)!;
+    expect(novos[0]!.cadeiras).toBe(4);
+  });
+
+  it('gira vários itens em volta do centro comum', () => {
+    const { e, itens } = comBar();
+    const ret = e.moveis.find((m) => m.categoria === 'mesa_retangular')!;
+    const dois: Item[] = [
+      { ...itens[0]!, x: 2, y: 5 },
+      item({ id: 'b', movelId: ret.id, x: 6, y: 5, lado: 'cima_e_baixo', cadeiras: 4 }),
+    ];
+    const girados = girarJuntos(e, dois, ['a', 'b'], 90);
+    expect(girados[0]).toMatchObject({ x: 4, y: 3, rotacao: 90 });
+    expect(girados[1]).toMatchObject({ x: 4, y: 7, rotacao: 90 });
+  });
+
+  it('mesa redonda não muda de ângulo, mas anda junto no giro do grupo', () => {
+    const { e, itens } = comBar();
+    const girados = girarJuntos(e, itens, ['r'], 45);
+    expect(girados[1]).toMatchObject({ x: 8, y: 8, rotacao: 0 });
+    const meiaLua = girarJuntos(e, [{ ...itens[1]!, lado: 'meia_lua' }], ['r'], 45);
+    expect(meiaLua[0]!.rotacao).toBe(45);
+    const juntos = girarJuntos(e, itens, ['a', 'r'], 180);
+    expect(juntos[1]).toMatchObject({ x: 5, y: 2, rotacao: 0 });
+    expect(juntos[0]).toMatchObject({ x: 8, y: 8, rotacao: 180 });
+  });
+
+  it('item travado não gira', () => {
+    const { e, itens } = comBar();
+    const girados = girarJuntos(e, [{ ...itens[0]!, travado: true }], ['a'], 15);
+    expect(girados[0]!.rotacao).toBe(0);
   });
 
   it('cola cópias deslocadas, destravadas e com outro id', () => {

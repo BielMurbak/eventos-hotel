@@ -616,17 +616,42 @@ input[type='checkbox'] {
   min-height: 0;
 }
 
+/* Uma linha só: se a barra quebrasse, a planta pularia pra baixo ao escolher uma peça. */
 .ferramentas {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 8px;
   min-height: 56px;
   padding: 10px 16px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ferramentas > * {
+  flex-shrink: 0;
+}
+
+.ferramentas > select:first-child {
+  max-width: 190px;
+}
+
+.ferramentas > strong {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ferramentas > .dica {
   flex: 1 1 260px;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.35;
 }
 
 .ferramentas > p {
@@ -637,6 +662,43 @@ input[type='checkbox'] {
 .grupo {
   display: flex;
   gap: 4px;
+}
+
+.campos-da-peca {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.campo-numero {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--painel);
+  color: var(--suave);
+  font-size: 12.5px;
+}
+
+.campo-numero:focus-within {
+  border-color: var(--selecao);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--selecao) 22%, transparent);
+}
+
+.campo-numero input {
+  width: 40px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
 }
 
 .contador {

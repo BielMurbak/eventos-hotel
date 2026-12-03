@@ -1,5 +1,16 @@
-import { contorno, encaixarNaParede, limites, localizarPorta, paredesDaSala, pontoNaParede } from './geometria.ts';
-import type { Canto, Evento, Item, Movel, Porta } from './tipos.ts';
+import {
+  contorno,
+  encaixarNaParede,
+  girar,
+  limites,
+  localizarPorta,
+  maximoPorTamanho,
+  noTamanho,
+  paredesDaSala,
+  podeGirar,
+  pontoNaParede,
+} from './geometria.ts';
+import type { Canto, Evento, Item, Movel, Ponto, Porta } from './tipos.ts';
 
 const meio = (minimo: number, valor: number, maximo: number) => Math.max(minimo, Math.min(Math.max(minimo, maximo), valor));
 export const arredondar = (v: number, passo = 0.05) => Math.round(Math.round(v / passo) * passo * 100) / 100;
@@ -87,14 +98,10 @@ export function tirarCanto(evento: Evento, indice: number): Evento {
   return mudarCantos(evento, novos, portas);
 }
 
-const metros = (v: number) => v.toFixed(2).replace('.', ',');
-
 /**
  * Muda o tamanho de uma peça (bancada, bar, palco, mesa retangular...) puxando
- * na planta. O tamanho vem do tipo de móvel, então:
- * - peça criada só pra este evento e usada uma vez: o próprio móvel muda;
- * - senão, a peça passa pra uma variante com o tamanho novo (ex.: "Bar 8,00 × 1,50 m"),
- *   marcada como fora do estoque, porque o hotel não tem esse tamanho.
+ * na planta. O tamanho novo fica guardado na própria peça; o cadastro do móvel
+ * não muda. `centro` é o novo centro, quando um lado fica parado e o outro anda.
  * Mesa redonda e cadeira solta não mudam de tamanho assim.
  */
 export function redimensionarItem(
@@ -103,45 +110,53 @@ export function redimensionarItem(
   itemId: string,
   largura: number,
   profundidade: number,
-): { evento: Evento; itens: Item[] } | null {
+  centro?: Ponto,
+): Item[] | null {
   const item = itens.find((i) => i.id === itemId);
   const movel = item && evento.moveis.find((m) => m.id === item.movelId);
-  if (!item || !movel || movel.categoria === 'cadeira' || movel.categoria === 'mesa_redonda') return null;
+  if (!item || !movel || item.travado || !podeRedimensionar(movel)) return null;
   const l = Math.max(0.2, arredondar(largura));
   const p = Math.max(0.2, arredondar(profundidade));
-  if (l === movel.largura && p === movel.profundidade) return null;
+  const atual = noTamanho(item, movel);
+  const x = centro ? arredondar(centro.x, 0.01) : item.x;
+  const y = centro ? arredondar(centro.y, 0.01) : item.y;
+  if (l === atual.largura && p === atual.profundidade && x === item.x && y === item.y) return null;
 
-  const usados = itens.filter((i) => i.movelId === movel.id).length;
-  if (usados === 1 && movel.foraDoEstoque) {
-    return { evento: { ...evento, moveis: evento.moveis.map((m) => (m.id === movel.id ? { ...m, largura: l, profundidade: p } : m)) }, itens };
-  }
+  const { largura: _l, profundidade: _p, ...semTamanho } = item;
+  // De volta ao tamanho do cadastro, a peça deixa de ser sob medida.
+  const novo: Item = { ...semTamanho, x, y, ...(l !== movel.largura ? { largura: l } : {}), ...(p !== movel.profundidade ? { profundidade: p } : {}) };
+  const mesa = movel.lugares > 0 ? { ...novo, cadeiras: Math.min(novo.cadeiras, maximoPorTamanho(novo, movel) || novo.cadeiras) } : novo;
+  return itens.map((i) => (i.id === itemId ? mesa : i));
+}
 
-  const base = movel.id.replace(/-\d+x\d+$/, '');
-  const id = `${base}-${Math.round(l * 100)}x${Math.round(p * 100)}`.slice(0, 60);
-  const existente = evento.moveis.find((m) => m.id === id);
-  if (!existente && evento.moveis.length >= 40) return null;
-  const nomeBase = movel.nome.replace(/ \d+,\d+ × \d+,\d+ m$/, '');
-  const variante: Movel = existente ?? {
-    ...movel,
-    id,
-    nome: `${nomeBase} ${metros(l)} × ${metros(p)} m`.slice(0, 60),
-    largura: l,
-    profundidade: p,
-    estoque: 0,
-    obrigatorio: 0,
-    foraDoEstoque: true,
-  };
-  const novosItens = itens.map((i) => (i.id === itemId ? { ...i, movelId: id } : i));
-  const naVariante = novosItens.filter((i) => i.movelId === id).length;
-  // Se a peça era obrigatória (ex.: o palco), a obrigação vai junto pra variante.
-  const levaObrigacao = movel.obrigatorio > 0 ? 1 : 0;
-  const moveis = [
-    ...evento.moveis
-      .filter((m) => m.id !== id)
-      .map((m) => (m.id === movel.id ? { ...m, obrigatorio: Math.max(0, m.obrigatorio - levaObrigacao) } : m)),
-    { ...variante, estoque: Math.max(variante.estoque, naVariante), obrigatorio: Math.min(naVariante, variante.obrigatorio + levaObrigacao) },
-  ];
-  return { evento: { ...evento, moveis }, itens: novosItens };
+export const podeRedimensionar = (movel: Movel) => movel.categoria === 'estrutura' || movel.categoria === 'mesa_retangular';
+
+const normalizar = (graus: number) => Math.round((((graus % 360) + 360) % 360) * 100) / 100;
+
+/**
+ * Gira os itens escolhidos em volta do centro comum (ou de `centro`).
+ * Um item sozinho gira no lugar. Itens travados não mexem, e a mesa redonda
+ * só muda de ângulo quando a meia-lua faz diferença.
+ */
+export function girarJuntos(evento: Evento, itens: Item[], ids: string[], graus: number, centro?: Ponto): Item[] {
+  const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
+  const soltos = itens.filter((i) => ids.includes(i.id) && !i.travado);
+  if (soltos.length === 0 || graus === 0) return itens;
+  // Uma mesa redonda sozinha: girar não muda nada.
+  if (soltos.length === 1 && !podeGirar(soltos[0]!, moveis.get(soltos[0]!.movelId))) return itens;
+  const b = limites(soltos);
+  const meio = centro ?? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+  return itens.map((i) => {
+    if (!soltos.includes(i)) return i;
+    const p = girar({ x: i.x - meio.x, y: i.y - meio.y }, graus);
+    const gira = podeGirar(i, moveis.get(i.movelId));
+    return { ...i, x: arredondar(meio.x + p.x, 0.01), y: arredondar(meio.y + p.y, 0.01), rotacao: gira ? normalizar(i.rotacao + graus) : i.rotacao };
+  });
+}
+
+/** Põe a peça num ângulo exato (campo de giro). */
+export function definirGiro(itens: Item[], ids: string[], graus: number): Item[] {
+  return itens.map((i) => (ids.includes(i.id) && !i.travado ? { ...i, rotacao: normalizar(graus) } : i));
 }
 
 /** Cópias dos itens pra colar, um pouco deslocadas e destravadas. */

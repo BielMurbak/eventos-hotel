@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { lugaresDoItem } from '../../compartilhado/cena.ts';
-import { contorno, dentroDoPoligono, limites, localizarPorta, paredesDaSala } from '../../compartilhado/geometria.ts';
+import { contorno, dentroDoPoligono, limites, localizarPorta, noTamanho, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { PISOS, type Evento, type Item, type Movel, type Piso, type Ponto } from '../../compartilhado/tipos.ts';
 import { CORES_DO_VISUAL } from '../cores.ts';
 import { Icone } from '../icones.tsx';
@@ -519,8 +519,9 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   let palco: Cenario['palco'] = null;
 
   for (const item of itens) {
-    const movel = moveis.get(item.movelId);
-    if (!movel) continue;
+    const cadastrado = moveis.get(item.movelId);
+    if (!cadastrado) continue;
+    const movel = noTamanho(item, cadastrado);
     const lugares = lugaresDoItem(item, movel);
     const temGente = movel.categoria !== 'cadeira' && lugares.length > 0;
     cadeiras.push(...lugares.map((l) => ({ ...l, mesa: temGente })));
@@ -538,7 +539,8 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       const sobrePalco =
         movel.visual === 'dj' &&
         itens.some((outro) => {
-          const m = moveis.get(outro.movelId);
+          const achado = moveis.get(outro.movelId);
+          const m = achado && noTamanho(outro, achado);
           return m?.visual === 'palco' && Math.abs(outro.x - item.x) < m.largura / 2 && Math.abs(outro.y - item.y) < m.largura / 2;
         });
       estrutura(g, movel, sobrePalco ? ALTURA_DO_PALCO : 0);

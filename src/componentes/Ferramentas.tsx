@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { podeRedimensionar } from '../../compartilhado/edicao.ts';
+import { noTamanho, podeGirar } from '../../compartilhado/geometria.ts';
 import type { Evento, Item, Lado } from '../../compartilhado/tipos.ts';
 import { Icone, type NomeDoIcone } from '../icones.tsx';
 import type { Selecao } from './Planta.tsx';
@@ -11,7 +14,12 @@ const LADOS: Record<Exclude<Lado, 'nenhum'>, string> = {
 };
 
 export interface AcoesDoLayout {
-  girar: () => void;
+  /** Gira 15 graus (ou o que vier). Vários itens giram em volta do centro comum. */
+  girar: (graus?: number) => void;
+  /** Tamanho exato da peça escolhida, em metros. */
+  mudarTamanho: (largura: number, profundidade: number) => void;
+  /** Ângulo exato, em graus. */
+  mudarGiro: (graus: number) => void;
   travar: () => void;
   duplicar: () => void;
   remover: () => void;
@@ -30,6 +38,41 @@ interface Props {
   acoes: AcoesDoLayout;
   aoAdicionar: (movelId: string) => void;
   aoTerminarSala: () => void;
+}
+
+/**
+ * Campo de número que só aplica ao apertar Enter ou sair do campo,
+ * pra não mudar a planta a cada tecla.
+ */
+function CampoDeNumero({ nome, valor, unidade, minimo, aoMudar }: { nome: string; valor: number; unidade: string; minimo?: number; aoMudar: (v: number) => void }) {
+  const mostrar = (v: number) => (Math.round(v * 100) / 100).toString().replace('.', ',');
+  const [texto, setTexto] = useState(mostrar(valor));
+  useEffect(() => setTexto(mostrar(valor)), [valor]);
+  const aplicar = () => {
+    const v = Number(texto.replace(',', '.'));
+    if (!Number.isFinite(v) || (minimo !== undefined && v < minimo)) setTexto(mostrar(valor));
+    else if (v !== valor) aoMudar(v);
+  };
+  return (
+    <label className="campo-numero" title={nome}>
+      <span>{nome}</span>
+      <input
+        inputMode="decimal"
+        aria-label={nome}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={aplicar}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') {
+            setTexto(mostrar(valor));
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+      />
+      <small>{unidade}</small>
+    </label>
+  );
 }
 
 function Botao({ icone, nome, aoClicar, ativo }: { icone: NomeDoIcone; nome: string; aoClicar: () => void; ativo?: boolean }) {
@@ -61,6 +104,11 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
   const retangulares = mesas.length > 0 && mesas.every((i) => moveis.get(i.movelId)?.categoria === 'mesa_retangular');
   const lados: (keyof typeof LADOS)[] = redondas ? ['volta', 'meia_lua'] : retangulares ? ['cima_e_baixo', 'cima', 'baixo', 'volta'] : [];
   const mesmoLado = new Set(mesas.map((i) => i.lado)).size === 1 ? mesas[0]!.lado : '';
+  // Só uma peça escolhida: dá pra digitar o tamanho e o ângulo exatos.
+  const unico = escolhidos.length === 1 && !escolhidos[0]!.travado ? escolhidos[0]! : null;
+  const movelDoUnico = unico ? moveis.get(unico.movelId) : undefined;
+  const medidas = unico && movelDoUnico ? noTamanho(unico, movelDoUnico) : undefined;
+  const algumGira = escolhidos.some((i) => !i.travado && podeGirar(i, moveis.get(i.movelId)));
   const mesmasCadeiras = new Set(mesas.map((i) => i.cadeiras)).size === 1 ? mesas[0]!.cadeiras : null;
   const peca =
     selecao.tipo === 'porta'
@@ -110,8 +158,19 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
               ))}
             </select>
           )}
+          {unico && medidas && podeRedimensionar(medidas) && (
+            <span className="campos-da-peca">
+              <CampoDeNumero nome="Largura" valor={medidas.largura} unidade="m" minimo={0.2} aoMudar={(v) => acoes.mudarTamanho(v, medidas.profundidade)} />
+              <CampoDeNumero nome="Fundo" valor={medidas.profundidade} unidade="m" minimo={0.2} aoMudar={(v) => acoes.mudarTamanho(medidas.largura, v)} />
+            </span>
+          )}
+          {unico && podeGirar(unico, movelDoUnico) && (
+            <span className="campos-da-peca">
+              <CampoDeNumero nome="Giro" valor={unico.rotacao} unidade="°" aoMudar={acoes.mudarGiro} />
+            </span>
+          )}
           <span className="grupo">
-            <Botao icone="girar" nome="Girar 15 graus (R)" aoClicar={acoes.girar} />
+            {algumGira && <Botao icone="girar" nome={escolhidos.length > 1 ? 'Girar juntos 15 graus (R)' : 'Girar 15 graus (R)'} aoClicar={() => acoes.girar()} />}
             <Botao icone="copiar" nome="Duplicar (Ctrl+D)" aoClicar={acoes.duplicar} />
             <Botao icone={todosTravados ? 'travar' : 'destravar'} nome={todosTravados ? 'Destravar' : 'Travar no lugar'} ativo={todosTravados} aoClicar={acoes.travar} />
             {escolhidos.length > 1 && (
@@ -131,7 +190,7 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
           <strong>{peca.nome}</strong>
           <span className="dica">{selecao.tipo === 'porta' ? 'Arraste pela parede.' : 'Arraste pra qualquer lugar.'}</span>
           <span className="grupo">
-            {selecao.tipo === 'fixo' && <Botao icone="girar" nome="Girar 15 graus (R)" aoClicar={acoes.girar} />}
+            {selecao.tipo === 'fixo' && !(peca as { redondo?: boolean }).redondo && <Botao icone="girar" nome="Girar 15 graus (R)" aoClicar={() => acoes.girar()} />}
             <Botao icone="remover" nome="Remover (Delete)" aoClicar={acoes.remover} />
           </span>
         </>

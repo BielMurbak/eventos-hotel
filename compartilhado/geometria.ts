@@ -39,8 +39,25 @@ export function formaRetangular(x: number, y: number, largura: number, profundid
   return retangulo({ x, y }, -largura / 2, -profundidade / 2, largura / 2, profundidade / 2, rotacao);
 }
 
+type ComTamanho = Partial<Pick<Item, 'largura' | 'profundidade'>>;
+
+/** O móvel com o tamanho desta peça (que pode ter sido puxada sob medida na planta). */
+export function noTamanho(item: ComTamanho, movel: Movel): Movel {
+  if (item.largura === undefined && item.profundidade === undefined) return movel;
+  return { ...movel, largura: item.largura ?? movel.largura, profundidade: item.profundidade ?? movel.profundidade };
+}
+
+/** Se a peça está com tamanho diferente do cadastro. */
+export const sobMedida = (item: ComTamanho) => item.largura !== undefined || item.profundidade !== undefined;
+
+/** Se girar a peça muda alguma coisa. Mesa redonda só muda na meia-lua (as cadeiras ficam de um lado). */
+export function podeGirar(item: Pick<Item, 'lado'>, movel: Movel | undefined): boolean {
+  return !movel || movel.categoria !== 'mesa_redonda' || item.lado === 'meia_lua';
+}
+
 /** Só o móvel, sem as cadeiras em volta. */
-export function corpo(item: Item, movel: Movel): Forma {
+export function corpo(item: Item, original: Movel): Forma {
+  const movel = noTamanho(item, original);
   if (movel.categoria === 'mesa_redonda') return { pontos: [{ x: item.x, y: item.y }], raio: movel.largura / 2 };
   return formaRetangular(item.x, item.y, movel.largura, movel.profundidade, item.rotacao);
 }
@@ -62,7 +79,8 @@ function ladosComCadeira(item: Pick<Item, 'cadeiras' | 'lado'>): { cima: boolean
 }
 
 /** O móvel mais o espaço das cadeiras com gente sentada. */
-export function ocupacao(item: Item, movel: Movel, espacoCadeira: number): Forma {
+export function ocupacao(item: Item, original: Movel, espacoCadeira: number): Forma {
+  const movel = noTamanho(item, original);
   if (movel.categoria === 'mesa_redonda') {
     const extra = item.cadeiras > 0 && item.lado !== 'nenhum' ? espacoCadeira : 0;
     return { pontos: [{ x: item.x, y: item.y }], raio: movel.largura / 2 + extra };
@@ -75,8 +93,9 @@ export function ocupacao(item: Item, movel: Movel, espacoCadeira: number): Forma
 }
 
 /** Onde fica cada cadeira da mesa. A rotação segue a das cadeiras soltas (0 = olhando pra cima). */
-export function cadeirasDaMesa(item: Item, movel: Movel): { x: number; y: number; rotacao: number }[] {
+export function cadeirasDaMesa(item: Item, original: Movel): { x: number; y: number; rotacao: number }[] {
   if (item.cadeiras === 0 || item.lado === 'nenhum') return [];
+  const movel = noTamanho(item, original);
   const afastamento = LARGURA_CADEIRA / 2;
   const locais: { x: number; y: number; rotacao: number }[] = [];
 
@@ -120,8 +139,9 @@ export function cadeirasDaMesa(item: Item, movel: Movel): { x: number; y: number
 }
 
 /** Quantas cadeiras cabem de verdade na mesa, pelo tamanho dela. */
-export function maximoPorTamanho(item: Pick<Item, 'lado'>, movel: Movel): number {
+export function maximoPorTamanho(item: Pick<Item, 'lado'> & ComTamanho, original: Movel): number {
   if (item.lado === 'nenhum') return 0;
+  const movel = noTamanho(item, original);
   if (movel.categoria === 'mesa_redonda') {
     const volta = (Math.PI * (movel.largura + LARGURA_CADEIRA)) / LARGURA_POR_PESSOA;
     return Math.floor((item.lado === 'meia_lua' ? volta / 2 : volta) + 1e-6);

@@ -1,15 +1,19 @@
 import type Konva from 'konva';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
-import { arredondar, mudarCantos } from '../../compartilhado/edicao.ts';
+import { arredondar, mudarCantos, podeRedimensionar } from '../../compartilhado/edicao.ts';
 import {
   cadeirasDaMesa,
   contorno,
+  corpo,
   dentroDoPoligono,
   encaixarNaParede,
+  girar,
   limites,
   localizarPorta,
+  noTamanho,
   paredesDaSala,
+  podeGirar,
 } from '../../compartilhado/geometria.ts';
 import { distanciasAteParedes, emMetros } from '../../compartilhado/montagem.ts';
 import type { Canto, Evento, Fixo, Item, Movel, Ponto, Porta, Setor } from '../../compartilhado/tipos.ts';
@@ -44,8 +48,10 @@ interface Props {
   aoMudarEvento?: (evento: Evento) => void;
   aoDividirParede?: (indice: number) => void;
   aoTirarCanto?: (indice: number) => void;
-  /** Mudou o tamanho de uma peça puxando as alças (em metros). */
-  aoRedimensionar?: (id: string, largura: number, profundidade: number) => void;
+  /** Mudou o tamanho de uma peça puxando as alças (em metros). `centro` é onde o centro foi parar. */
+  aoRedimensionar?: (id: string, largura: number, profundidade: number, centro: Ponto) => void;
+  /** Girou itens pela bolinha: `graus` a mais, em volta do centro comum (ou de cada um, se for um só). */
+  aoGirar?: (ids: string[], graus: number, centro?: Ponto) => void;
 }
 
 export function Planta({
@@ -72,7 +78,9 @@ export function Planta({
   // Item fixo sendo redimensionado pelas alças.
   const [fixoSolto, setFixoSolto] = useState<Fixo | null>(null);
   // Peça sendo redimensionada: só o desenho muda até soltar.
-  const [tamanhoSolto, setTamanhoSolto] = useState<{ id: string; largura: number; profundidade: number } | null>(null);
+  const [tamanhoSolto, setTamanhoSolto] = useState<{ id: string; largura: number; profundidade: number; x: number; y: number } | null>(null);
+  // Itens sendo girados pela bolinha: só o desenho gira até soltar.
+  const [giroSolto, setGiroSolto] = useState<{ ids: string[]; centro: Ponto; graus: number } | null>(null);
   const [laco, setLaco] = useState<{ de: Ponto; ate: Ponto } | null>(null);
   // Os eventos do mouse podem chegar antes de a tela atualizar, então leem daqui.
   const lacoRef = useRef<{ de: Ponto; ate: Ponto } | null>(null);
@@ -175,6 +183,60 @@ export function Planta({
     const gy = grudar('y');
     return { ponto: { x: gx ?? arredondar(p.x), y: gy ?? arredondar(p.y) }, guias: { x: gx, y: gy } };
   };
+
+  /** O item como aparece agora: com o tamanho ou o giro que ainda está sendo puxado. */
+  const exibir = (item: Item, movel: Movel): Item => {
+    let i = item;
+    if (tamanhoSolto?.id === item.id) {
+      const { id: _, ...tamanho } = tamanhoSolto;
+      i = { ...i, ...tamanho };
+    }
+    if (giroSolto && giroSolto.ids.includes(item.id) && !item.travado) {
+      const p = girar({ x: i.x - giroSolto.centro.x, y: i.y - giroSolto.centro.y }, giroSolto.graus);
+      i = {
+        ...i,
+        x: giroSolto.centro.x + p.x,
+        y: giroSolto.centro.y + p.y,
+        rotacao: podeGirar(i, movel) ? i.rotacao + giroSolto.graus : i.rotacao,
+      };
+    }
+    return i;
+  };
+
+  /** Onde o centro vai parar quando um lado anda e o outro fica parado. */
+  const centroDepois = (item: Item, m: MudancaDeTamanho): Ponto => {
+    const d = girar(m.deslocamento, item.rotacao);
+    return { x: item.x + d.x, y: item.y + d.y };
+  };
+
+  const fixoMudado = (f: Fixo, m: MudancaDeTamanho): Fixo => {
+    const d = girar(m.deslocamento, f.rotacao);
+    return { ...f, largura: m.largura, profundidade: m.profundidade, x: arredondar(f.x + d.x, 0.01), y: arredondar(f.y + d.y, 0.01) };
+  };
+
+  // Vários itens escolhidos: moldura com a bolinha de girar todos juntos.
+  const doGrupo = idsSelecionados.length > 1 && podeMexer && acoes.aoGirar ? itens.filter((i) => idsSelecionados.includes(i.id) && !i.travado) : [];
+  const centroDoGrupo = doGrupo.length > 1 ? (() => {
+    const b = limites(doGrupo);
+    return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+  })() : null;
+  const caixaDoGrupo = (() => {
+    if (!centroDoGrupo) return null;
+    const pontos = doGrupo.flatMap((i) => {
+      const m = moveis.get(i.movelId);
+      if (!m) return [];
+      // A moldura fica parada enquanto gira: só os itens mostram o giro.
+      const forma = corpo(i, m);
+      return forma.pontos.flatMap((p) => [
+        { x: p.x - forma.raio, y: p.y - forma.raio },
+        { x: p.x + forma.raio, y: p.y + forma.raio },
+      ]);
+    });
+    if (pontos.length === 0) return null;
+    const b = limites(pontos);
+    const folga = 8;
+    return { x0: px(b.x0) - folga, y0: py(b.y0) - folga, x1: px(b.x1) + folga, y1: py(b.y1) + folga };
+  })();
 
   const idsDoArrasto = (item: Item) => (idsSelecionados.includes(item.id) ? idsSelecionados : [item.id]);
 
@@ -413,8 +475,12 @@ export function Planta({
                         largura={largura}
                         profundidade={profundidade}
                         escala={escala}
-                        aoMexer={(l, p) => setFixoSolto({ ...f, largura: l, profundidade: p })}
-                        aoSoltar={(l, p) => salvarFixo({ ...f, largura: l, profundidade: p })}
+                        rotacao={f.rotacao}
+                        gira
+                        aoMexer={(m) => setFixoSolto(fixoMudado(f, m))}
+                        aoSoltar={(m) => salvarFixo(fixoMudado(f, m))}
+                        aoGirar={(graus) => setFixoSolto({ ...f, rotacao: graus })}
+                        aoSoltarGiro={(graus) => salvarFixo({ ...f, rotacao: graus })}
                       />
                     )}
                   </Group>
@@ -423,17 +489,15 @@ export function Planta({
               );
             })}
 
-            {ordenados.map((item) => {
-              const original = moveis.get(item.movelId);
+            {ordenados.map((salvo) => {
+              const original = moveis.get(salvo.movelId);
               if (!original) return null;
-              const movel = tamanhoSolto?.id === item.id ? { ...original, largura: tamanhoSolto.largura, profundidade: tamanhoSolto.profundidade } : original;
-              // Só uma peça escolhida, que não seja mesa redonda nem cadeira, ganha as alças.
-              const redimensionavel =
-                podeMexer &&
-                !item.travado &&
-                idsSelecionados.length === 1 &&
-                idsSelecionados[0] === item.id &&
-                (movel.categoria === 'estrutura' || movel.categoria === 'mesa_retangular');
+              const item = exibir(salvo, original);
+              const movel = noTamanho(item, original);
+              const sozinho = podeMexer && !item.travado && idsSelecionados.length === 1 && idsSelecionados[0] === item.id;
+              // Só uma peça escolhida ganha as alças. Mesa redonda e cadeira não mudam de tamanho.
+              const redimensionavel = sozinho && !!acoes.aoRedimensionar && podeRedimensionar(movel);
+              const giravel = sozinho && !!acoes.aoGirar && podeGirar(item, movel);
               return (
                 <Group
                   key={item.id}
@@ -447,9 +511,9 @@ export function Planta({
                   onDblClick={() => clicarDuasVezes(item)}
                   onMouseEnter={(e) => podeMexer && cursor(e.target, item.travado ? 'pointer' : 'move')}
                   onMouseLeave={(e) => cursor(e.target, 'default')}
-                  onDragStart={(e) => comecarArrasto(item, e.target)}
-                  onDragMove={(e) => arrastarItem(item, e.target)}
-                  onDragEnd={(e) => soltarItem(item, e.target)}
+                  onDragStart={(e) => comecarArrasto(salvo, e.target)}
+                  onDragMove={(e) => arrastarItem(salvo, e.target)}
+                  onDragEnd={(e) => soltarItem(salvo, e.target)}
                 >
                   <DesenhoDoItem
                     item={item}
@@ -458,21 +522,41 @@ export function Planta({
                     situacao={idsSelecionados.includes(item.id) ? 'selecionado' : comErro.has(item.id) ? 'erro' : comAviso.has(item.id) ? 'aviso' : 'normal'}
                     erro={comErro.has(item.id)}
                   />
-                  {redimensionavel && acoes.aoRedimensionar && (
+                  {(redimensionavel || giravel) && (
                     <AlcasDeTamanho
                       largura={movel.largura * escala}
                       profundidade={movel.profundidade * escala}
                       escala={escala}
-                      aoMexer={(largura, profundidade) => setTamanhoSolto({ id: item.id, largura, profundidade })}
-                      aoSoltar={(largura, profundidade) => {
+                      rotacao={item.rotacao}
+                      redimensiona={redimensionavel}
+                      gira={giravel}
+                      aoMexer={(m) => setTamanhoSolto({ id: item.id, ...m, ...centroDepois(item, m) })}
+                      aoSoltar={(m) => {
                         setTamanhoSolto(null);
-                        acoes.aoRedimensionar?.(item.id, largura, profundidade);
+                        acoes.aoRedimensionar?.(item.id, m.largura, m.profundidade, centroDepois(item, m));
+                      }}
+                      aoGirar={(graus) => setGiroSolto({ ids: [item.id], centro: item, graus: graus - salvo.rotacao })}
+                      aoSoltarGiro={(graus) => {
+                        setGiroSolto(null);
+                        if (graus !== salvo.rotacao) acoes.aoGirar?.([item.id], graus - salvo.rotacao);
                       }}
                     />
                   )}
                 </Group>
               );
             })}
+
+            {caixaDoGrupo && (
+              <GiroDoGrupo
+                caixa={caixaDoGrupo}
+                centro={{ x: px(centroDoGrupo!.x), y: py(centroDoGrupo!.y) }}
+                aoGirar={(graus) => setGiroSolto({ ids: idsSelecionados, centro: centroDoGrupo!, graus })}
+                aoSoltar={(graus) => {
+                  setGiroSolto(null);
+                  if (graus !== 0) acoes.aoGirar?.(idsSelecionados, graus, centroDoGrupo!);
+                }}
+              />
+            )}
 
             {portas.map((porta) => {
               const local = localizarPorta(porta, cantos);
@@ -1038,72 +1122,286 @@ function DesenhoDoFixo({ tipo, largura, profundidade }: { tipo: Fixo['tipo']; la
   return null;
 }
 
+/** Novo tamanho de uma peça. `deslocamento` é quanto o centro andou, em metros, no sentido da própria peça. */
+export interface MudancaDeTamanho {
+  largura: number;
+  profundidade: number;
+  deslocamento: Ponto;
+}
+
+const ALCA = 11;
+const DISTANCIA_DO_GIRO = 30;
+
+/** Ângulo do ponteiro em volta de um centro, em graus (0 = pra cima, crescendo no sentido horário). */
+function anguloDoPonteiro(no: Konva.Node, centro: Ponto): number | null {
+  const ponteiro = no.getStage()?.getPointerPosition();
+  if (!ponteiro) return null;
+  return (Math.atan2(ponteiro.x - centro.x, -(ponteiro.y - centro.y)) * 180) / Math.PI;
+}
+
+/** Encaixa de 15 em 15 graus. Com Shift, de 1 em 1. */
+const encaixarGiro = (graus: number, livre: boolean) => {
+  const passo = livre ? 1 : 15;
+  return (((Math.round(graus / passo) * passo) % 360) + 360) % 360;
+};
+
+const textoDeGraus = (graus: number) => `${Math.round(((graus % 360) + 360) % 360)}°`;
+
+function mudarCursor(no: Konva.Node, nome: string) {
+  const palco = no.getStage();
+  if (palco) palco.container().style.cursor = nome;
+}
+
+/** Cursor de redimensionar que acompanha o giro da peça. */
+function cursorDaAlca(sx: number, sy: number, rotacao: number): string {
+  const angulo = ((Math.atan2(sy, sx) * 180) / Math.PI + rotacao + 360) % 180;
+  if (angulo < 22.5 || angulo >= 157.5) return 'ew-resize';
+  if (angulo < 67.5) return 'nwse-resize';
+  if (angulo < 112.5) return 'ns-resize';
+  return 'nesw-resize';
+}
+
 /**
- * Alças pra mudar o tamanho puxando, como no AutoCAD: a da direita muda a
- * largura e a de baixo, a profundidade. O centro fica parado.
+ * Alças de edição, como no AutoCAD: oito quadradinhos (lados e cantos) pra
+ * mudar o tamanho com o lado oposto parado, e uma bolinha em cima pra girar,
+ * encaixando de 15 em 15 graus. Com Alt, o tamanho muda pelos dois lados; com
+ * Shift no canto, mantém a proporção; com Shift no giro, gira grau a grau.
+ * Fica dentro do grupo da peça, que já está girado.
  */
 function AlcasDeTamanho({
   largura,
   profundidade,
   escala,
+  rotacao,
+  redimensiona = true,
+  gira = false,
   aoMexer,
   aoSoltar,
+  aoGirar,
+  aoSoltarGiro,
 }: {
   largura: number;
   profundidade: number;
   escala: number;
-  aoMexer: (largura: number, profundidade: number) => void;
-  aoSoltar: (largura: number, profundidade: number) => void;
+  rotacao: number;
+  redimensiona?: boolean;
+  gira?: boolean;
+  aoMexer: (m: MudancaDeTamanho) => void;
+  aoSoltar: (m: MudancaDeTamanho) => void;
+  aoGirar?: (graus: number) => void;
+  aoSoltarGiro?: (graus: number) => void;
 }) {
-  const metros = (pixels: number) => Math.max(0.1, Math.round(((2 * Math.abs(pixels)) / escala) * 20) / 20);
-  const alca = (eixo: 'x' | 'y') => {
-    const naLargura = eixo === 'x';
-    const ler = (no: Konva.Node): [number, number] =>
-      naLargura ? [metros(no.x()), profundidade / escala] : [largura / escala, metros(no.y())];
+  const [medida, setMedida] = useState<string | null>(null);
+  const passo = (pixels: number) => Math.max(0.2, Math.round(pixels / escala / 0.05) * 0.05);
+
+  const calcular = (sx: number, sy: number, no: Konva.Node, evento: MouseEvent): MudancaDeTamanho => {
+    const pelosDois = evento.altKey;
+    let l = largura;
+    let p = profundidade;
+    if (sx !== 0) l = pelosDois ? 2 * Math.abs(no.x()) : sx * no.x() + largura / 2;
+    if (sy !== 0) p = pelosDois ? 2 * Math.abs(no.y()) : sy * no.y() + profundidade / 2;
+    if (evento.shiftKey && sx !== 0 && sy !== 0) {
+      const fator = Math.max(l / largura, p / profundidade);
+      l = largura * fator;
+      p = profundidade * fator;
+    }
+    const lm = sx !== 0 ? passo(l) : largura / escala;
+    const pm = sy !== 0 ? passo(p) : profundidade / escala;
+    const deslocamento = pelosDois
+      ? { x: 0, y: 0 }
+      : { x: (sx * (lm - largura / escala)) / 2, y: (sy * (pm - profundidade / escala)) / 2 };
+    return { largura: lm, profundidade: pm, deslocamento };
+  };
+
+  const alca = (sx: number, sy: number) => {
+    const lugar = { x: (sx * largura) / 2, y: (sy * profundidade) / 2 };
     return (
       <Rect
-        key={eixo}
-        x={naLargura ? largura / 2 : 0}
-        y={naLargura ? 0 : profundidade / 2}
-        offsetX={6}
-        offsetY={6}
-        width={12}
-        height={12}
-        cornerRadius={3}
+        key={`${sx}/${sy}`}
+        {...lugar}
+        offsetX={ALCA / 2}
+        offsetY={ALCA / 2}
+        width={ALCA}
+        height={ALCA}
+        cornerRadius={2}
         fill="#ffffff"
         stroke={CORES.selecao}
         strokeWidth={2}
+        hitStrokeWidth={8}
         draggable
-        onMouseEnter={(e) => {
-          const palco = e.target.getStage();
-          if (palco) palco.container().style.cursor = naLargura ? 'ew-resize' : 'ns-resize';
-        }}
-        onMouseLeave={(e) => {
-          const palco = e.target.getStage();
-          if (palco) palco.container().style.cursor = 'default';
-        }}
+        onMouseEnter={(e) => mudarCursor(e.target, cursorDaAlca(sx, sy, rotacao))}
+        onMouseLeave={(e) => mudarCursor(e.target, 'default')}
         // O arrasto da alça não pode subir pra peça: senão a peça "anda" junto pro lugar da alça.
         onDragStart={(e) => {
           e.cancelBubble = true;
         }}
         onDragMove={(e) => {
           e.cancelBubble = true;
-          // Só anda no próprio eixo.
-          if (naLargura) e.target.y(0);
-          else e.target.x(0);
-          aoMexer(...ler(e.target));
+          // A alça do lado só anda no próprio eixo.
+          if (sx === 0) e.target.x(0);
+          if (sy === 0) e.target.y(0);
+          const m = calcular(sx, sy, e.target, e.evt as MouseEvent);
+          setMedida(`${m.largura.toFixed(2).replace('.', ',')} × ${m.profundidade.toFixed(2).replace('.', ',')} m`);
+          aoMexer(m);
         }}
         onDragEnd={(e) => {
           e.cancelBubble = true;
-          aoSoltar(...ler(e.target));
+          const m = calcular(sx, sy, e.target, e.evt as MouseEvent);
+          e.target.position(lugar);
+          setMedida(null);
+          aoSoltar(m);
         }}
       />
     );
   };
+
+  const giro = { x: 0, y: -profundidade / 2 - DISTANCIA_DO_GIRO };
+  const girar = (no: Konva.Node, evento: MouseEvent) => {
+    const centro = no.getParent()?.getAbsolutePosition();
+    const angulo = centro && anguloDoPonteiro(no, centro);
+    return angulo === null || angulo === undefined ? null : encaixarGiro(angulo, evento.shiftKey);
+  };
+
+  const direcoes = redimensiona
+    ? ([[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const)
+    : [];
   return (
     <>
-      {alca('x')}
-      {alca('y')}
+      {gira && (
+        <>
+          <Line points={[0, -profundidade / 2, giro.x, giro.y]} stroke={CORES.selecao} strokeWidth={1.5} dash={[3, 3]} listening={false} />
+          <Circle
+            {...giro}
+            radius={7}
+            fill={CORES.selecao}
+            stroke="#ffffff"
+            strokeWidth={2}
+            hitStrokeWidth={10}
+            draggable
+            onMouseEnter={(e) => mudarCursor(e.target, 'grab')}
+            onMouseLeave={(e) => mudarCursor(e.target, 'default')}
+            onDragStart={(e) => {
+              e.cancelBubble = true;
+              mudarCursor(e.target, 'grabbing');
+            }}
+            onDragMove={(e) => {
+              e.cancelBubble = true;
+              const graus = girar(e.target, e.evt as MouseEvent);
+              e.target.position(giro);
+              if (graus === null) return;
+              setMedida(textoDeGraus(graus));
+              aoGirar?.(graus);
+            }}
+            onDragEnd={(e) => {
+              e.cancelBubble = true;
+              const graus = girar(e.target, e.evt as MouseEvent);
+              e.target.position(giro);
+              setMedida(null);
+              if (graus !== null) aoSoltarGiro?.(graus);
+            }}
+          />
+        </>
+      )}
+      {direcoes.map(([sx, sy]) => alca(sx, sy))}
+      {medida && (
+        <Group rotation={-rotacao} listening={false}>
+          <Rect x={-46} y={-profundidade / 2 - DISTANCIA_DO_GIRO - 34} width={92} height={20} cornerRadius={4} fill={CORES.selecao} opacity={0.92} />
+          <Text
+            x={-46}
+            y={-profundidade / 2 - DISTANCIA_DO_GIRO - 30}
+            width={92}
+            align="center"
+            text={medida}
+            fontSize={11.5}
+            fontStyle="bold"
+            fontFamily={FONTE}
+            fill="#ffffff"
+          />
+        </Group>
+      )}
+    </>
+  );
+}
+
+/**
+ * Moldura em volta de vários itens escolhidos, com a bolinha pra girar todos
+ * juntos em volta do centro comum.
+ */
+function GiroDoGrupo({
+  caixa,
+  centro,
+  aoGirar,
+  aoSoltar,
+}: {
+  caixa: { x0: number; y0: number; x1: number; y1: number };
+  /** Centro do giro, na tela. */
+  centro: Ponto;
+  aoGirar: (graus: number) => void;
+  aoSoltar: (graus: number) => void;
+}) {
+  const inicio = useRef<number | null>(null);
+  const [graus, setGraus] = useState<number | null>(null);
+  // Se a moldura encosta no alto da tela, a bolinha vai pra baixo dela.
+  const emCima = caixa.y0 - DISTANCIA_DO_GIRO > 14;
+  const borda = emCima ? caixa.y0 : caixa.y1;
+  const giro = { x: centro.x, y: emCima ? caixa.y0 - DISTANCIA_DO_GIRO : caixa.y1 + DISTANCIA_DO_GIRO };
+  const medir = (no: Konva.Node, evento: MouseEvent) => {
+    const angulo = anguloDoPonteiro(no, centro);
+    if (angulo === null || inicio.current === null) return null;
+    return encaixarGiro(angulo - inicio.current, evento.shiftKey);
+  };
+  return (
+    <>
+      <Rect
+        x={caixa.x0}
+        y={caixa.y0}
+        width={caixa.x1 - caixa.x0}
+        height={caixa.y1 - caixa.y0}
+        stroke={CORES.selecao}
+        strokeWidth={1.2}
+        dash={[6, 4]}
+        listening={false}
+      />
+      <Line points={[centro.x, borda, giro.x, giro.y]} stroke={CORES.selecao} strokeWidth={1.5} dash={[3, 3]} listening={false} />
+      <Circle
+        {...giro}
+        radius={7}
+        fill={CORES.selecao}
+        stroke="#ffffff"
+        strokeWidth={2}
+        hitStrokeWidth={10}
+        draggable
+        onMouseEnter={(e) => mudarCursor(e.target, 'grab')}
+        onMouseLeave={(e) => mudarCursor(e.target, 'default')}
+        onDragStart={(e) => {
+          e.cancelBubble = true;
+          // O ângulo de partida é o da própria bolinha (em cima = 0°, embaixo = 180°).
+          inicio.current = emCima ? 0 : 180;
+        }}
+        onDragMove={(e) => {
+          e.cancelBubble = true;
+          const g = medir(e.target, e.evt as MouseEvent);
+          e.target.position(giro);
+          if (g === null) return;
+          setGraus(g);
+          aoGirar(g);
+        }}
+        onDragEnd={(e) => {
+          e.cancelBubble = true;
+          const g = medir(e.target, e.evt as MouseEvent);
+          e.target.position(giro);
+          inicio.current = null;
+          setGraus(null);
+          if (g !== null) aoSoltar(g);
+        }}
+      />
+      <Circle {...centro} radius={3} fill={CORES.selecao} listening={false} />
+      {graus !== null && (
+        <Group listening={false}>
+          <Rect x={giro.x - 26} y={giro.y - 34} width={52} height={20} cornerRadius={4} fill={CORES.selecao} opacity={0.92} />
+          <Text x={giro.x - 26} y={giro.y - 30} width={52} align="center" text={textoDeGraus(graus)} fontSize={11.5} fontStyle="bold" fontFamily={FONTE} fill="#ffffff" />
+        </Group>
+      )}
     </>
   );
 }

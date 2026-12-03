@@ -2,11 +2,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
-import { arredondar, colarItens, dividirParede, mudarCantos, redimensionarItem, tirarCanto } from '../compartilhado/edicao.ts';
+import { arredondar, colarItens, definirGiro, dividirParede, girarJuntos, mudarCantos, redimensionarItem, tirarCanto } from '../compartilhado/edicao.ts';
 import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
 import { planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar, numerar } from '../compartilhado/montador.ts';
-import type { Etapa, Explicacao, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
+import type { Etapa, Explicacao, Fixo, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
 import { buscarModelos, conversar, planejar, type MensagemDaConversa } from './api.ts';
 import { Cadastro } from './componentes/Cadastro.tsx';
 import { Conversa } from './componentes/Conversa.tsx';
@@ -133,10 +133,23 @@ export function App() {
   };
 
   const acoes: AcoesDoLayout = {
-    girar() {
-      const girar = <T extends { rotacao: number }>(p: T): T => ({ ...p, rotacao: (p.rotacao + 15) % 360 });
-      if (selecao.tipo === 'itens') mudarEscolhidos((i) => (i.travado ? i : girar(i)), 'girar');
-      if (selecao.tipo === 'fixo') editor.mudarEvento({ ...evento, fixos: evento.fixos.map((f) => (f.id === selecao.id ? girar(f) : f)) }, 'girar');
+    girar(graus = 15) {
+      // Vários itens giram juntos, em volta do centro comum. Mesa redonda não muda de ângulo.
+      if (selecao.tipo === 'itens') mudarItens(girarJuntos(evento, itens, ids, graus), 'girar');
+      if (selecao.tipo === 'fixo') {
+        const girar = (f: Fixo): Fixo => (f.redondo ? f : { ...f, rotacao: (((f.rotacao + graus) % 360) + 360) % 360 });
+        editor.mudarEvento({ ...evento, fixos: evento.fixos.map((f) => (f.id === selecao.id ? girar(f) : f)) }, 'girar');
+      }
+    },
+    mudarTamanho(largura, profundidade) {
+      const item = escolhidos[0];
+      if (!item) return;
+      const novos = redimensionarItem(evento, itens, item.id, largura, profundidade);
+      if (novos) mudarItens(novos);
+    },
+    mudarGiro(graus) {
+      if (selecao.tipo === 'itens') mudarItens(definirGiro(itens, ids, graus));
+      else if (selecao.tipo === 'fixo') editor.mudarEvento({ ...evento, fixos: evento.fixos.map((f) => (f.id === selecao.id ? { ...f, rotacao: (((graus % 360) + 360) % 360) } : f)) });
     },
     travar() {
       const travar = !escolhidos.every((i) => i.travado);
@@ -160,13 +173,13 @@ export function App() {
         if (!movel || movel.lugares === 0) return i;
         // Uma mesa que estava sem cadeiras precisa de um lado pra recebê-las.
         const lado: Lado = i.lado === 'nenhum' ? 'volta' : i.lado;
-        return { ...i, lado, cadeiras: Math.max(0, Math.min(maximoDeCadeiras({ lado }, movel), i.cadeiras + quantas)) };
+        return { ...i, lado, cadeiras: Math.max(0, Math.min(maximoDeCadeiras({ ...i, lado }, movel), i.cadeiras + quantas)) };
       }, 'cadeiras');
     },
     mudarLado(lado) {
       mudarEscolhidos((i) => {
         const movel = evento.moveis.find((m) => m.id === i.movelId);
-        return movel && movel.lugares > 0 ? { ...i, lado, cadeiras: Math.min(i.cadeiras, maximoDeCadeiras({ lado }, movel)) } : i;
+        return movel && movel.lugares > 0 ? { ...i, lado, cadeiras: Math.min(i.cadeiras, maximoDeCadeiras({ ...i, lado }, movel)) } : i;
       });
     },
     alinhar(eixo) {
@@ -217,7 +230,7 @@ export function App() {
       const temAlgo = selecao.tipo !== 'itens' || escolhidos.length > 0;
       if (e.altKey || editandoSala || !temAlgo) return;
       const passo = e.shiftKey ? 0.5 : 0.05;
-      if (tecla === 'r') acoes.girar();
+      if (tecla === 'r') acoes.girar(e.shiftKey ? -15 : 15);
       else if (tecla === 'delete') acoes.remover();
       else if (tecla === 'arrowleft') atalho(() => mexer(-passo, 0));
       else if (tecla === 'arrowright') atalho(() => mexer(passo, 0));
@@ -519,10 +532,11 @@ export function App() {
                   aoMudarEvento={editor.mudarEvento}
                   aoDividirParede={(i) => editor.mudarEvento(dividirParede(evento, i))}
                   aoTirarCanto={(i) => editor.mudarEvento(tirarCanto(evento, i))}
-                  aoRedimensionar={(itemId, largura, profundidade) => {
-                    const r = redimensionarItem(evento, itens, itemId, largura, profundidade);
-                    if (r) editor.mudar({ evento: r.evento, itens: r.itens });
+                  aoRedimensionar={(itemId, largura, profundidade, centro) => {
+                    const novos = redimensionarItem(evento, itens, itemId, largura, profundidade, centro);
+                    if (novos) mudarItens(novos);
                   }}
+                  aoGirar={(girados, graus, centro) => mudarItens(girarJuntos(evento, itens, girados, graus, centro))}
                 >
                   {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} comPrevia={geracao.previa !== null} aoCancelar={() => cancelar.current?.abort()} />}
                 </Planta>

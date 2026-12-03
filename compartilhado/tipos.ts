@@ -216,6 +216,9 @@ export const itemSchema = z.object({
   cadeiras: z.number().int().min(0).max(40),
   lado: z.enum(LADOS),
   travado: z.boolean(),
+  /** Tamanho sob medida desta peça, quando foi puxada na planta. Sem isso, vale o do móvel. */
+  largura: z.number().finite().positive().max(300).optional(),
+  profundidade: z.number().finite().positive().max(300).optional(),
 });
 
 export const ARRANJOS = ['mesas', 'fileiras', 'escolar', 'espinha', 'u', 'mesa_unica', 'circulo'] as const;
