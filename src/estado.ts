@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
-import { explicacaoSchema, eventoSchema, itemSchema, type Evento, type Layout } from '../compartilhado/tipos.ts';
+import { explicacaoSchema, eventoSchema, itemSchema, layoutSchema, type Evento, type Layout } from '../compartilhado/tipos.ts';
 
 const CHAVE = 'eventos-hotel';
 const CHAVE_ANTIGA = 'salao-ia';
@@ -157,3 +157,15 @@ export function eventoNovo(base: Evento = eventoExemplo()): Conteudo {
 }
 
 export const doLayout = ({ evento, itens, explicacao }: Layout): Conteudo => ({ evento, itens, explicacao });
+
+const MAX_ARQUIVO = 5_000_000;
+
+/** Abre um evento salvo com Salvar arquivo. Dá erro se o arquivo não for deste sistema. */
+export async function lerArquivo(arquivo: File): Promise<Conteudo> {
+  if (arquivo.size > MAX_ARQUIVO) throw new Error('Este arquivo é grande demais.');
+  try {
+    return doLayout(layoutSchema.parse(JSON.parse(await arquivo.text())));
+  } catch {
+    throw new Error('Não deu pra abrir este arquivo. Escolha um que foi salvo por este sistema.');
+  }
+}

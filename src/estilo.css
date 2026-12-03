@@ -253,11 +253,15 @@ input[type='checkbox'] {
 
 .app {
   display: grid;
-  grid-template: 'topo topo topo' auto 'aviso aviso aviso' auto 'cadastro centro resumo' minmax(0, 1fr) / 324px minmax(0, 1fr) 320px;
+  grid-template: 'topo topo topo' auto 'etapas etapas etapas' auto 'aviso aviso aviso' auto 'cadastro centro resumo' minmax(0, 1fr) / 324px minmax(0, 1fr) 320px;
   height: 100dvh;
 }
 
 .app[data-visao='montagem'] {
+  grid-template: 'topo' auto 'etapas' auto 'aviso' auto 'centro' minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.app[data-tela='inicio'] {
   grid-template: 'topo' auto 'aviso' auto 'centro' minmax(0, 1fr) / minmax(0, 1fr);
 }
 
@@ -284,9 +288,340 @@ input[type='checkbox'] {
   min-width: 0;
 }
 
-.identidade > b {
+.ir-inicio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 2px 6px 2px 2px;
+  border-color: transparent;
+  background: none;
+  color: inherit;
+}
+
+button.ir-inicio:hover:not(:disabled) {
+  border-color: var(--linha);
+  background: var(--leve);
+}
+
+.ir-inicio > b {
   font-size: 16px;
   white-space: nowrap;
+}
+
+/* Perfil (sem login: a pessoa escolhe quem ela é) */
+
+.perfil {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--linha);
+  color: var(--suave);
+}
+
+.perfil select {
+  max-width: 210px;
+  min-height: 34px;
+  font-weight: 600;
+}
+
+/* Etapas do evento */
+
+.barra-etapas {
+  grid-area: etapas;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px;
+  background: var(--leve);
+  border-bottom: 1px solid var(--linha);
+  overflow-x: auto;
+}
+
+.etapas ol {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.etapas li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Setinha entre as etapas. */
+.etapas li + li::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 1px;
+  margin-right: 4px;
+  background: var(--borda);
+}
+
+.etapas button {
+  gap: 8px;
+  min-height: 0;
+  padding: 4px 10px 4px 5px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: none;
+  text-align: left;
+}
+
+.etapas button[aria-current='step'] {
+  border-color: var(--destaque);
+  background: var(--painel);
+  box-shadow: 0 1px 3px rgb(27 42 51 / 12%);
+}
+
+.etapa-marca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--borda);
+  border-radius: 50%;
+  background: var(--painel);
+  color: var(--suave);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.etapas [data-situacao='feita'] .etapa-marca {
+  border-color: var(--certo);
+  background: var(--certo);
+  color: #fff;
+}
+
+.etapas [data-situacao='atencao'] .etapa-marca {
+  border-color: var(--ouro);
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+}
+
+.etapa-texto {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.etapa-texto b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.etapa-texto small {
+  max-width: 190px;
+  overflow: hidden;
+  color: var(--suave);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.etapas[data-grande='true'] ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.etapas[data-grande='true'] li {
+  align-items: stretch;
+}
+
+.etapas[data-grande='true'] li::before {
+  display: none;
+}
+
+.etapas[data-grande='true'] button {
+  width: 100%;
+  align-items: start;
+  justify-content: start;
+  padding: 10px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--painel);
+}
+
+.etapas[data-grande='true'] .etapa-texto small {
+  display: -webkit-box;
+  max-width: none;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.selo-perfil {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--destaque-leve);
+  color: var(--destaque);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Tela inicial */
+
+.inicio {
+  grid-area: centro;
+  overflow-y: auto;
+}
+
+.inicio-conteudo {
+  display: grid;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 40px;
+}
+
+.inicio h2 {
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+
+.inicio-abertura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.inicio-abertura small,
+.inicio-destaque-texto > small {
+  color: var(--ouro);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.inicio-abertura h1 {
+  margin: 4px 0 6px;
+  font-size: 26px;
+}
+
+.inicio-abertura p {
+  color: var(--suave);
+}
+
+.inicio-abertura .botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inicio-destaque {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 22px;
+  padding: 20px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--painel);
+  box-shadow: 0 1px 4px rgb(27 42 51 / 6%);
+}
+
+.inicio-miniatura {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border-color: var(--linha);
+  background: var(--leve);
+}
+
+.inicio-miniatura .miniatura {
+  height: 190px;
+  margin: 0;
+}
+
+.inicio-destaque-texto {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.inicio-destaque-texto h2 {
+  margin: -6px 0 0;
+  font-size: 22px;
+}
+
+.inicio-destaque-texto p {
+  margin-top: -8px;
+  color: var(--suave);
+}
+
+.inicio-destaque-texto > .principal {
+  justify-self: start;
+  padding-inline: 18px;
+}
+
+.modulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.modulo {
+  display: grid;
+  justify-content: start;
+  align-content: start;
+  justify-items: start;
+  gap: 4px;
+  padding: 16px;
+  border-color: var(--linha);
+  border-radius: 12px;
+  background: var(--painel);
+  text-align: left;
+}
+
+.modulo .icone {
+  margin-bottom: 6px;
+  color: var(--destaque);
+}
+
+.modulo small {
+  color: var(--suave);
+}
+
+.pontos-das-etapas {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.pontos-das-etapas i {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--borda);
+  border-radius: 50%;
+}
+
+.pontos-das-etapas i[data-situacao='feita'] {
+  border-color: var(--certo);
+  background: var(--certo);
+}
+
+.pontos-das-etapas i[data-situacao='atencao'] {
+  border-color: var(--ouro);
+  background: var(--aviso-fundo);
+}
+
+.pontos-das-etapas em {
+  margin-left: 4px;
+  color: var(--suave);
+  font-size: 12px;
+  font-style: normal;
 }
 
 .marca {
@@ -368,7 +703,13 @@ input[type='checkbox'] {
   font-weight: 600;
 }
 
-.cadastro fieldset {
+.cadastro fieldset.painel {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+.cadastro > fieldset {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -1839,13 +2180,25 @@ button.so-icone.microfone[aria-pressed='true'] {
 
 @media (max-width: 1180px) {
   .app {
-    grid-template: 'topo topo' auto 'aviso aviso' auto 'centro centro' minmax(520px, 72dvh) 'cadastro resumo' auto / 1fr 1fr;
+    grid-template: 'topo topo' auto 'etapas etapas' auto 'aviso aviso' auto 'centro centro' minmax(520px, 72dvh) 'cadastro resumo' auto / 1fr 1fr;
     height: auto;
     min-height: 100dvh;
   }
 
   .app[data-visao='montagem'] {
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .app[data-tela='inicio'] {
+    grid-template: 'topo' auto 'aviso' auto 'centro' auto / minmax(0, 1fr);
+  }
+
+  .inicio-destaque {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inicio-miniatura .miniatura {
+    height: 150px;
   }
 
   .cadastro,
@@ -1861,14 +2214,47 @@ button.so-icone.microfone[aria-pressed='true'] {
     grid-area: 2 / 1 / auto / -1;
     justify-content: center;
   }
+
+  .topo-vazio {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
   .app {
-    grid-template: 'topo' auto 'aviso' auto 'centro' 78dvh 'resumo' auto 'cadastro' auto / minmax(0, 1fr);
+    grid-template: 'topo' auto 'etapas' auto 'aviso' auto 'centro' 78dvh 'resumo' auto 'cadastro' auto / minmax(0, 1fr);
   }
 
-  .identidade > b,
+  .app[data-tela='inicio'] {
+    grid-template: 'topo' auto 'aviso' auto 'centro' auto / minmax(0, 1fr);
+  }
+
+  .etapas[data-grande='true'] ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .etapa-texto small {
+    display: none;
+  }
+
+  /* No celular, o perfil fica numa linha só dele, em cima dos botões. */
+  .topo-acoes {
+    flex-wrap: wrap;
+  }
+
+  .topo-acoes .perfil {
+    order: -1;
+    flex: 1 1 100%;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .perfil select {
+    flex: 1;
+    max-width: none;
+  }
+
+  .ir-inicio > b,
   .ferramentas > .dica,
   .dica-flutuante {
     display: none;
@@ -1936,6 +2322,7 @@ button.so-icone.microfone[aria-pressed='true'] {
   }
 
   .topo,
+  .barra-etapas,
   .montagem-acoes,
   .sem-espaco,
   .folha progress {

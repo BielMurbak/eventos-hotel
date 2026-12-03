@@ -2,23 +2,29 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
+import { etapasDoEvento, proximaEtapa, type IdDaEtapa } from '../compartilhado/etapas.ts';
 import { arredondar, colarItens, definirGiro, dividirParede, girarJuntos, mudarCantos, redimensionarItem, tirarCanto } from '../compartilhado/edicao.ts';
 import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
 import { planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar, numerar } from '../compartilhado/montador.ts';
 import type { Etapa, Explicacao, Fixo, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
 import { buscarModelos, conversar, planejar, type MensagemDaConversa } from './api.ts';
-import { Cadastro } from './componentes/Cadastro.tsx';
+import { Cadastro, type AbaDoCadastro } from './componentes/Cadastro.tsx';
 import { Conversa } from './componentes/Conversa.tsx';
+import { Etapas } from './componentes/Etapas.tsx';
 import { Ferramentas, type AcoesDoLayout } from './componentes/Ferramentas.tsx';
 import { Gerando } from './componentes/Gerando.tsx';
+import { Inicio, type Destino } from './componentes/Inicio.tsx';
 import { MeusEventos } from './componentes/MeusEventos.tsx';
 import { Montagem } from './componentes/Montagem.tsx';
 import { NADA, Planta, type Selecao } from './componentes/Planta.tsx';
 import { Resumo } from './componentes/Resumo.tsx';
-import { eventoNovo, useEditor, type Conteudo } from './estado.ts';
+import { Topo } from './componentes/Topo.tsx';
+import { useConversas } from './conversas.ts';
+import { eventoNovo, useEditor, type Conteudo, type Documento } from './estado.ts';
 import { baixar, nomeDeArquivo } from './exportar.ts';
-import { Icone, Marca, type NomeDoIcone } from './icones.tsx';
+import { Icone, type NomeDoIcone } from './icones.tsx';
+import { usePerfil, type Perfil } from './perfil.ts';
 
 // O 3D é pesado, então só carrega quando alguém abre.
 const Vista3D = lazy(() => import('./componentes/Vista3D.tsx'));
@@ -41,15 +47,9 @@ const TITULOS: Record<Modo['tipo'], string> = {
   conversa: 'Montando o que você pediu',
 };
 
-const CHAVE_CONVERSAS = 'eventos-hotel:conversas';
-type Conversas = Record<string, MensagemDaConversa[]>;
-function lerConversas(): Conversas {
-  try {
-    const lido = JSON.parse(localStorage.getItem(CHAVE_CONVERSAS) ?? '{}') as unknown;
-    return lido && typeof lido === 'object' && !Array.isArray(lido) ? (lido as Conversas) : {};
-  } catch {
-    return {};
-  }
+/** Onde um evento recém-aberto começa: na primeira etapa que falta. */
+function etapaQueFalta(d: Documento): IdDaEtapa {
+  return proximaEtapa(etapasDoEvento(d.evento, d.itens, d.itens.length > 0 ? conferir(d.evento, d.itens) : null, conferirCadastro(d.evento))).id;
 }
 const MAX_PROPOSTAS = 5;
 /** As contas finais levam milésimos. Sem esta pausa, não daria pra ver o layout aparecer e ser conferido. */
@@ -58,6 +58,14 @@ const pausa = () => new Promise((r) => setTimeout(r, 1100));
 export function App() {
   const editor = useEditor();
   const { evento, itens, explicacao, id } = editor.atual;
+  const perfil = usePerfil();
+  const pode = perfil.permissoes;
+  /** Equipe de montagem: só vê e exporta. */
+  const soVer = !pode.editarLayout;
+  // O sistema abre na tela inicial, não direto no editor.
+  const [tela, setTela] = useState<'inicio' | 'editor'>('inicio');
+  const [etapa, setEtapa] = useState<IdDaEtapa>('cadastro');
+  const [aba, setAba] = useState<AbaDoCadastro>('Evento');
   const [visao, setVisao] = useState<Visao>('planta');
   const [selecao, setSelecao] = useState<Selecao>(NADA);
   const [editandoSala, setEditandoSala] = useState(false);
@@ -66,7 +74,7 @@ export function App() {
   const [geracao, setGeracao] = useState<{ modo: Modo; etapa: Etapa; previa: Item[] | null } | null>(null);
   const [falha, setFalha] = useState('');
   const [ajustes, setAjustes] = useState<string[]>([]);
-  const [conversas, setConversas] = useState<Conversas>(lerConversas);
+  const conversas = useConversas();
   const [propostas, setPropostas] = useState<{ base: unknown; lista: Proposta[]; atual: number }>({ base: null, lista: [], atual: 0 });
   const cancelar = useRef<AbortController | null>(null);
   // Ctrl+C / Ctrl+V: o que foi copiado e quantas vezes já colou (cada colagem desloca mais um pouco).
@@ -109,6 +117,7 @@ export function App() {
     return [ids('erro'), ids('aviso')];
   }, [conferencia]);
   const erros = conferencia?.problemas.filter((p) => p.nivel === 'erro').length ?? 0;
+  const etapas = useMemo(() => etapasDoEvento(evento, itens, conferencia, problemasDoCadastro), [evento, itens, conferencia, problemasDoCadastro]);
 
   const gerando = geracao !== null;
   const ids = selecao.tipo === 'itens' ? selecao.ids : [];
@@ -199,9 +208,14 @@ export function App() {
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null;
-      if (gerando || mostrandoEventos || visao !== 'planta') return;
+      if (tela !== 'editor' || gerando || mostrandoEventos || visao !== 'planta') return;
       if (alvo && /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName)) return;
       const tecla = e.key.toLowerCase();
+      // Quem só vê pode escolher e soltar, mas nenhum atalho muda o layout.
+      if (soVer) {
+        if (tecla === 'escape') setSelecao(NADA);
+        return;
+      }
       const atalho = (fazer: () => void) => {
         e.preventDefault();
         fazer();
@@ -247,6 +261,7 @@ export function App() {
     const anteriores = modo.tipo === 'outra' ? guardarProposta() : [];
     setGeracao({ modo, etapa: 'preparando', previa: null });
     setVisao('planta');
+    setEtapa('montagem');
     setEditandoSala(false);
     setSelecao(NADA);
     setFalha('');
@@ -331,6 +346,7 @@ export function App() {
     setAjustes(r.ajustes);
     setSelecao(NADA);
     setVisao((v) => (v === 'montagem' ? 'planta' : v));
+    setEtapa('montagem');
     setFalha(r.conferencia.ok ? '' : 'Montei o que coube. Veja ao lado o que falta: menos mesas, mesas menores ou mais espaço resolvem.');
   }
 
@@ -373,30 +389,66 @@ export function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  /** Guarda a conversa de um evento, neste navegador. */
-  function mudarConversa(documento: string, mensagens: MensagemDaConversa[]) {
-    setConversas((atual) => {
-      const nova = { ...atual, [documento]: mensagens.slice(-60) };
-      if (mensagens.length === 0) delete nova[documento];
-      try {
-        localStorage.setItem(CHAVE_CONVERSAS, JSON.stringify(nova));
-      } catch {
-        // Sem espaço: a conversa continua na tela, só não fica salva.
-      }
-      return nova;
-    });
+  /** Leva pra uma etapa do evento: escolhe a aba do cadastro e a forma de ver. */
+  function irPara(destino: Destino) {
+    setEditandoSala(false);
+    if (destino === 'conferencia') {
+      setVisao('montagem');
+      setSelecao(NADA);
+    } else setVisao((v) => (v === 'montagem' || destino === 'salao' ? 'planta' : v));
+    if (destino === 'cadastro') setAba('Evento');
+    if (destino === 'estoque') setAba('Móveis');
+    if (destino === 'salao') setAba('Salão');
+    setEtapa(destino === 'estoque' ? 'cadastro' : destino);
+  }
+
+  function trocarVisao(nova: Visao) {
+    setVisao(nova);
+    setEtapa((e) => (nova === 'montagem' ? 'conferencia' : e === 'conferencia' ? 'montagem' : e));
+  }
+
+  function trocarAba(nova: AbaDoCadastro) {
+    setAba(nova);
+    setEtapa(nova === 'Salão' ? 'salao' : 'cadastro');
+  }
+
+  /** Abre um evento no editor. Sem destino, vai pra etapa que falta (a equipe de montagem vai pra folha). */
+  function abrirEvento(escolhido: string, destino?: Destino) {
+    const documento = editor.documentos.find((d) => d.id === escolhido);
+    if (!documento) return;
+    if (escolhido !== id) trocarEvento(() => editor.abrir(escolhido));
+    else setMostrandoEventos(false);
+    irPara(soVer ? 'conferencia' : (destino ?? etapaQueFalta(documento)));
+    setTela('editor');
+  }
+
+  /** Cria um evento e abre no cadastro. Sem conteúdo, aproveita o salão, as regras e o estoque do evento aberto. */
+  function criarEvento(conteudo: Conteudo | null) {
+    if (!pode.criarEventos) return;
+    trocarEvento(() => editor.criar(conteudo ?? eventoNovo(evento)));
+    irPara('cadastro');
+    setTela('editor');
+  }
+
+  function trocarPerfil(novo: Perfil) {
+    perfil.setPerfil(novo);
+    setSelecao(NADA);
+    setEditandoSala(false);
+    // A equipe de montagem trabalha pela folha.
+    if (novo === 'montagem' && tela === 'editor') irPara('conferencia');
   }
 
   /** Manda a mensagem pro assistente. Ele responde, pergunta ou monta o layout. */
   async function falarComAssistente(texto: string) {
     const documento = id;
-    const historico = conversas[documento] ?? [];
+    const historico = conversas.de(documento);
     const comPergunta: MensagemDaConversa[] = [...historico, { papel: 'pessoa', texto }];
-    mudarConversa(documento, comPergunta);
+    conversas.mudar(documento, comPergunta);
     const controle = new AbortController();
     cancelar.current = controle;
     setGeracao({ modo: { tipo: 'conversa' }, etapa: 'preparando', previa: null });
     setVisao((v) => (v === 'montagem' ? 'planta' : v));
+    setEtapa('montagem');
     setEditandoSala(false);
     setSelecao(NADA);
     setFalha('');
@@ -430,47 +482,105 @@ export function App() {
       setGeracao(null);
       cancelar.current = null;
     }
-    if (resposta) mudarConversa(documento, [...comPergunta, resposta]);
+    if (resposta) conversas.mudar(documento, [...comPergunta, resposta]);
+  }
+
+  const listaDeEventos = mostrandoEventos && (
+    <MeusEventos
+      documentos={editor.documentos}
+      aberto={id}
+      modelos={modelos}
+      podeCriar={pode.criarEventos}
+      aoAbrir={(escolhido) => abrirEvento(escolhido, tela === 'editor' && escolhido === id ? etapa : undefined)}
+      aoCriar={criarEvento}
+      aoApagar={(escolhido) => {
+        if (escolhido === id) trocarEvento(() => editor.apagar(escolhido));
+        else editor.apagar(escolhido);
+      }}
+      aoFechar={() => setMostrandoEventos(false)}
+    />
+  );
+  const semEspaco = editor.semEspaco && (
+    <p className="faixa erro sem-espaco" role="alert">
+      <span>O navegador ficou sem espaço pra salvar. Use Salvar arquivo pra não perder o evento e apague os eventos antigos.</span>
+    </p>
+  );
+
+  if (tela === 'inicio') {
+    return (
+      <div className="app" data-tela="inicio">
+        <Topo perfil={perfil.perfil} aoTrocarPerfil={trocarPerfil} />
+        {semEspaco}
+        <Inicio
+          nomeDoPerfil={perfil.nome}
+          descricaoDoPerfil={perfil.descricao}
+          permissoes={pode}
+          documentos={editor.documentos}
+          aberto={id}
+          modelos={modelos}
+          aoAbrir={abrirEvento}
+          aoCriar={criarEvento}
+          aoVerTodos={() => setMostrandoEventos(true)}
+        />
+        {listaDeEventos}
+      </div>
+    );
   }
 
   return (
-    <div className="app" data-visao={visao}>
-      <header className="topo">
-        <div className="identidade">
-          <Marca />
-          <b>Eventos Hotel</b>
+    <div className="app" data-tela="editor" data-visao={visao}>
+      <Topo
+        perfil={perfil.perfil}
+        bloqueado={gerando}
+        aoTrocarPerfil={trocarPerfil}
+        aoInicio={() => {
+          setSelecao(NADA);
+          setEditandoSala(false);
+          setTela('inicio');
+        }}
+        evento={
           <button type="button" className="trocar-evento" disabled={gerando} onClick={() => setMostrandoEventos(true)}>
             <Icone nome="pasta" />
             <span>{evento.nome || 'Sem nome'}</span>
           </button>
-        </div>
-        <nav className="alternar" aria-label="Formas de ver o evento">
-          {VISOES.map((v) => (
-            <button key={v.id} type="button" aria-pressed={visao === v.id} disabled={gerando} onClick={() => setVisao(v.id)}>
-              <Icone nome={v.icone} /> {v.nome}
+        }
+        centro={
+          <nav className="alternar" aria-label="Formas de ver o evento">
+            {VISOES.map((v) => (
+              <button key={v.id} type="button" aria-pressed={visao === v.id} disabled={gerando} onClick={() => trocarVisao(v.id)}>
+                <Icone nome={v.icone} /> {v.nome}
+              </button>
+            ))}
+          </nav>
+        }
+        acoes={
+          <>
+            {!soVer && (
+              <>
+                <button type="button" className="so-icone" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled={gerando || !editor.podeDesfazer} onClick={editor.desfazer}>
+                  <Icone nome="desfazer" />
+                </button>
+                <button type="button" className="so-icone" aria-label="Refazer (Ctrl+Y)" title="Refazer (Ctrl+Y)" disabled={gerando || !editor.podeRefazer} onClick={editor.refazer}>
+                  <Icone nome="refazer" />
+                </button>
+              </>
+            )}
+            <button type="button" className="so-icone" aria-label="Salvar arquivo" title="Salvar arquivo" disabled={gerando} onClick={salvarArquivo}>
+              <Icone nome="baixar" />
             </button>
-          ))}
-        </nav>
-        <div className="topo-acoes">
-          <button type="button" className="so-icone" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" disabled={gerando || !editor.podeDesfazer} onClick={editor.desfazer}>
-            <Icone nome="desfazer" />
-          </button>
-          <button type="button" className="so-icone" aria-label="Refazer (Ctrl+Y)" title="Refazer (Ctrl+Y)" disabled={gerando || !editor.podeRefazer} onClick={editor.refazer}>
-            <Icone nome="refazer" />
-          </button>
-          <button type="button" className="so-icone" aria-label="Salvar arquivo" title="Salvar arquivo" disabled={gerando} onClick={salvarArquivo}>
-            <Icone nome="baixar" />
-          </button>
-          <button type="button" className="principal" disabled={gerando || problemasDoCadastro.length > 0} onClick={() => void gerar({ tipo: 'novo' })}>
-            {itens.length === 0 ? 'Gerar layout' : travados.length > 0 ? `Gerar (mantém ${travados.length})` : 'Gerar de novo'}
-          </button>
-        </div>
-      </header>
-      {editor.semEspaco && (
-        <p className="faixa erro sem-espaco" role="alert">
-          <span>O navegador ficou sem espaço pra salvar. Use Salvar arquivo pra não perder o evento e apague os eventos antigos.</span>
-        </p>
-      )}
+            {!soVer && (
+              <button type="button" className="principal" disabled={gerando || problemasDoCadastro.length > 0} onClick={() => void gerar({ tipo: 'novo' })}>
+                {itens.length === 0 ? 'Gerar layout' : travados.length > 0 ? `Gerar (mantém ${travados.length})` : 'Gerar de novo'}
+              </button>
+            )}
+          </>
+        }
+      />
+      <div className="barra-etapas">
+        <Etapas etapas={etapas} atual={etapa} bloqueado={gerando} aoEscolher={irPara} />
+        {soVer && <span className="selo-perfil">Só ver e exportar</span>}
+      </div>
+      {semEspaco}
 
       {visao === 'montagem' ? (
         <main className="centro">
@@ -481,7 +591,11 @@ export function App() {
           <Cadastro
             key={id}
             evento={evento}
-            bloqueado={gerando}
+            aba={aba}
+            aoMudarAba={trocarAba}
+            bloqueado={gerando || !pode.editarEvento}
+            podeMudarEstoque={pode.editarEstoque}
+            podeApagarSaloes={pode.apagarSaloes}
             editandoSala={editandoSala}
             selecao={selecao}
             aoMudar={editor.mudarEvento}
@@ -495,17 +609,25 @@ export function App() {
             aoEditarSala={(editando) => {
               setEditandoSala(editando);
               setSelecao(NADA);
-              if (editando) setVisao('planta');
+              if (editando) {
+                setVisao('planta');
+                setEtapa('salao');
+              }
             }}
             aoSelecionar={setSelecao}
           />
           <main className="centro">
             {visao === '3d' ? (
               <Suspense fallback={<p className="aviso-3d">Abrindo o salão em 3D...</p>}>
-                <Vista3D evento={base} itens={itens} aoMudarPiso={(piso) => editor.mudarEvento({ ...evento, sala: { ...evento.sala, piso } })} />
+                <Vista3D evento={base} itens={itens} aoMudarPiso={pode.editarEvento ? (piso) => editor.mudarEvento({ ...evento, sala: { ...evento.sala, piso } }) : undefined} />
               </Suspense>
             ) : (
               <>
+                {soVer ? (
+                  <div className="ferramentas">
+                    <p className="dica">Perfil de equipe de montagem: dá pra ver, aproximar e exportar. Pra mudar algo, fale com quem organizou.</p>
+                  </div>
+                ) : (
                 <Ferramentas
                   evento={evento}
                   escolhidos={escolhidos}
@@ -516,6 +638,7 @@ export function App() {
                   aoAdicionar={adicionar}
                   aoTerminarSala={() => setEditandoSala(false)}
                 />
+                )}
                 <Planta
                   key={id}
                   evento={evento}
@@ -523,7 +646,7 @@ export function App() {
                   comErro={gerando ? undefined : comErro}
                   comAviso={gerando ? undefined : comAviso}
                   selecao={selecao}
-                  somenteVer={gerando}
+                  somenteVer={gerando || soVer}
                   editandoSala={editandoSala}
                   aoSelecionar={setSelecao}
                   aoMover={(movidos, dx, dy) =>
@@ -540,7 +663,7 @@ export function App() {
                 >
                   {geracao && <Gerando etapa={geracao.etapa} titulo={TITULOS[geracao.modo.tipo]} comPrevia={geracao.previa !== null} aoCancelar={() => cancelar.current?.abort()} />}
                 </Planta>
-                {!editandoSala && (
+                {!editandoSala && !soVer && (
                   <div className="rodape">
                     {itens.length > 0 && listaDePropostas.length > 0 && (
                       <div className="propostas" role="group" aria-label="Propostas">
@@ -556,7 +679,7 @@ export function App() {
                     )}
                     <Conversa
                       key={id}
-                      mensagens={conversas[id] ?? []}
+                      mensagens={conversas.de(id)}
                       ocupado={geracao?.modo.tipo === 'conversa'}
                       bloqueio={
                         gerando && geracao?.modo.tipo !== 'conversa'
@@ -566,7 +689,7 @@ export function App() {
                             : undefined
                       }
                       aoEnviar={(texto) => void falarComAssistente(texto)}
-                      aoLimpar={() => mudarConversa(id, [])}
+                      aoLimpar={() => conversas.mudar(id, [])}
                     />
                   </div>
                 )}
@@ -586,27 +709,13 @@ export function App() {
               setVisao('planta');
               setSelecao({ tipo: 'itens', ids: mostrar });
             }}
-            aoCorrigir={corrigir}
+            aoCorrigir={soVer ? undefined : corrigir}
             aoFecharFalha={() => setFalha('')}
           />
         </>
       )}
 
-      {mostrandoEventos && (
-        <MeusEventos
-          documentos={editor.documentos}
-          aberto={id}
-          modelos={modelos}
-          aoAbrir={(escolhido) => trocarEvento(() => editor.abrir(escolhido))}
-          // Um evento novo aproveita o salão, as regras e o estoque do evento aberto.
-          aoCriar={(conteudo: Conteudo | null) => trocarEvento(() => editor.criar(conteudo ?? eventoNovo(evento)))}
-          aoApagar={(escolhido) => {
-            if (escolhido === id) trocarEvento(() => editor.apagar(escolhido));
-            else editor.apagar(escolhido);
-          }}
-          aoFechar={() => setMostrandoEventos(false)}
-        />
-      )}
+      {listaDeEventos}
     </div>
   );
 }

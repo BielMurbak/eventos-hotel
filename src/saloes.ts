@@ -15,7 +15,7 @@ const salaoSchema = z.object({
   id: z.string().min(1),
   salvoEm: z.number(),
   sala: eventoSchema.shape.sala,
-  portas: z.array(portaSchema).max(20),
+  portas: z.array(portaSchema).max(40),
   fixos: z.array(fixoSchema).max(60),
 });
 export type SalaoSalvo = z.infer<typeof salaoSchema>;

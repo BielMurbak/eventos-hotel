@@ -33,6 +33,10 @@ const DESENHOS = {
   distribuir: 'M4 4v16M20 4v16M9 8h6v8H9z',
   microfone: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7',
   parar: 'M7 7h10v10H7z',
+  pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
+  casa: 'M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
+  caixa: 'M4 8 12 4l8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  salao: 'M3 20V8l9-5 9 5v12zM8 20v-6h8v6M3 20h18',
 } as const;
 
 export type NomeDoIcone = keyof typeof DESENHOS;

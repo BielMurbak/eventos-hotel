@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { area, contorno } from '../../compartilhado/geometria.ts';
 import { dataPorExtenso, desenhoDaSala } from '../../compartilhado/montagem.ts';
 import { NOMES_TIPO } from '../../compartilhado/padroes.ts';
-import { layoutSchema, type Evento, type Item, type Layout } from '../../compartilhado/tipos.ts';
+import type { Evento, Item, Layout } from '../../compartilhado/tipos.ts';
 import { CORES } from '../cores.ts';
-import { doLayout, type Conteudo, type Documento } from '../estado.ts';
+import { doLayout, lerArquivo, type Conteudo, type Documento } from '../estado.ts';
 import { Icone } from '../icones.tsx';
 
 /** Desenho pequeno do salão com os móveis. */
@@ -39,15 +39,15 @@ interface Props {
   documentos: Documento[];
   aberto: string;
   modelos: Layout[];
+  /** Pode criar, duplicar e apagar. Sem isto, só abre. */
+  podeCriar: boolean;
   aoAbrir: (id: string) => void;
   aoCriar: (conteudo: Conteudo | null) => void;
   aoApagar: (id: string) => void;
   aoFechar: () => void;
 }
 
-const MAX_ARQUIVO = 5_000_000;
-
-export function MeusEventos({ documentos, aberto, modelos, aoAbrir, aoCriar, aoApagar, aoFechar }: Props) {
+export function MeusEventos({ documentos, aberto, modelos, podeCriar, aoAbrir, aoCriar, aoApagar, aoFechar }: Props) {
   const janela = useRef<HTMLDialogElement>(null);
   const arquivo = useRef<HTMLInputElement>(null);
   const [apagando, setApagando] = useState('');
@@ -60,10 +60,9 @@ export function MeusEventos({ documentos, aberto, modelos, aoAbrir, aoCriar, aoA
   const importar = async (escolhido: File | undefined) => {
     if (!escolhido) return;
     try {
-      if (escolhido.size > MAX_ARQUIVO) throw new Error('grande');
-      aoCriar(doLayout(layoutSchema.parse(JSON.parse(await escolhido.text()))));
-    } catch {
-      setErro('Não deu pra abrir este arquivo. Escolha um que foi salvo por este sistema.');
+      aoCriar(await lerArquivo(escolhido));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu pra abrir este arquivo.');
     }
   };
 
@@ -86,9 +85,11 @@ export function MeusEventos({ documentos, aberto, modelos, aoAbrir, aoCriar, aoA
           </button>
         </header>
         <div className="botoes">
-          <button type="button" className="principal" onClick={() => aoCriar(null)}>
-            <Icone nome="mais" /> Novo evento
-          </button>
+          {podeCriar && (
+            <button type="button" className="principal" onClick={() => aoCriar(null)}>
+              <Icone nome="mais" /> Novo evento
+            </button>
+          )}
           <button type="button" onClick={() => arquivo.current?.click()}>
             <Icone nome="abrir" /> Abrir arquivo
           </button>
@@ -114,7 +115,7 @@ export function MeusEventos({ documentos, aberto, modelos, aoAbrir, aoCriar, aoA
                 <strong>{d.evento.nome || 'Sem nome'}</strong>
                 <small>{dataPorExtenso(d.evento.data) || NOMES_TIPO[d.evento.tipo]}</small>
               </button>
-              {apagando === d.id ? (
+              {!podeCriar ? null : apagando === d.id ? (
                 <div className="confirmar">
                   <span>Apagar de vez?</span>
                   <button type="button" className="perigo" onClick={() => aoApagar(d.id)}>
@@ -144,7 +145,7 @@ export function MeusEventos({ documentos, aberto, modelos, aoAbrir, aoCriar, aoA
           ))}
         </div>
 
-        {modelos.length > 0 && (
+        {podeCriar && modelos.length > 0 && (
           <>
             <h3>Começar por um modelo pronto</h3>
             <div className="cartoes">

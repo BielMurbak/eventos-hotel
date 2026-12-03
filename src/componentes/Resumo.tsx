@@ -12,7 +12,8 @@ interface Props {
   falha: string;
   ocupado: boolean;
   aoMostrar: (ids: string[]) => void;
-  aoCorrigir: () => void;
+  /** Sem isto, o botão de corrigir não aparece (perfil que só vê). */
+  aoCorrigir?: () => void;
   aoFecharFalha: () => void;
 }
 
@@ -83,7 +84,7 @@ export function Resumo(props: Props) {
                 {erros ? `${erros} pra corrigir` : avisos ? `${avisos} pra conferir` : 'Tudo certo'}
               </span>
             </div>
-            {erros > 0 && (
+            {erros > 0 && props.aoCorrigir && (
               <button type="button" className="principal largo" onClick={props.aoCorrigir}>
                 <Icone nome="corrigir" /> Corrigir pra mim
               </button>

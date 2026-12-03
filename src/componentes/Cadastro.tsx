@@ -93,14 +93,21 @@ function Espacamento({ evento, aoMudar }: Pick<Props, 'evento' | 'aoMudar'>) {
   );
 }
 
-const ABAS = ['Evento', 'Salão', 'Móveis'] as const;
+export const ABAS = ['Evento', 'Salão', 'Móveis'] as const;
+export type AbaDoCadastro = (typeof ABAS)[number];
 const novoId = (prefixo: string) => `${prefixo}-${crypto.randomUUID().slice(0, 8)}`;
 const trocar = <T,>(lista: T[], i: number, parte: Partial<T>) => lista.map((x, k) => (k === i ? { ...x, ...parte } : x));
 const tirar = <T,>(lista: T[], i: number) => lista.filter((_, k) => k !== i);
 
 interface Props {
   evento: Evento;
+  aba: AbaDoCadastro;
+  aoMudarAba: (aba: AbaDoCadastro) => void;
   bloqueado: boolean;
+  /** O estoque de móveis só muda com o perfil de gerente. */
+  podeMudarEstoque: boolean;
+  /** Apagar salões de Meus salões é coisa do gerente. */
+  podeApagarSaloes: boolean;
   editandoSala: boolean;
   selecao: Selecao;
   aoMudar: (evento: Evento, grupo?: string) => void;
@@ -113,12 +120,12 @@ interface Props {
 }
 
 export function Cadastro(props: Props) {
-  const [aba, setAba] = useState<(typeof ABAS)[number]>('Evento');
+  const { aba, aoMudarAba } = props;
   return (
     <aside className="cadastro">
       <div className="abas" role="tablist" aria-label="Cadastro">
         {ABAS.map((nome) => (
-          <button key={nome} type="button" role="tab" aria-selected={aba === nome} onClick={() => setAba(nome)}>
+          <button key={nome} type="button" role="tab" aria-selected={aba === nome} onClick={() => aoMudarAba(nome)}>
             {nome}
           </button>
         ))}
@@ -384,7 +391,7 @@ function Contador({ rotulo, valor, maximo, aoMudar }: { rotulo: string; valor: n
   );
 }
 
-function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSelecionar, aoTrocarSalao }: Props) {
+function AbaSalao({ evento, editandoSala, selecao, podeApagarSaloes, aoMudar, aoEditarSala, aoSelecionar, aoTrocarSalao }: Props) {
   const [modelo, setModelo] = useState<{ id: string; medidas: Record<string, number> } | null>(null);
   const [importando, setImportando] = useState(false);
   const [aviso, setAviso] = useState('');
@@ -448,9 +455,11 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
                     </svg>
                     {salao.sala.nome || 'Sem nome'}
                   </button>
-                  <button type="button" className="apagar-salao" aria-label={`Apagar ${salao.sala.nome} de Meus salões`} onClick={() => biblioteca.apagar(salao.id)}>
-                    <Icone nome="fechar" tamanho={12} />
-                  </button>
+                  {podeApagarSaloes && (
+                    <button type="button" className="apagar-salao" aria-label={`Apagar ${salao.sala.nome} de Meus salões`} onClick={() => biblioteca.apagar(salao.id)}>
+                      <Icone nome="fechar" tamanho={12} />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -828,10 +837,14 @@ function Regras({ evento, aoMudar }: Pick<Props, 'evento' | 'aoMudar'>) {
   );
 }
 
-function AbaMoveis({ evento, aoMudar }: Props) {
+function AbaMoveis({ evento, aoMudar, podeMudarEstoque }: Props) {
   return (
-    <div className="painel">
-      <p className="dica">Cadastre o que o hotel tem. O layout nunca usa mais do que o estoque. As medidas abaixo são exemplos.</p>
+    <fieldset className="painel" disabled={!podeMudarEstoque}>
+      <p className="dica">
+        {podeMudarEstoque
+          ? 'Cadastre o que o hotel tem. O layout nunca usa mais do que o estoque. As medidas abaixo são exemplos.'
+          : 'Este é o estoque do hotel. O layout nunca usa mais do que isto. Só o perfil de gerente muda o estoque.'}
+      </p>
       {evento.moveis.map((movel, i) => {
         const salvar = (parte: Partial<Movel>, campo = Object.keys(parte)[0]) =>
           aoMudar({ ...evento, moveis: trocar(evento.moveis, i, parte) }, `movel-${movel.id}-${campo}`);
@@ -934,6 +947,6 @@ function AbaMoveis({ evento, aoMudar }: Props) {
           ))}
         </select>
       </label>
-    </div>
+    </fieldset>
   );
 }
