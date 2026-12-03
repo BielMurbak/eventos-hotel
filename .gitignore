@@ -5,3 +5,4 @@ dist/
 !.env.example
 pedidos/
 *.log
+ferramentas/saida/

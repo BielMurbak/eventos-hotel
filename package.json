@@ -11,7 +11,8 @@
     "test": "vitest run",
     "avaliar": "tsx ferramentas/avaliar.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "galeria": "tsx ferramentas/galeria.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

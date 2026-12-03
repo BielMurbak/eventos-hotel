@@ -150,10 +150,26 @@ export function arestas(pontos: Ponto[]): [Ponto, Ponto][] {
 
 export function dentroDoPoligono(p: Ponto, poligono: Ponto[]): boolean {
   let dentro = false;
-  for (const [a, b] of arestas(poligono)) {
+  const n = poligono.length;
+  if (n < 3) return false;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = poligono[j]!;
+    const b = poligono[i]!;
     if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) dentro = !dentro;
   }
   return dentro;
+}
+
+/** Menor distância de um ponto até as bordas do contorno (sem criar listas: isto roda milhares de vezes). */
+function distanciaAteBorda(p: Ponto, pontos: Ponto[]): number {
+  const n = pontos.length;
+  if (n === 2) return distanciaPontoSegmento(p, pontos[0]!, pontos[1]!);
+  let menor = Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = distanciaPontoSegmento(p, pontos[i]!, pontos[(i + 1) % n]!);
+    if (d < menor) menor = d;
+  }
+  return menor;
 }
 
 /** Se os contornos se sobrepõem, devolve quanto (positivo). Senão, 0. */
@@ -186,7 +202,7 @@ export function distancia(a: Forma, b: Forma): number {
   }
   if (a.pontos.length === 1 || b.pontos.length === 1) {
     const [ponto, outra] = a.pontos.length === 1 ? [a.pontos[0]!, b.pontos] : [b.pontos[0]!, a.pontos];
-    const borda = Math.min(...arestas(outra).map(([p, q]) => distanciaPontoSegmento(ponto, p, q)));
+    const borda = distanciaAteBorda(ponto, outra);
     return (outra.length > 2 && dentroDoPoligono(ponto, outra) ? -borda : borda) - raios;
   }
   const dentro = sobreposicao(a.pontos, b.pontos);
@@ -207,18 +223,26 @@ export function distancia(a: Forma, b: Forma): number {
 export function quantoSaiDaSala(forma: Forma, sala: Ponto[]): number {
   // Atalho: se o centro está longe de todas as paredes, nem precisa olhar os cantos.
   const meio = centroide(forma.pontos);
-  if (dentroDoPoligono(meio, sala)) {
-    const alcance = forma.raio + Math.max(...forma.pontos.map((p) => Math.hypot(p.x - meio.x, p.y - meio.y)));
-    if (arestas(sala).every(([a, b]) => distanciaPontoSegmento(meio, a, b) >= alcance)) return 0;
-  }
+  let alcance = 0;
+  for (const p of forma.pontos) alcance = Math.max(alcance, Math.hypot(p.x - meio.x, p.y - meio.y));
+  alcance += forma.raio;
+  const meioDentro = dentroDoPoligono(meio, sala);
+  if (meioDentro && distanciaAteBorda(meio, sala) >= alcance) return 0;
   let pior = 0;
   for (const ponto of forma.pontos) {
-    const borda = Math.min(...arestas(sala).map(([a, b]) => distanciaPontoSegmento(ponto, a, b)));
+    const borda = distanciaAteBorda(ponto, sala);
     const folga = dentroDoPoligono(ponto, sala) ? borda : -borda;
     pior = Math.max(pior, forma.raio - folga);
   }
   // Pega também quinas da sala que entram no meio do móvel (sala em L, por exemplo).
-  for (const [a, b] of arestas(sala)) pior = Math.max(pior, -distancia(forma, { pontos: [a, b], raio: 0 }));
+  // Só as paredes perto do móvel podem entrar nele.
+  const n = sala.length;
+  for (let i = 0; i < n; i++) {
+    const a = sala[i]!;
+    const b = sala[(i + 1) % n]!;
+    if (distanciaPontoSegmento(meio, a, b) >= alcance) continue;
+    pior = Math.max(pior, -distancia(forma, { pontos: [a, b], raio: 0 }));
+  }
   return pior;
 }
 
