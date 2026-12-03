@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { lugaresDoItem } from '../../compartilhado/cena.ts';
 import { contorno, dentroDoPoligono, limites, localizarPorta, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { PISOS, type Evento, type Item, type Movel, type Piso, type Ponto } from '../../compartilhado/tipos.ts';
 import { CORES_DO_VISUAL } from '../cores.ts';
 import { Icone } from '../icones.tsx';
 import { Acabamento } from '../tres/acabamento.ts';
+import { andarDeBolo, cortina, saiaPregueada, saiaRedonda, suporteDeBolo } from '../tres/formas.ts';
 
 const ALTURA_PAREDE = 2.8;
 const ESPESSURA_PAREDE = 0.12;
@@ -200,9 +203,9 @@ const quadriculado = (largura: number, profundidade: number) =>
   textura(
     128,
     (c, t) => {
-      c.fillStyle = '#f4f1ec';
+      c.fillStyle = '#efeae1';
       c.fillRect(0, 0, t, t);
-      c.fillStyle = '#1f1d24';
+      c.fillStyle = '#0d0d10';
       c.fillRect(0, 0, t / 2, t / 2);
       c.fillRect(t / 2, t / 2, t / 2, t / 2);
     },
@@ -340,6 +343,18 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     planta: material('#4f7f3a', { roughness: 0.9 }),
     cromado: material('#dfe3e6', { metalness: 0.55, roughness: 0.28 }),
     faixaAmarela: material('#f2c230', { roughness: 0.6 }),
+    veludo: new THREE.MeshPhysicalMaterial({ color: '#1c1b22', roughness: 0.95, sheen: 1, sheenColor: new THREE.Color('#4a4a5e'), sheenRoughness: 0.6, side: THREE.DoubleSide }),
+    saia: new THREE.MeshPhysicalMaterial({ color: '#fbfaf6', roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color('#ffffff'), side: THREE.DoubleSide }),
+    aluminio: material('#c3c9ce', { metalness: 0.9, roughness: 0.32 }),
+    folhaDaPorta: material('#6b4426', { roughness: 0.45 }),
+    almofadaDaPorta: material('#5c3a20', { roughness: 0.5 }),
+    grade: material('#0f1113', { roughness: 0.75, metalness: 0.2 }),
+    lampada: material('#fff3d6', { emissive: '#ffe2a8', emissiveIntensity: 2 }),
+    coberturaBranca: new THREE.MeshPhysicalMaterial({ color: '#fbf8f2', roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color('#ffffff') }),
+    coberturaRosa: new THREE.MeshPhysicalMaterial({ color: '#f3d3d8', roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color('#ffffff') }),
+    perola: material('#fffdf6', { roughness: 0.25, metalness: 0.15 }),
+    porcelana: material('#ffffff', { roughness: 0.15, metalness: 0.05 }),
+    cetim: new THREE.MeshPhysicalMaterial({ color: '#d9b77a', roughness: 0.35, sheen: 1, sheenColor: new THREE.Color('#fff0cc') }),
   };
 
   // Geometrias repetidas são criadas uma vez só.
@@ -383,32 +398,66 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   // Paredes. Cada trecho sabe pra que lado fica a rua, pra sumir quando a câmera estiver lá.
   const paredes: Cenario['paredes'] = [];
   const aberto = evento.sala.aberto;
-  for (const parede of aberto ? [] : paredesDaSala(evento.sala.pontos)) {
+  const listaDeParedes = aberto ? [] : paredesDaSala(evento.sala.pontos);
+  listaDeParedes.forEach((parede, indiceDaParede) => {
+    // Onde ficam as portas desta parede, em metros a partir do começo dela.
+    const vaos = evento.portas
+      .filter((porta) => porta.parede === indiceDaParede)
+      .map((porta) => [porta.posicao - porta.largura / 2 - 0.04, porta.posicao + porta.largura / 2 + 0.04] as const);
+    let andado = 0;
     parede.pontos.slice(1).forEach((fim, k) => {
       const inicio = parede.pontos[k]!;
       const tamanho = Math.hypot(fim.x - inicio.x, fim.y - inicio.y);
       if (tamanho < 0.01) return;
-      const meio = { x: (inicio.x + fim.x) / 2, y: (inicio.y + fim.y) / 2 };
+      const d0 = andado;
+      andado += tamanho;
       const normal = { x: -(fim.y - inicio.y) / tamanho, y: (fim.x - inicio.x) / tamanho };
-      const paraDentro = dentroDoPoligono({ x: meio.x + normal.x * 0.05, y: meio.y + normal.y * 0.05 }, sala) ? 1 : -1;
+      const meioDoTrecho = { x: (inicio.x + fim.x) / 2, y: (inicio.y + fim.y) / 2 };
+      const paraDentro = dentroDoPoligono({ x: meioDoTrecho.x + normal.x * 0.05, y: meioDoTrecho.y + normal.y * 0.05 }, sala) ? 1 : -1;
       const fora = { x: -normal.x * paraDentro, y: -normal.y * paraDentro };
-      const malha = new THREE.Mesh(
-        caixa(tamanho + ESPESSURA_PAREDE, ALTURA_PAREDE, ESPESSURA_PAREDE),
-        material('#f2ede4', { roughness: 0.9 }),
-      );
-      // Afasta metade da espessura pra fora, pra parede não invadir o salão.
-      malha.position.set(meio.x + (fora.x * ESPESSURA_PAREDE) / 2, ALTURA_PAREDE / 2, meio.y + (fora.y * ESPESSURA_PAREDE) / 2);
-      malha.rotation.y = -Math.atan2(fim.y - inicio.y, fim.x - inicio.x);
-      malha.receiveShadow = true;
-      const rodape = new THREE.Mesh(caixa(tamanho + ESPESSURA_PAREDE, 0.1, 0.02), m.rodape);
-      // O rodapé fica do lado de dentro: o z local aponta pra dentro ou pra fora conforme o sentido da parede.
-      const zDentro = new THREE.Vector3(-fora.x, 0, -fora.y).applyAxisAngle(new THREE.Vector3(0, 1, 0), -malha.rotation.y).z;
-      rodape.position.set(0, -ALTURA_PAREDE / 2 + 0.05, Math.sign(zDentro) * (ESPESSURA_PAREDE / 2 + 0.01));
-      malha.add(rodape);
-      grupo.add(malha);
-      paredes.push({ malha, meio: new THREE.Vector3(meio.x, ALTURA_PAREDE / 2, meio.y), paraFora: new THREE.Vector3(fora.x, 0, fora.y) });
+      const ponto = (d: number): Ponto => ({ x: inicio.x + ((fim.x - inicio.x) * (d - d0)) / tamanho, y: inicio.y + ((fim.y - inicio.y) * (d - d0)) / tamanho });
+
+      // Pedaços cheios (do chão ao teto) e vergas (em cima das portas).
+      const cortes = vaos.filter(([a, b]) => b > d0 && a < d0 + tamanho).map(([a, b]) => [Math.max(a, d0), Math.min(b, d0 + tamanho)] as const);
+      cortes.sort((x, y) => x[0] - y[0]);
+      const pedacos: { de: number; ate: number; y0: number }[] = [];
+      let cursor = d0;
+      for (const [a, b] of cortes) {
+        if (a > cursor + 0.01) pedacos.push({ de: cursor, ate: a, y0: 0 });
+        pedacos.push({ de: a, ate: b, y0: ALTURA_PORTA + 0.1 });
+        cursor = Math.max(cursor, b);
+      }
+      if (d0 + tamanho > cursor + 0.01) pedacos.push({ de: cursor, ate: d0 + tamanho, y0: 0 });
+
+      for (const { de, ate, y0 } of pedacos) {
+        const a = ponto(de);
+        const b = ponto(ate);
+        const comprimento = Math.hypot(b.x - a.x, b.y - a.y);
+        const alto = ALTURA_PAREDE - y0;
+        // Pedaço de ponta ganha a espessura da parede pra fechar o canto com a vizinha.
+        const sobra = (de <= d0 + 0.001 ? ESPESSURA_PAREDE / 2 : 0) + (ate >= d0 + tamanho - 0.001 ? ESPESSURA_PAREDE / 2 : 0);
+        const desvio = ((ate >= d0 + tamanho - 0.001 ? 1 : 0) - (de <= d0 + 0.001 ? 1 : 0)) * (ESPESSURA_PAREDE / 4);
+        const meio = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const giro = -Math.atan2(fim.y - inicio.y, fim.x - inicio.x);
+        const malha = new THREE.Mesh(caixa(comprimento + sobra, alto, ESPESSURA_PAREDE), material('#f2ede4', { roughness: 0.9 }));
+        // Afasta metade da espessura pra fora, pra parede não invadir o salão.
+        malha.position.set(meio.x + (fora.x * ESPESSURA_PAREDE) / 2, y0 + alto / 2, meio.y + (fora.y * ESPESSURA_PAREDE) / 2);
+        malha.rotation.y = giro;
+        malha.translateX(desvio);
+        malha.receiveShadow = true;
+        malha.castShadow = true;
+        if (y0 === 0) {
+          const rodape = new THREE.Mesh(caixa(comprimento + sobra, 0.1, 0.02), m.rodape);
+          // O rodapé fica do lado de dentro: o z local aponta pra dentro ou pra fora conforme o sentido da parede.
+          const zDentro = new THREE.Vector3(-fora.x, 0, -fora.y).applyAxisAngle(new THREE.Vector3(0, 1, 0), -giro).z;
+          rodape.position.set(0, -alto / 2 + 0.05, Math.sign(zDentro) * (ESPESSURA_PAREDE / 2 + 0.01));
+          malha.add(rodape);
+        }
+        grupo.add(malha);
+        paredes.push({ malha, meio: new THREE.Vector3(meio.x, ALTURA_PAREDE / 2, meio.y), paraFora: new THREE.Vector3(fora.x, 0, fora.y) });
+      }
     });
-  }
+  });
 
   // Portas: batente claro e folha de madeira, saindo um pouco dos dois lados da parede.
   let entrada: Cenario['entrada'] = null;
@@ -423,14 +472,14 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       for (const lado of [-1, 1]) por(g, cilindro(0.08, 0.08, 3, 12), m.balcao, lado * (porta.largura / 2 + 0.1), 1.5, 0);
       por(g, caixa(porta.largura + 0.5, 0.5, 0.06), m.palco, 0, 2.85, 0);
     } else {
-    por(g, caixa(porta.largura, ALTURA_PORTA, ESPESSURA_PAREDE + 0.04), m.porta, 0, ALTURA_PORTA / 2, 0, false);
-    por(g, caixa(porta.largura + 0.16, 0.1, ESPESSURA_PAREDE + 0.06), m.batente, 0, ALTURA_PORTA + 0.05, 0, false);
-    for (const lado of [-1, 1]) por(g, caixa(0.08, ALTURA_PORTA, ESPESSURA_PAREDE + 0.06), m.batente, lado * (porta.largura / 2 + 0.04), ALTURA_PORTA / 2, 0, false);
-    if (porta.largura > 1.3) por(g, caixa(0.02, ALTURA_PORTA - 0.05, ESPESSURA_PAREDE + 0.05), m.batente, 0, ALTURA_PORTA / 2, 0, false);
+      // O z do grupo aponta pra um lado da parede; "s" diz se é o lado de dentro do salão.
+      const s = Math.sign(-Math.sin(giro) * local.paraDentro.x + Math.cos(giro) * local.paraDentro.y) || 1;
+      portaDeMadeira(g, porta.largura, s);
     }
     if (!entrada) {
       const dentro = (d: number): Ponto => ({ x: local.centro.x + local.paraDentro.x * d, y: local.centro.y + local.paraDentro.y * d });
-      const p = dentro(0.6);
+      // Um passo depois das folhas abertas.
+      const p = dentro(1.4);
       entrada = { posicao: new THREE.Vector3(p.x, 1.65, p.y), alvo: new THREE.Vector3(centro.x, 0.9, centro.y) };
     }
   }
@@ -530,7 +579,8 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     if (movel.categoria === 'mesa_redonda') {
       // Toalha até o chão e um arranjo no meio.
       por(g, cilindro(l / 2 + 0.03, l / 2 + 0.03, 0.02, 40), m.toalha, 0, ALTURA_MESA, 0);
-      por(g, cilindro(l / 2 + 0.03, l / 2 + 0.12, ALTURA_MESA - 0.01, 40, true), m.toalha, 0, (ALTURA_MESA - 0.01) / 2, 0);
+      // Toalha caindo em dobras até o chão.
+      por(g, geo(`saia-redonda${l}`, () => saiaRedonda(l / 2 + 0.03, ALTURA_MESA - 0.01, 26, 0.03)), m.saia, 0, 0, 0);
       arranjo(g, 0, 0);
     } else if (comToalha) {
       por(g, caixa(l + 0.04, 0.02, p + 0.04), m.toalha, 0, ALTURA_MESA, 0);
@@ -545,11 +595,72 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     }
   }
 
+  /** Arranjo de centro: vaso de vidro, um buquê de flores pequenas em duas cores e folhas caindo. */
   function arranjo(g: THREE.Object3D, x: number, z: number, escala = 1) {
-    por(g, cilindro(0.06 * escala, 0.05 * escala, 0.22 * escala, 16), m.vaso, x, ALTURA_MESA + 0.11 * escala, z);
-    const flores = por(g, geo(`flor${escala}`, () => new THREE.IcosahedronGeometry(0.13 * escala, 1)), m.flores, x, ALTURA_MESA + 0.3 * escala, z);
-    flores.scale.y = 0.75;
-    por(g, geo(`folha${escala}`, () => new THREE.IcosahedronGeometry(0.1 * escala, 0)), m.folhas, x + 0.07 * escala, ALTURA_MESA + 0.24 * escala, z + 0.05 * escala);
+    const e = escala;
+    por(g, cilindro(0.055 * e, 0.045 * e, 0.2 * e, 20), m.copo, x, ALTURA_MESA + 0.1 * e, z, false);
+    por(g, cilindro(0.05 * e, 0.04 * e, 0.012 * e, 20), m.dourado, x, ALTURA_MESA + 0.006 * e, z, false);
+    const flor = geo(`flor${e}`, () => new THREE.SphereGeometry(0.045 * e, 12, 8));
+    const folha = geo(`folha${e}`, () => new THREE.SphereGeometry(0.04 * e, 8, 6));
+    // Sete flores em domo: uma no topo e seis em volta.
+    const posicoes: [number, number, number][] = [[0, 0.33, 0]];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      posicoes.push([Math.cos(a) * 0.07, 0.29, Math.sin(a) * 0.07]);
+    }
+    posicoes.forEach(([dx, dy, dz], k) => por(g, flor, k % 3 === 0 ? m.perola : m.flores, x + dx * e, ALTURA_MESA + dy * e, z + dz * e, false));
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + 0.3;
+      const f = por(g, folha, m.folhas, x + Math.cos(a) * 0.1 * e, ALTURA_MESA + 0.24 * e, z + Math.sin(a) * 0.1 * e, false);
+      f.scale.set(1.4, 0.45, 0.8);
+      f.rotation.y = -a;
+    }
+  }
+
+  /**
+   * Porta de madeira: batente com guarnição dos dois lados, soleira, e uma ou
+   * duas folhas com almofadas e maçaneta de alavanca, entreabertas pro salão.
+   * `s` = 1 quando o lado de dentro é o +z do grupo.
+   */
+  function portaDeMadeira(g: THREE.Group, largura: number, s: number) {
+    const h = ALTURA_PORTA;
+    const e = ESPESSURA_PAREDE;
+    // Batente e guarnição (a moldura em volta, nos dois lados da parede).
+    for (const lado of [-1, 1]) por(g, caixa(0.06, h, e + 0.02), m.batente, lado * (largura / 2 + 0.03), h / 2, 0);
+    por(g, caixa(largura + 0.12, 0.06, e + 0.02), m.batente, 0, h + 0.03, 0);
+    for (const face of [-1, 1]) {
+      const z = face * (e / 2 + 0.012);
+      for (const lado of [-1, 1]) por(g, caixa(0.08, h + 0.08, 0.02), m.batente, lado * (largura / 2 + 0.07), (h + 0.08) / 2, z, false);
+      por(g, caixa(largura + 0.3, 0.08, 0.02), m.batente, 0, h + 0.1, z, false);
+    }
+    por(g, caixa(largura, 0.012, e), m.aluminio, 0, 0.006, 0, false);
+
+    const duas = largura >= 1.2;
+    const folha = duas ? largura / 2 - 0.005 : largura - 0.01;
+    const abertura = THREE.MathUtils.degToRad(duas ? 28 : 35);
+    const dobradicas = duas ? [-1, 1] : [-1];
+    for (const lado of dobradicas) {
+      // O pivô fica na dobradiça, rente à face de dentro da parede.
+      const pivo = new THREE.Group();
+      pivo.position.set(lado * (largura / 2), 0, (s * e) / 2);
+      pivo.rotation.y = lado === -1 ? -s * abertura : s * abertura;
+      g.add(pivo);
+      const meio = -lado * (folha / 2);
+      por(pivo, caixa(folha, h - 0.01, 0.045), m.folhaDaPorta, meio, (h - 0.01) / 2, (-s * 0.045) / 2);
+      // Duas almofadas em cada face e o chute de metal embaixo.
+      for (const face of [-1, 1]) {
+        const z = (-s * 0.045) / 2 + face * 0.0235;
+        por(pivo, caixa(folha - 0.18, h * 0.42, 0.012), m.almofadaDaPorta, meio, h * 0.7, z, false);
+        por(pivo, caixa(folha - 0.18, h * 0.3, 0.012), m.almofadaDaPorta, meio, h * 0.28, z, false);
+        por(pivo, caixa(folha - 0.04, 0.18, 0.004), m.aluminio, meio, 0.1, z + face * 0.006, false);
+        // Maçaneta de alavanca do lado que abre.
+        const xMacaneta = -lado * (folha - 0.08);
+        por(pivo, cilindro(0.03, 0.03, 0.012, 16), m.cromado, xMacaneta, 1.05, z + face * 0.008, false).rotation.x = Math.PI / 2;
+        const alavanca = por(pivo, cilindro(0.01, 0.01, 0.13, 10), m.cromado, xMacaneta + lado * 0.065, 1.05, z + face * 0.045, false);
+        alavanca.rotation.z = Math.PI / 2;
+      }
+      for (const y of [0.25, h - 0.3]) por(pivo, cilindro(0.012, 0.012, 0.1, 8), m.cromado, 0, y, (-s * 0.045) / 2, false);
+    }
   }
 
   /** Treliça de alumínio em pé, com 4 tubos e travessas. */
@@ -583,36 +694,86 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
   /** Palco de show: tablado alto, treliça, painel de LED, refletores com feixe de luz e escada. */
   function palcoDeShow(g: THREE.Group, l: number, p: number) {
     const h = ALTURA_DO_PALCO;
-    por(g, caixa(l, h - 0.04, p), m.preto, 0, (h - 0.04) / 2, 0);
-    por(g, caixa(l - 0.04, 0.04, p - 0.04), m.palco, 0, h - 0.02, 0);
+    // Tablado com saia pregueada de veludo e borda de alumínio.
+    por(g, caixa(l - 0.04, h - 0.04, p - 0.04), m.preto, 0, (h - 0.04) / 2, 0);
+    por(g, saiaPregueada(l, p, h - 0.05, 0.035, 0.18), m.veludo, 0, 0, 0, false);
+    por(g, caixa(l, 0.04, p), m.palco, 0, h - 0.02, 0);
+    for (const lado of [-1, 1]) {
+      por(g, caixa(l + 0.02, 0.05, 0.03), m.aluminio, 0, h - 0.02, lado * (p / 2 + 0.005), false);
+      por(g, caixa(0.03, 0.05, p + 0.02), m.aluminio, lado * (l / 2 + 0.005), h - 0.02, 0, false);
+    }
     // Faixa de LED na frente do palco (a frente é o +z do grupo).
-    por(g, caixa(l, 0.06, 0.04), m.ledCiano, 0, h - 0.12, p / 2 + 0.01, false);
+    por(g, caixa(l - 0.2, 0.03, 0.02), m.ledCiano, 0, h - 0.07, p / 2 + 0.03, false);
+
+    // Treliças com sapata e vigas em cima.
     const alto = 6;
     for (const sx of [-1, 1]) {
-      trelica(g, sx * (l / 2 - 0.15), -p / 2 + 0.15, alto);
-      trelica(g, sx * (l / 2 - 0.15), p / 2 - 0.15, alto);
+      for (const sz of [-1, 1]) {
+        trelica(g, sx * (l / 2 - 0.15), sz * (p / 2 - 0.15), alto);
+        por(g, caixa(0.6, 0.02, 0.6), m.aluminio, sx * (l / 2 - 0.15), h + 0.01, sz * (p / 2 - 0.15), false);
+      }
     }
     viga(g, p / 2 - 0.15, alto - 0.15, l);
     viga(g, -p / 2 + 0.15, alto - 0.15, l);
-    // Painel de LED no fundo.
-    const telaAlta = Math.min(4, alto - h - 0.6);
-    por(g, caixa(l - 1, telaAlta, 0.12), m.painel, 0, h + telaAlta / 2 + 0.2, -p / 2 + 0.35, false);
-    // Refletores pendurados na viga da frente, com o feixe descendo.
+
+    // Painel de LED com moldura no fundo.
+    const telaAlta = Math.min(4, alto - h - 0.8);
+    por(g, caixa(l - 0.8, telaAlta + 0.12, 0.16), m.moldura, 0, h + telaAlta / 2 + 0.3, -p / 2 + 0.4);
+    por(g, caixa(l - 1, telaAlta, 0.02), m.painel, 0, h + telaAlta / 2 + 0.3, -p / 2 + 0.49, false);
+
+    // Moving heads na viga da frente: base, garfo, cabeça com lente acesa e o feixe.
     const quantos = Math.max(3, Math.round(l / 2));
     for (let i = 0; i < quantos; i++) {
       const x = -l / 2 + 0.8 + ((l - 1.6) / Math.max(1, quantos - 1)) * i;
       const cor = i % 2 ? m.ledRosa : m.ledCiano;
-      por(g, caixa(0.28, 0.3, 0.28), m.preto, x, alto - 0.5, p / 2 - 0.15, false);
-      por(g, cilindro(0.1, 0.1, 0.06, 16), cor, x, alto - 0.68, p / 2 - 0.15, false);
-      const comprimento = alto - 0.7;
-      const feixe = por(g, cilindro(0.08, 1.1, comprimento, 24, true), i % 2 ? m.feixe : m.feixeAzul, x, alto - 0.7 - comprimento / 2, p / 2 + 0.6, false);
-      feixe.rotation.x = -0.22;
-      feixe.castShadow = false;
+      const zLuz = p / 2 - 0.15;
+      por(g, caixa(0.32, 0.12, 0.32), m.preto, x, alto - 0.38, zLuz, false);
+      for (const lado of [-1, 1]) por(g, caixa(0.04, 0.26, 0.12), m.preto, x + lado * 0.15, alto - 0.55, zLuz, false);
+      const cabeca = por(g, cilindro(0.12, 0.1, 0.26, 18), m.preto, x, alto - 0.66, zLuz + 0.04, false);
+      cabeca.rotation.x = -0.45;
+      por(g, cilindro(0.08, 0.08, 0.02, 18), cor, x, alto - 0.75, zLuz + 0.1, false).rotation.x = -0.45;
+      const comprimento = alto - 0.8;
+      const feixe = por(g, cilindro(0.07, 1.1, comprimento, 24, true), i % 2 ? m.feixe : m.feixeAzul, x, alto - 0.8 - comprimento / 2, zLuz + 0.75, false);
+      feixe.rotation.x = -0.24;
       feixe.receiveShadow = false;
     }
-    // Escada na lateral.
-    for (let k = 0; k < 4; k++) {
-      por(g, caixa(1.2, h * ((k + 1) / 4), 0.3), m.preto, l / 2 + 0.6, (h * ((k + 1) / 4)) / 2, -p / 2 + 1 + (3 - k) * 0.3);
+
+    // Line array pendurado dos dois lados, fora do palco, e subwoofers no chão.
+    for (const sx of [-1, 1]) {
+      const x = sx * (l / 2 + 0.7);
+      por(g, caixa(0.06, 0.6, 0.06), m.aluminio, x, alto - 0.3, p / 2 - 0.6, false);
+      for (let k = 0; k < 6; k++) {
+        const caixaDeSom = por(g, caixa(0.7, 0.24, 0.5), m.caixaSom, x, alto - 0.75 - k * 0.25, p / 2 - 0.6 + k * 0.03);
+        caixaDeSom.rotation.x = -k * 0.05;
+        por(g, caixa(0.66, 0.2, 0.01), m.grade, x, alto - 0.75 - k * 0.25, p / 2 - 0.34 + k * 0.03, false).rotation.x = -k * 0.05;
+      }
+      for (let k = 0; k < 2; k++) {
+        por(g, caixa(0.9, 0.55, 0.7), m.caixaSom, x, 0.275 + k * 0.56, p / 2 - 0.2);
+        por(g, caixa(0.84, 0.5, 0.01), m.grade, x, 0.275 + k * 0.56, p / 2 + 0.155, false);
+      }
+    }
+    // Retornos (monitores inclinados) na beira do palco.
+    for (const x of [-l / 4, l / 4]) {
+      const retorno = por(g, caixa(0.6, 0.32, 0.4), m.caixaSom, x, h + 0.16, p / 2 - 0.35);
+      retorno.rotation.x = 0.5;
+    }
+    // Pedestal de microfone na frente.
+    por(g, cilindro(0.12, 0.12, 0.02, 16), m.moldura, 0, h + 0.01, p / 2 - 0.9, false);
+    por(g, cilindro(0.012, 0.012, 1.5, 8), m.moldura, 0, h + 0.75, p / 2 - 0.9, false);
+    por(g, geo('microfone', () => new THREE.SphereGeometry(0.03, 12, 8)), m.grade, 0, h + 1.52, p / 2 - 0.85, false);
+
+    // Escada com corrimão na lateral.
+    const degraus = 4;
+    for (let k = 0; k < degraus; k++) {
+      const altura = h * ((k + 1) / degraus);
+      por(g, caixa(1.2, altura, 0.3), m.preto, l / 2 + 0.6, altura / 2, -p / 2 + 1 + (degraus - 1 - k) * 0.3);
+      por(g, caixa(1.2, 0.012, 0.04), m.faixaAmarela, l / 2 + 0.6, altura + 0.006, -p / 2 + 1 + (degraus - 1 - k) * 0.3 + 0.13, false);
+    }
+    for (const xr of [l / 2 + 0.03, l / 2 + 1.17]) {
+      por(g, cilindro(0.02, 0.02, 1, 8), m.aluminio, xr, h + 0.5, -p / 2 + 0.85, false);
+      por(g, cilindro(0.02, 0.02, 1, 8), m.aluminio, xr, 0.5 + 0.9, -p / 2 + 1.95, false);
+      const corrimao = por(g, cilindro(0.02, 0.02, 1.4, 8), m.aluminio, xr, 1.45, -p / 2 + 1.4, false);
+      corrimao.rotation.x = Math.atan2(1.1, 0.6) - Math.PI / 2;
     }
   }
 
@@ -631,19 +792,125 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     por(g, caixa(0.3, 0.012, 0.22), m.ledCiano, 0, y + 0.06, -0.03, false);
   }
 
-  /** Backstage: cortina preta em volta, com uma passagem, e um sofá dentro. */
+  /**
+   * Backstage: estrutura de tubos com cortina de veludo em dobras, passagem na
+   * frente com as cortinas presas de lado, e um camarim dentro (espelho com
+   * lâmpadas, arara de roupas e sofá).
+   */
   function areaDeBackstage(g: THREE.Group, l: number, p: number) {
     const alto = 2.6;
-    const vao = Math.min(1.2, l / 3);
-    por(g, caixa(l, alto, 0.06), m.preto, 0, alto / 2, -p / 2);
-    por(g, caixa(0.06, alto, p), m.preto, -l / 2, alto / 2, 0);
-    por(g, caixa(0.06, alto, p), m.preto, l / 2, alto / 2, 0);
+    const vao = Math.min(1.4, l / 3);
+    // Tubos: postes com sapata a cada 2,5 m no máximo e travessas em cima.
+    const postes: [number, number][] = [];
+    const ao = (de: number, ate: number) => {
+      const n = Math.max(1, Math.ceil(Math.abs(ate - de) / 2.5));
+      return Array.from({ length: n + 1 }, (_, k) => de + ((ate - de) * k) / n);
+    };
+    for (const x of ao(-l / 2, l / 2)) postes.push([x, -p / 2]);
+    for (const z of ao(-p / 2, p / 2).slice(1)) postes.push([-l / 2, z], [l / 2, z]);
+    postes.push([-vao / 2, p / 2], [vao / 2, p / 2]);
+    for (const [x, z] of postes) {
+      por(g, cilindro(0.025, 0.025, alto + 0.1, 10), m.aluminio, x, (alto + 0.1) / 2, z, false);
+      por(g, caixa(0.35, 0.012, 0.35), m.aluminio, x, 0.006, z, false);
+    }
+    const travessa = (x: number, z: number, comprimento: number, giro: number) => {
+      const t = por(g, cilindro(0.02, 0.02, comprimento, 8), m.aluminio, x, alto + 0.05, z, false);
+      t.rotation.z = Math.PI / 2;
+      t.rotation.y = giro;
+    };
+    travessa(0, -p / 2, l, 0);
+    travessa(-l / 2, 0, p, Math.PI / 2);
+    travessa(l / 2, 0, p, Math.PI / 2);
+    travessa(0, p / 2, l, 0);
+
+    // Cortinas: fundo, laterais e a frente com a passagem no meio.
+    const pano = (comprimento: number, x: number, z: number, giro: number, franzida = 0) => {
+      const c = por(g, cortina(comprimento, alto, 0.24, 0.05, franzida), m.veludo, x, 0, z, false);
+      c.rotation.y = giro;
+      c.castShadow = true;
+    };
+    pano(l, 0, -p / 2, 0);
+    pano(p, -l / 2, 0, Math.PI / 2);
+    pano(p, l / 2, 0, Math.PI / 2);
     const lado = (l - vao) / 2;
-    por(g, caixa(lado, alto, 0.06), m.preto, -l / 2 + lado / 2, alto / 2, p / 2);
-    por(g, caixa(lado, alto, 0.06), m.preto, l / 2 - lado / 2, alto / 2, p / 2);
-    por(g, caixa(l - 0.2, 0.02, p - 0.2), m.carpete, 0, 0.01, 0, false);
-    por(g, caixa(Math.min(2, l - 0.6), 0.45, 0.8), m.sofa, 0, 0.23, -p / 2 + 0.6);
-    por(g, caixa(Math.min(2, l - 0.6), 0.5, 0.2), m.sofa, 0, 0.6, -p / 2 + 0.25);
+    pano(lado, -l / 2 + lado / 2, p / 2, 0, 0.6);
+    pano(lado, l / 2 - lado / 2, p / 2, Math.PI, 0.6);
+    // Faixa dourada que segura as cortinas abertas.
+    for (const sx of [-1, 1]) por(g, cilindro(0.06, 0.06, 0.05, 12), m.dourado, sx * (vao / 2 + 0.1), 1.1, p / 2, false);
+
+    // Dentro: carpete, sofá, espelho de camarim com lâmpadas, arara com roupas.
+    por(g, caixa(l - 0.2, 0.015, p - 0.2), m.carpete, 0, 0.008, 0, false);
+    const sofa = Math.min(2, l - 1.6);
+    por(g, caixa(sofa, 0.42, 0.8), m.sofa, -l / 2 + 0.3 + sofa / 2, 0.21, -p / 2 + 0.6);
+    por(g, caixa(sofa, 0.45, 0.2), m.sofa, -l / 2 + 0.3 + sofa / 2, 0.62, -p / 2 + 0.3);
+    if (l >= 3) {
+      const x = l / 2 - 0.8;
+      por(g, caixa(1, 0.75, 0.45), m.balcao, x, 0.375, -p / 2 + 0.35);
+      por(g, caixa(0.9, 0.9, 0.04), m.moldura, x, 1.35, -p / 2 + 0.15);
+      por(g, caixa(0.8, 0.8, 0.01), m.vidro, x, 1.35, -p / 2 + 0.175, false);
+      for (let k = 0; k < 4; k++) {
+        for (const sx of [-1, 1]) por(g, geo('lampada', () => new THREE.SphereGeometry(0.035, 10, 8)), m.lampada, x + sx * 0.47, 1.0 + k * 0.23, -p / 2 + 0.18, false);
+      }
+    }
+    if (p >= 2.5) {
+      const z = p / 2 - 0.9;
+      for (const sx of [-1, 1]) por(g, cilindro(0.015, 0.015, 1.7, 8), m.cromado, -l / 2 + 0.4, 0.85, z + sx * 0.6, false);
+      por(g, cilindro(0.015, 0.015, 1.2, 8), m.cromado, -l / 2 + 0.4, 1.7, z, false).rotation.x = Math.PI / 2;
+      for (let k = 0; k < 5; k++) por(g, caixa(0.06, 0.9, 0.45), m.garrafas[k % 4]!, -l / 2 + 0.4, 1.2, z - 0.45 + k * 0.22);
+    }
+  }
+
+  /**
+   * Mesa do bolo: toalha com saia pregueada e caminho de cetim; bolo de três
+   * andares num pé de porcelana, com cobertura, cordão de pérolas, cascata de
+   * flores e topo; pratinhos e garfos do lado.
+   */
+  function boloDeFesta(g: THREE.Group, l: number, p: number) {
+    const h = ALTURA_MESA;
+    const redonda = Math.abs(l - p) < 0.15;
+    if (redonda) {
+      por(g, cilindro(l / 2 + 0.03, l / 2 + 0.03, 0.02, 48), m.toalha, 0, h, 0);
+      por(g, saiaRedonda(l / 2 + 0.03, h - 0.01, 30, 0.025), m.saia, 0, 0, 0, false);
+    } else {
+      por(g, caixa(l + 0.04, 0.02, p + 0.04), m.toalha, 0, h, 0);
+      por(g, saiaPregueada(l + 0.04, p + 0.04, h - 0.01, 0.025, 0.14), m.saia, 0, 0, 0, false);
+      por(g, caixa(0.35, 0.004, p + 0.06), m.cetim, 0, h + 0.013, 0, false);
+    }
+    // Pé de bolo de porcelana.
+    const pe = 0.14;
+    por(g, suporteDeBolo(0.25, pe), m.porcelana, 0, h + 0.01, 0);
+    let y = h + 0.01 + pe;
+    const andares: [number, number, THREE.Material][] = [
+      [0.22, 0.16, m.coberturaBranca],
+      [0.165, 0.15, m.coberturaRosa],
+      [0.11, 0.14, m.coberturaBranca],
+    ];
+    andares.forEach(([raio, altura, cobertura], k) => {
+      por(g, andarDeBolo(raio, altura), cobertura, 0, y, 0);
+      // Cordão de pérolas na base e um friso fino no meio de cada andar.
+      por(g, geo(`perolas${raio}`, () => new THREE.TorusGeometry(raio + 0.004, 0.009, 8, 64)), m.perola, 0, y + 0.01, 0, false).rotation.x = Math.PI / 2;
+      por(g, geo(`friso${raio}`, () => new THREE.TorusGeometry(raio + 0.002, 0.003, 6, 64)), m.cetim, 0, y + altura * 0.55, 0, false).rotation.x = Math.PI / 2;
+      // Flores descendo em espiral pela lateral.
+      const flores = 5 - k;
+      for (let f = 0; f < flores; f++) {
+        const a = 0.9 + f * 0.55 + k * 0.4;
+        const r = raio + 0.012;
+        const flor = por(g, geo('flor-bolo', () => new THREE.IcosahedronGeometry(0.026, 1)), f % 2 ? m.flores : m.perola, Math.cos(a) * r, y + altura * (0.25 + (f / flores) * 0.6), Math.sin(a) * r, false);
+        flor.scale.set(1, 0.7, 1);
+        por(g, geo('folha-bolo', () => new THREE.IcosahedronGeometry(0.014, 0)), m.folhas, Math.cos(a + 0.12) * r, y + altura * (0.2 + (f / flores) * 0.6), Math.sin(a + 0.12) * r, false);
+      }
+      y += altura;
+    });
+    // Topo: buquê de flores com folhas.
+    for (let f = 0; f < 5; f++) {
+      const a = (f / 5) * Math.PI * 2;
+      por(g, geo('flor-topo', () => new THREE.IcosahedronGeometry(0.03, 1)), f % 2 ? m.flores : m.perola, Math.cos(a) * 0.035, y + 0.03, Math.sin(a) * 0.035, false);
+    }
+    por(g, geo('flor-centro', () => new THREE.IcosahedronGeometry(0.035, 1)), m.flores, 0, y + 0.06, 0, false);
+    // Pratinhos e garfos de sobremesa.
+    const zPratos = Math.min(p / 2 - 0.15, 0.32);
+    for (let k = 0; k < 8; k++) por(g, cilindro(0.085, 0.07, 0.01, 24), m.porcelana, l / 2 - 0.2, h + 0.017 + k * 0.011, zPratos, false);
+    for (let k = 0; k < 4; k++) por(g, caixa(0.012, 0.004, 0.15), m.cromado, -l / 2 + 0.2 + k * 0.025, h + 0.014, zPratos, false);
   }
 
   /** Camarote: deck elevado, guarda-corpo de vidro, sofás e escada atrás. */
@@ -731,8 +998,25 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       return;
     }
     if (movel.circulavel) {
-      const pista = new THREE.MeshStandardMaterial({ map: quadriculado(l, p), roughness: 0.15, metalness: 0.1 });
-      por(g, caixa(l, 0.03, p), pista, 0, 0.015, 0, false);
+      // Pista: placas com verniz (o reflexo vem do ambiente), borda de alumínio
+      // em rampa, pra ninguém tropeçar, e uma luz baixa contornando.
+      const placas = new THREE.MeshPhysicalMaterial({
+        map: quadriculado(l, p),
+        roughness: 0.2,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.08,
+        // Reflexo mais fraco que o do cromado, pra o preto continuar preto.
+        envMapIntensity: 0.2,
+      });
+      por(g, caixa(l - 0.12, 0.035, p - 0.12), placas, 0, 0.0175, 0, false);
+      for (const lado of [-1, 1]) {
+        const frente = por(g, caixa(l, 0.012, 0.09), m.aluminio, 0, 0.022, lado * (p / 2 - 0.03), false);
+        frente.rotation.x = lado * 0.32;
+        const ponta = por(g, caixa(0.09, 0.012, p), m.aluminio, lado * (l / 2 - 0.03), 0.022, 0, false);
+        ponta.rotation.z = -lado * 0.32;
+        por(g, caixa(l - 0.2, 0.006, 0.012), m.ledCiano, 0, 0.004, lado * (p / 2 + 0.02), false);
+        por(g, caixa(0.012, 0.006, p - 0.2), m.ledCiano, lado * (l / 2 + 0.02), 0.004, 0, false);
+      }
       return;
     }
     if (movel.visual === 'telao' || (movel.papel === 'foco' && p < 0.6)) {
@@ -766,9 +1050,7 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
       return;
     }
     if (nome.includes('bolo')) {
-      por(g, caixa(l, ALTURA_MESA, p), m.toalha, 0, ALTURA_MESA / 2, 0);
-      [0.34, 0.26, 0.18].forEach((r, i) => por(g, cilindro(r, r, 0.16, 32), m.bolo, 0, ALTURA_MESA + 0.08 + i * 0.16, 0));
-      por(g, geo('topo-bolo', () => new THREE.IcosahedronGeometry(0.07, 1)), m.flores, 0, ALTURA_MESA + 0.56, 0);
+      boloDeFesta(g, l, p);
       return;
     }
     if (nome.includes('estande') || nome.includes('stand')) {
@@ -854,19 +1136,40 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     });
     grupo.add(malha);
   };
-  // Quem senta olha pro -z local; o encosto fica no +z.
-  instancias(caixa(0.42, 0.06, 0.42), m.assento, cadeiras, (o) => o.translateY(0.46));
-  instancias(caixa(0.4, 0.42, 0.04), m.cadeira, cadeiras, (o) => {
-    o.translateY(0.71);
-    o.translateZ(0.19);
-  });
+  // Cadeira de evento (tipo Tiffany). Quem senta olha pro -z local; o encosto fica no +z.
+  // Assento estofado sobre a moldura, pernas finas, dois montantes, travessa e varetas no encosto.
+  instancias(geo('assento', () => new RoundedBoxGeometry(0.4, 0.055, 0.4, 2, 0.02)), m.assento, cadeiras, (o) => o.translateY(0.475));
+  instancias(caixa(0.42, 0.03, 0.42), m.cadeira, cadeiras, (o) => o.translateY(0.44));
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    instancias(cilindro(0.015, 0.015, 0.44, 6), m.cadeira, cadeiras, (o) => {
+    instancias(cilindro(0.013, 0.01, 0.43, 8), m.cadeira, cadeiras, (o) => {
       o.translateX(sx * 0.18);
-      o.translateY(0.22);
+      o.translateY(0.215);
       o.translateZ(sz * 0.18);
     });
   }
+  for (const sx of [-1, 1]) {
+    instancias(cilindro(0.013, 0.013, 0.5, 8), m.cadeira, cadeiras, (o) => {
+      o.translateX(sx * 0.18);
+      o.translateY(0.7);
+      o.translateZ(0.19);
+    });
+  }
+  instancias(caixa(0.38, 0.05, 0.025), m.cadeira, cadeiras, (o) => {
+    o.translateY(0.93);
+    o.translateZ(0.19);
+  });
+  for (const sx of [-0.09, 0, 0.09]) {
+    instancias(cilindro(0.007, 0.007, 0.42, 6), m.cadeira, cadeiras, (o) => {
+      o.translateX(sx);
+      o.translateY(0.7);
+      o.translateZ(0.19);
+    });
+  }
+  // Travessa baixa entre as pernas, que dá firmeza (e aparece de perto).
+  instancias(caixa(0.36, 0.012, 0.012), m.cadeira, cadeiras, (o) => {
+    o.translateY(0.16);
+    o.translateZ(0.18);
+  });
   const naMesa = cadeiras.filter((c) => c.mesa);
   // Sousplat dourado e prato branco por cima, pra aparecer na toalha branca.
   instancias(cilindro(0.165, 0.165, 0.008, 28), m.cadeira, naMesa, (o) => {
@@ -963,7 +1266,13 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
     entorno.receiveShadow = true;
     cena.add(entorno);
 
-    cena.add(new THREE.HemisphereLight('#ffffff', '#b59f80', 1.5));
+    // Reflexo do ambiente: sem ele, cromado, vidro e pista envernizada ficam escuros e sem brilho.
+    const gerador = new THREE.PMREMGenerator(desenhista);
+    const ambiente = gerador.fromScene(new RoomEnvironment(), 0.04).texture;
+    gerador.dispose();
+    cena.environment = ambiente;
+    cena.environmentIntensity = 0.22;
+    cena.add(new THREE.HemisphereLight('#ffffff', '#b59f80', 1.25));
     const sol = new THREE.DirectionalLight('#fff1d6', 2.2);
     sol.position.set(centro.x - tamanho * 0.5, tamanho * 1.1, centro.z + tamanho * 0.35);
     sol.target.position.copy(centro);
@@ -983,6 +1292,8 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
     const cam = new THREE.PerspectiveCamera(42, 1, 0.05, tamanho * 14);
     const controles = new OrbitControls(cam, desenhista.domElement);
     controles.enableDamping = true;
+    // A rodinha aproxima de onde o mouse está, não do meio da cena.
+    controles.zoomToCursor = true;
     controles.dampingFactor = 0.12;
     controles.maxPolarAngle = Math.PI / 2 - 0.03;
     controles.minDistance = 0.5;
@@ -1105,6 +1416,7 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
       controles.dispose();
       descartar(modelo.grupo);
       descartar(entorno);
+      ambiente.dispose();
       desenhista.dispose();
       desenhista.domElement.remove();
     };
