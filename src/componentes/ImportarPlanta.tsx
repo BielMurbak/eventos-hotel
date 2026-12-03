@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type 
 import { detectarSalao } from '../../compartilhado/detectarSalao.ts';
 import { cantoPerto, converterPlanta, endireitar, inserirCanto, metrosPorPixel } from '../../compartilhado/plantaBaixa.ts';
 import type { Canto, Fundo, Ponto } from '../../compartilhado/tipos.ts';
+import { arredondarEscala, encaixarNasParedes, escalaPelasCotas, juntarSegmentos, lerEscalaEscrita, type Segmento } from '../../compartilhado/vetoresDaPlanta.ts';
 import { Icone } from '../icones.tsx';
+import { girarVetores, lerVetores, type VetoresDaPagina } from '../vetoresDoPdf.ts';
 
 /**
  * Importa uma planta baixa (imagem ou PDF) e tira dela o formato e o tamanho do salão.
@@ -12,8 +14,11 @@ import { Icone } from '../icones.tsx';
  *   salão, e o sistema procura o contorno ali dentro (ou usa o retângulo).
  * - Contorno irregular: a pessoa clica nos cantos, com zoom, arrastar a
  *   planta, desfazer e refazer.
- * - O tamanho vem da IA (lendo as cotas), da escala do PDF (1:125) ou da
- *   largura digitada.
+ * - O tamanho vem do próprio desenho do PDF (as cotas casadas com as linhas
+ *   de cota, ou a escala escrita na prancha), da escala digitada, da leitura
+ *   feita pelo servidor ou da largura digitada.
+ * - No PDF, o contorno ainda é acertado em cima das paredes desenhadas, e
+ *   cada parede mostra quanto mede.
  */
 
 /** Lado maior da imagem em que se trabalha. Grande, pra dar zoom e clicar no canto certo. */
@@ -45,6 +50,8 @@ interface Fonte {
   tela: HTMLCanvasElement;
   /** Pontos de PDF por pixel da fonte. Só existe quando veio de PDF. */
   pontosPorPixel: number | null;
+  /** Textos e linhas do desenho, em pixels da fonte. Só no PDF que não é foto escaneada. */
+  vetores: VetoresDaPagina | null;
 }
 
 /** A imagem em que a pessoa trabalha: a página toda reduzida ou o recorte do salão. */
@@ -56,6 +63,8 @@ interface Trabalho {
   pixels: ImageData;
   /** Pixels desta imagem por pixel da fonte. */
   fator: number;
+  /** Canto de cima à esquerda do recorte, em pixels da fonte. */
+  origem: Ponto;
 }
 
 type Etapa = 'escolher' | 'marcar' | 'contorno';
@@ -110,7 +119,9 @@ async function lerPdf(arquivo: File): Promise<Fonte> {
     const vista = pagina.getViewport({ scale: escala });
     const { tela } = novaTela(vista.width, vista.height);
     await pagina.render({ canvas: tela, viewport: vista }).promise;
-    return { tela, pontosPorPixel: 1 / escala };
+    // Se não der pra ler o desenho (PDF escaneado, arquivo estranho), segue só com a imagem.
+    const vetores = await lerVetores(pagina, vista).catch(() => null);
+    return { tela, pontosPorPixel: 1 / escala, vetores: vetores && (vetores.segmentos.length > 0 || vetores.textos.length > 0) ? vetores : null };
   } finally {
     void carregamento.destroy();
   }
@@ -122,7 +133,7 @@ async function lerImagem(arquivo: File): Promise<Fonte> {
   const { tela, ctx } = novaTela(bitmap.width * reducao, bitmap.height * reducao);
   ctx.drawImage(bitmap, 0, 0, tela.width, tela.height);
   bitmap.close();
-  return { tela, pontosPorPixel: null };
+  return { tela, pontosPorPixel: null, vetores: null };
 }
 
 /** Gira a página 90° no sentido horário. */
@@ -131,7 +142,7 @@ function girar(fonte: Fonte): Fonte {
   ctx.translate(tela.width, 0);
   ctx.rotate(Math.PI / 2);
   ctx.drawImage(fonte.tela, 0, 0);
-  return { ...fonte, tela };
+  return { ...fonte, tela, vetores: fonte.vetores && girarVetores(fonte.vetores, fonte.tela.height) };
 }
 
 /** Recorta (ou não) a fonte e reduz pro tamanho de trabalho. */
@@ -147,7 +158,48 @@ function trabalhar(fonte: Fonte, recorte?: { x: number; y: number; largura: numb
     altura: tela.height,
     pixels: ctx.getImageData(0, 0, tela.width, tela.height),
     fator: tela.width / r.largura,
+    origem: { x: r.x, y: r.y },
   };
+}
+
+interface EscalaDoDesenho {
+  /** Metros por pixel da fonte. */
+  metrosPorPixel: number;
+  /** A escala 1:N, quando dá pra saber. */
+  n: number | null;
+  texto: string;
+}
+
+/**
+ * Tira a escala do próprio PDF: primeiro pelas cotas (cada número casado com
+ * a linha de cota dele), depois pela escala escrita na prancha.
+ */
+function escalaDoDesenho(fonte: Fonte): EscalaDoDesenho | null {
+  if (!fonte.vetores || !fonte.pontosPorPixel) return null;
+  const papel = METROS_POR_PONTO * fonte.pontosPorPixel;
+  const cotas = escalaPelasCotas(fonte.vetores.textos, fonte.vetores.segmentos);
+  if (cotas) {
+    const metrosPorPixel = arredondarEscala(cotas.metrosPorUnidade, papel);
+    const n = Math.round(metrosPorPixel / papel);
+    const quantas = cotas.apoio === cotas.cotas ? `${cotas.apoio} medidas` : `${cotas.apoio} de ${cotas.cotas} medidas batem`;
+    return { metrosPorPixel, n, texto: `Lido das cotas da planta (${quantas}, escala 1:${n}).` };
+  }
+  const escrita = lerEscalaEscrita(fonte.vetores.textos);
+  if (escrita) return { metrosPorPixel: papel * escrita, n: escrita, texto: `Pela escala 1:${escrita} escrita na planta.` };
+  return null;
+}
+
+/** As linhas do PDF perto do contorno, em pixels da imagem de trabalho, já emendadas. */
+function paredesPerto(fonte: Fonte, t: Trabalho, contorno: Ponto[], folga: number): Segmento[] {
+  if (!fonte.vetores) return [];
+  const c = caixaDe(contorno);
+  const lado = Math.min(c.x1 - c.x0, c.y1 - c.y0);
+  const naImagem = (p: Ponto): Ponto => ({ x: (p.x - t.origem.x) * t.fator, y: (p.y - t.origem.y) * t.fator });
+  const dentro = (p: Ponto) => p.x >= c.x0 - folga && p.x <= c.x1 + folga && p.y >= c.y0 - folga && p.y <= c.y1 + folga;
+  const perto = fonte.vetores.segmentos
+    .map((s) => ({ a: naImagem(s.a), b: naImagem(s.b) }))
+    .filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > lado * 0.05 && (dentro(s.a) || dentro(s.b)));
+  return perto.length <= 4000 ? juntarSegmentos(perto, 2) : perto;
 }
 
 /** A imagem que fica guardada embaixo do salão: a de trabalho, reduzida. */
@@ -201,7 +253,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   const espaco = useRef(false);
   const [medicao, setMedicao] = useState<Medicao | null>(null);
   const [largura, setLargura] = useState('');
-  const [escalaDoDesenho, setEscalaDoDesenho] = useState('');
+  const [escalaDigitada, setEscalaDigitada] = useState('');
   const [nome, setNome] = useState('');
   const [tamanhoDoVisor, setTamanhoDoVisor] = useState({ largura: 800, altura: 500 });
   const [vista, setVista] = useState<Vista>({ zoom: 1, x: 0, y: 0 });
@@ -288,13 +340,21 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   const metrosPelaEscala = (n: number) =>
     fonte?.pontosPorPixel && trabalho && n > 0 ? (METROS_POR_PONTO * n * fonte.pontosPorPixel) / trabalho.fator : 0;
 
-  const medir = async (t: Trabalho, contorno: Ponto[]) => {
+  const medir = async (f: Fonte, t: Trabalho, contorno: Ponto[]) => {
     pedidoDaMedida.current?.abort();
-    // Com a escala do PDF digitada, não precisa perguntar pra IA.
-    const pelaEscala = metrosPelaEscala(lerNumero(escalaDoDesenho.replace(/^1\s*[:/]\s*/, '')));
+    const c = caixaDe(contorno);
+    // Com a escala do PDF digitada, vale ela.
+    const pelaEscala = metrosPelaEscala(lerNumero(escalaDigitada.replace(/^1\s*[:/]\s*/, '')));
     if (pelaEscala > 0) {
-      const c = caixaDe(contorno);
       setLargura(formatar((c.x1 - c.x0) * pelaEscala));
+      return;
+    }
+    // Depois, o que o próprio desenho do PDF diz: sem esperar e sem internet.
+    const doDesenho = escalaDoDesenho(f);
+    if (doDesenho) {
+      setLargura(formatar(((c.x1 - c.x0) * doDesenho.metrosPorPixel) / t.fator));
+      if (doDesenho.n) setEscalaDigitada(String(doDesenho.n));
+      setMedicao({ estado: 'lida', texto: `${doDesenho.texto} Confira e corrija se precisar.` });
       return;
     }
     const controle = new AbortController();
@@ -321,8 +381,18 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     }
   };
 
-  /** Mostra o contorno pronto e já pede as medidas. */
-  const mostrarContorno = (t: Trabalho, contorno: Ponto[], mensagem: string) => {
+  /** Mostra o contorno pronto (acertado nas paredes do PDF, se der) e já pede as medidas. */
+  const mostrarContorno = (f: Fonte, t: Trabalho, achado: Ponto[], mensagem: string) => {
+    let contorno = achado;
+    if (f.vetores) {
+      const c = caixaDe(achado);
+      const tolerancia = Math.max(4, Math.max(c.x1 - c.x0, c.y1 - c.y0) * 0.012);
+      const encaixe = encaixarNasParedes(achado, paredesPerto(f, t, achado, tolerancia * 2), tolerancia);
+      if (encaixe.acertados >= 2) {
+        contorno = encaixe.pontos;
+        mensagem += ` ${encaixe.acertados === achado.length ? 'Todas as paredes' : `${encaixe.acertados} paredes`} ficaram em cima do desenho do PDF.`;
+      }
+    }
     setTrabalho(t);
     setPontos(contorno);
     setAMao(false);
@@ -331,7 +401,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     setAviso(mensagem);
     setLargura('');
     setHistorico({ antes: [], depois: [] });
-    void medir(t, contorno);
+    void medir(f, t, contorno);
   };
 
   /** Primeira tentativa: a página toda. Se não confiar, pede o retângulo. */
@@ -344,7 +414,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     const achado = acharSalao(inteira, 0.04);
     setOcupado('');
     if (achado) {
-      mostrarContorno(inteira, achado, 'Achei o salão. Arraste os cantos pra acertar, ou contorne à mão.');
+      mostrarContorno(f, inteira, achado, 'Achei o salão. Arraste os cantos pra acertar, ou contorne à mão.');
     } else {
       pedidoDaMedida.current?.abort();
       setEtapa('marcar');
@@ -365,7 +435,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     try {
       const f = pdf ? await lerPdf(arquivo) : await lerImagem(arquivo);
       setNome((n) => n || nomeDoArquivo(arquivo.name));
-      setEscalaDoDesenho('');
+      setEscalaDigitada('');
       await comecar(f);
     } catch {
       setOcupado('');
@@ -410,12 +480,13 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
     const achado = acharSalao(t, 0.45);
     setOcupado('');
     if (achado) {
-      mostrarContorno(t, achado, 'Achei as paredes. Arraste os cantos pra acertar; duplo clique numa parede cria um canto.');
+      mostrarContorno(fonte, t, achado, 'Achei as paredes. Arraste os cantos pra acertar; duplo clique numa parede cria um canto.');
     } else {
       // Sem paredes fechadas (salão aberto pro corredor ou deck): usa o retângulo marcado.
       const f = t.fator;
       const r = { x0: (x0 - recorte.x) * f, y0: (y0 - recorte.y) * f, x1: (x0 - recorte.x + w) * f, y1: (y0 - recorte.y + h) * f };
       mostrarContorno(
+        fonte,
         t,
         [
           { x: r.x0, y: r.y0 },
@@ -528,14 +599,14 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   };
 
   const fecharAMao = () => {
-    if (pontos.length < 3 || !trabalho) return;
+    if (pontos.length < 3 || !trabalho || !fonte) return;
     lembrar();
     const ultimo = endireitar(pontos[0]!, pontos.at(-1)!);
     const contorno = [...pontos.slice(0, -1), ultimo];
     setPontos(contorno);
     setFechado(true);
     setAviso('Contorno fechado. Arraste os cantos pra acertar; duplo clique numa parede cria um canto e num canto apaga.');
-    void medir(trabalho, contorno);
+    void medir(fonte, trabalho, contorno);
   };
 
   const contornarAMao = () => {
@@ -565,7 +636,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
   };
 
   const usarEscala = (texto: string) => {
-    setEscalaDoDesenho(texto);
+    setEscalaDigitada(texto);
     const n = lerNumero(texto.replace(/^1\s*[:/]\s*/, ''));
     const m = metrosPelaEscala(n);
     if (m > 0 && larguraPx > 0) {
@@ -711,6 +782,24 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
                     ) : (
                       <polyline points={pontos.map((p) => `${p.x},${p.y}`).join(' ')} className="contorno-aberto" strokeWidth={tamanhoNaTela(2.5)} />
                     ))}
+                  {etapa === 'contorno' && fechado && escala > 0 &&
+                    pontos.map((p, i) => {
+                      const q = pontos[(i + 1) % pontos.length]!;
+                      const metrosDaParede = Math.hypot(q.x - p.x, q.y - p.y) * escala;
+                      if (metrosDaParede < 0.5) return null;
+                      return (
+                        <text
+                          key={`medida-${i}`}
+                          x={(p.x + q.x) / 2}
+                          y={(p.y + q.y) / 2}
+                          className="medida-da-parede"
+                          fontSize={tamanhoNaTela(12)}
+                          strokeWidth={tamanhoNaTela(3.5)}
+                        >
+                          {formatar(metrosDaParede)} m
+                        </text>
+                      );
+                    })}
                   {proximo && (
                     <line
                       x1={pontos.at(-1)!.x}
@@ -838,7 +927,7 @@ export function ImportarPlanta({ aoUsar, aoFechar }: Props) {
                   <span>Escala do PDF</span>
                   <div className="entrada">
                     <i className="antes">1:</i>
-                    <input inputMode="numeric" value={escalaDoDesenho} placeholder="125" onChange={(e) => usarEscala(e.target.value)} />
+                    <input inputMode="numeric" value={escalaDigitada} placeholder="125" onChange={(e) => usarEscala(e.target.value)} />
                   </div>
                 </label>
               )}

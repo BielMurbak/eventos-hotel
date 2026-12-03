@@ -1320,6 +1320,17 @@ button.so-icone.microfone[aria-pressed='true'] {
   height: 100%;
 }
 
+.medida-da-parede {
+  fill: var(--destaque-forte);
+  stroke: #ffffff;
+  paint-order: stroke;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
 .contorno-fechado {
   fill: rgb(29 78 95 / 18%);
   stroke: var(--destaque);
