@@ -1,4 +1,4 @@
-import type { Canto, Evento, Movel, TipoEvento } from './tipos.ts';
+import type { Canto, Corrimao, Evento, Movel, TipoDeFixo, TipoEvento } from './tipos.ts';
 
 export const NOMES_TIPO: Record<TipoEvento, string> = {
   banquete: 'Banquete ou jantar',
@@ -155,6 +155,20 @@ export const FIXOS_PADRAO = {
   escada: { nome: 'Escada', largura: 2, profundidade: 1.5, tapaVisao: false },
   desnivel: { nome: 'Desnível', largura: 3, profundidade: 2, tapaVisao: false },
   divisoria: { nome: 'Divisória', largura: 3, profundidade: 0.15, tapaVisao: true },
+  vidro: { nome: 'Divisória de vidro', largura: 3, profundidade: 0.1, tapaVisao: false },
   balcao: { nome: 'Balcão fixo', largura: 2.5, profundidade: 0.7, tapaVisao: false },
   outro: { nome: 'Item fixo', largura: 1, profundidade: 1, tapaVisao: false },
 } as const;
+
+/** O que dá pra adicionar no salão, já com o tamanho comum. A escadinha é uma escada curta, de palco ou de mezanino. */
+export const MODELOS_DE_FIXO: { id: string; rotulo: string; tipo: TipoDeFixo; nome: string; largura: number; profundidade: number; altura?: number; corrimao?: Corrimao }[] = [
+  { id: 'pilar', rotulo: 'Pilar ou coluna', tipo: 'pilar', ...FIXOS_PADRAO.pilar },
+  { id: 'escada', rotulo: 'Escada com corrimão', tipo: 'escada', ...FIXOS_PADRAO.escada, altura: 0.6, corrimao: 'dois_lados' },
+  { id: 'escadinha', rotulo: 'Escadinha (3 degraus)', tipo: 'escada', nome: 'Escadinha', largura: 1.2, profundidade: 0.9, altura: 0.5, corrimao: 'um_lado' },
+  { id: 'desnivel', rotulo: 'Desnível (piso mais alto)', tipo: 'desnivel', ...FIXOS_PADRAO.desnivel, altura: 0.2 },
+  { id: 'mezanino', rotulo: 'Mezanino com guarda-corpo', tipo: 'desnivel', nome: 'Mezanino', largura: 4, profundidade: 3, altura: 0.6, corrimao: 'volta' },
+  { id: 'divisoria', rotulo: 'Divisória ou parede', tipo: 'divisoria', ...FIXOS_PADRAO.divisoria },
+  { id: 'vidro', rotulo: 'Divisória de vidro', tipo: 'vidro', ...FIXOS_PADRAO.vidro },
+  { id: 'balcao', rotulo: 'Balcão fixo', tipo: 'balcao', ...FIXOS_PADRAO.balcao },
+  { id: 'outro', rotulo: 'Outro', tipo: 'outro', ...FIXOS_PADRAO.outro },
+];

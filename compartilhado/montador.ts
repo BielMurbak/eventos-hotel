@@ -10,6 +10,7 @@ import {
 import { aplicarEscolha, mesasEscolhidas } from "./mesas.ts";
 import {
   distancia,
+  ehPorta,
   formaRetangular,
   girar,
   limites,
@@ -69,7 +70,7 @@ export function montar(
 ): Item[] {
   const plano = aplicarEscolha(original, evento);
   const corredores =
-    evento.portas.length > 1 ? CORREDORES : CORREDORES.slice(0, 1);
+    evento.portas.filter(ehPorta).length > 1 ? CORREDORES : CORREDORES.slice(0, 1);
   const folgas = FOLGAS[evento.espacamento];
   const maxima = folgas[0]!;
   let melhor: { itens: Item[]; nota: number } | undefined;

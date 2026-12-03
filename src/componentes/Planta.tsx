@@ -3,9 +3,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from '
 import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import { arredondar, mudarCantos, podeRedimensionar } from '../../compartilhado/edicao.ts';
 import {
+  alturaDoFixo,
+  alturasDaAbertura,
   cadeirasDaMesa,
   contorno,
   corpo,
+  corrimaoDoFixo,
+  degrausDaEscada,
+  ehPorta,
   dentroDoPoligono,
   encaixarNaParede,
   girar,
@@ -469,7 +474,7 @@ export function Planta({
                     ) : (
                       <Rect x={-largura / 2} y={-profundidade / 2} width={largura} height={profundidade} {...estilo} hitStrokeWidth={14} />
                     )}
-                    {!f.redondo && <DesenhoDoFixo tipo={f.tipo} largura={largura} profundidade={profundidade} />}
+                    {!f.redondo && <DesenhoDoFixo fixo={f} largura={largura} profundidade={profundidade} />}
                     {marcado && podeMexer && !f.redondo && (
                       <AlcasDeTamanho
                         largura={largura}
@@ -564,6 +569,15 @@ export function Planta({
               const marcada = selecao.tipo === 'porta' && selecao.id === porta.id;
               const { inicio, fim, centro, paraDentro } = local;
               const angulo = anguloDeLeitura(inicio, fim);
+              const entrada = ehPorta(porta);
+              // Janela e vidro: traço azul com um fio branco no meio, como na planta de arquiteto.
+              const cor = entrada ? CORES.porta : COR_DO_VIDRO;
+              const pontosDaPorta = [
+                (inicio.x - centro.x) * escala,
+                (inicio.y - centro.y) * escala,
+                (fim.x - centro.x) * escala,
+                (fim.y - centro.y) * escala,
+              ];
               return (
                 <Group key={porta.id}>
                   <Text
@@ -574,25 +588,20 @@ export function Planta({
                     offsetX={85}
                     offsetY={6}
                     align="center"
-                    text={porta.nome}
-                    fontSize={11.5}
+                    text={entrada ? porta.nome : `${porta.nome} · ${porta.tipo === 'janela' ? `peitoril ${metrosCurtos(alturasDaAbertura(porta).peitoril)}` : 'vidro'}`}
+                    fontSize={entrada ? 11.5 : 10.5}
                     fontFamily={FONTE}
-                    fontStyle="bold"
-                    fill={CORES.porta}
+                    fontStyle={entrada ? 'bold' : 'normal'}
+                    fill={cor}
                     listening={false}
                   />
                   {/* A porta é arrastada pelo centro e só anda pela linha das paredes. */}
                   <Line
                     x={px(centro.x)}
                     y={py(centro.y)}
-                    points={[
-                      (inicio.x - centro.x) * escala,
-                      (inicio.y - centro.y) * escala,
-                      (fim.x - centro.x) * escala,
-                      (fim.y - centro.y) * escala,
-                    ]}
-                    stroke={marcada ? CORES.selecao : CORES.porta}
-                    strokeWidth={marcada ? 11 : 9}
+                    points={pontosDaPorta}
+                    stroke={marcada ? CORES.selecao : cor}
+                    strokeWidth={marcada ? 11 : entrada ? 9 : 8}
                     hitStrokeWidth={26}
                     draggable={podeMexer}
                     onClick={() => podeMexer && acoes.aoSelecionar?.({ tipo: 'porta', id: porta.id })}
@@ -614,6 +623,9 @@ export function Planta({
                       acoes.aoMudarEvento?.({ ...evento, portas: evento.portas.map((p) => (p.id === nova.id ? nova : p)) });
                     }}
                   />
+                  {!entrada && (
+                    <Line x={px(centro.x)} y={py(centro.y)} points={pontosDaPorta} stroke="#ffffff" strokeWidth={porta.tipo === 'vidro' ? 1.5 : 2.5} listening={false} />
+                  )}
                 </Group>
               );
             })}
@@ -1080,23 +1092,38 @@ const COR_DO_FIXO: Record<Fixo['tipo'], string> = {
   escada: '#e4e7e9',
   desnivel: '#fbe8c8',
   divisoria: CORES.parede,
+  vidro: '#cfe7f1',
   balcao: '#8a6242',
   outro: CORES.fixo,
 };
 
-/** Os detalhes de cada tipo: degraus da escada, hachura do desnível. */
-function DesenhoDoFixo({ tipo, largura, profundidade }: { tipo: Fixo['tipo']; largura: number; profundidade: number }) {
+const COR_DO_VIDRO = '#4f9cc4';
+const COR_DO_CORRIMAO = '#3b4a52';
+
+const metrosCurtos = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+
+/** Os detalhes de cada tipo: degraus e corrimão da escada, hachura e guarda-corpo do desnível, vidro. */
+function DesenhoDoFixo({ fixo, largura, profundidade }: { fixo: Fixo; largura: number; profundidade: number }) {
+  const { tipo } = fixo;
+  const corrimao = corrimaoDoFixo(fixo);
   if (tipo === 'escada') {
-    const degraus = Math.max(3, Math.round(profundidade / 9));
+    const degraus = degrausDaEscada(fixo);
+    const meiaL = largura / 2;
+    const meiaP = profundidade / 2;
+    // Corrimão: uma linha grossa rente à borda, de um lado (o esquerdo) ou dos dois.
+    const lados = corrimao === 'dois_lados' ? [-1, 1] : corrimao === 'um_lado' ? [-1] : [];
     return (
       <Group listening={false}>
         {Array.from({ length: degraus - 1 }, (_, k) => {
-          const y = -profundidade / 2 + (profundidade / degraus) * (k + 1);
-          return <Line key={k} points={[-largura / 2, y, largura / 2, y]} stroke={CORES.parede} strokeWidth={1} />;
+          const y = -meiaP + (profundidade / degraus) * (k + 1);
+          return <Line key={k} points={[-meiaL, y, meiaL, y]} stroke={CORES.parede} strokeWidth={1} />;
         })}
+        {lados.map((lado) => (
+          <Line key={lado} points={[lado * (meiaL - 3), meiaP, lado * (meiaL - 3), -meiaP]} stroke={COR_DO_CORRIMAO} strokeWidth={2.5} lineCap="round" />
+        ))}
         {/* Seta subindo a escada. */}
-        <Line points={[0, profundidade / 2 - 4, 0, -profundidade / 2 + 6]} stroke={CORES.parede} strokeWidth={1.2} />
-        <Line points={[-4, -profundidade / 2 + 11, 0, -profundidade / 2 + 5, 4, -profundidade / 2 + 11]} stroke={CORES.parede} strokeWidth={1.2} />
+        <Line points={[0, meiaP - 4, 0, -meiaP + 6]} stroke={CORES.parede} strokeWidth={1.2} />
+        <Line points={[-4, -meiaP + 11, 0, -meiaP + 5, 4, -meiaP + 11]} stroke={CORES.parede} strokeWidth={1.2} />
       </Group>
     );
   }
@@ -1106,16 +1133,45 @@ function DesenhoDoFixo({ tipo, largura, profundidade }: { tipo: Fixo['tipo']; la
     for (let d = -profundidade; d < largura; d += passo) {
       linhas.push([-largura / 2 + d, profundidade / 2, -largura / 2 + d + profundidade, -profundidade / 2]);
     }
+    const meiaL = largura / 2;
+    const meiaP = profundidade / 2;
     return (
-      <Group
-        listening={false}
-        clipFunc={(ctx) => {
-          ctx.rect(-largura / 2, -profundidade / 2, largura, profundidade);
-        }}
-      >
-        {linhas.map((pontos, k) => (
-          <Line key={k} points={pontos} stroke="#c98a12" strokeWidth={1} opacity={0.7} />
-        ))}
+      <Group listening={false}>
+        <Group
+          clipFunc={(ctx) => {
+            ctx.rect(-meiaL, -meiaP, largura, profundidade);
+          }}
+        >
+          {linhas.map((pontos, k) => (
+            <Line key={k} points={pontos} stroke="#c98a12" strokeWidth={1} opacity={0.7} />
+          ))}
+        </Group>
+        {/* Guarda-corpo no fundo e nos lados; a frente fica aberta pra subir. */}
+        {corrimao === 'volta' && (
+          <Line points={[-meiaL + 2, meiaP, -meiaL + 2, -meiaP + 2, meiaL - 2, -meiaP + 2, meiaL - 2, meiaP]} stroke={COR_DO_VIDRO} strokeWidth={3} />
+        )}
+        {largura > 50 && profundidade > 22 && (
+          // Em pé, mesmo com a peça girada.
+          <Text
+            width={80}
+            offsetX={40}
+            offsetY={6}
+            rotation={-fixo.rotacao}
+            align="center"
+            text={`+${metrosCurtos(alturaDoFixo(fixo))}`}
+            fontSize={11}
+            fontStyle="bold"
+            fontFamily={FONTE}
+            fill="#8a5a00"
+          />
+        )}
+      </Group>
+    );
+  }
+  if (tipo === 'vidro') {
+    return (
+      <Group listening={false}>
+        <Line points={[-largura / 2, 0, largura / 2, 0]} stroke={COR_DO_VIDRO} strokeWidth={Math.max(1.5, profundidade * 0.35)} />
       </Group>
     );
   }

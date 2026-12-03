@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { colarItens, dividirParede, girarJuntos, mudarCantos, redimensionarItem, tirarCanto, trocarSala } from '../compartilhado/edicao.ts';
-import { area, conferirCadastro, contorno, corpo, localizarPorta } from '../compartilhado/geometria.ts';
+import {
+  alturaDoFixo,
+  alturasDaAbertura,
+  area,
+  conferirCadastro,
+  contorno,
+  corpo,
+  corrimaoDoFixo,
+  degrausDaEscada,
+  ehPorta,
+  localizarPorta,
+} from '../compartilhado/geometria.ts';
+import { Cena } from '../compartilhado/cena.ts';
 import { distanciasAteParedes, montarFileiras, montarFolha, textoDaMontagem } from '../compartilhado/montagem.ts';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../compartilhado/salas.ts';
@@ -192,5 +204,38 @@ describe('mudar o tamanho de uma peça puxando', () => {
     const coladas = colarItens([{ ...itens[0]!, travado: true }], 1);
     expect(coladas[0]).toMatchObject({ x: 6, y: 3, travado: false, rotulo: '', movelId: 'bar' });
     expect(coladas[0]!.id).not.toBe('a');
+  });
+});
+
+describe('janelas, vidros, escadas e desníveis', () => {
+  const janela = { id: 'j', nome: 'Janela', tipo: 'janela' as const, parede: 0, posicao: 3, largura: 1.5, livre: 0 };
+
+  it('janela e vidro não contam como entrada', () => {
+    const e = eventoExemplo();
+    const comJanela = { ...e, portas: [...e.portas, janela] };
+    expect(new Cena(comJanela).portas).toHaveLength(new Cena(e).portas.length);
+    expect(ehPorta(janela)).toBe(false);
+    expect(ehPorta(e.portas[0]!)).toBe(true);
+  });
+
+  it('cada abertura tem uma altura comum, e a porta não tem peitoril', () => {
+    expect(alturasDaAbertura(janela)).toEqual({ peitoril: 1, altura: 1.2 });
+    expect(alturasDaAbertura({ ...janela, tipo: 'vidro' })).toEqual({ peitoril: 0, altura: 2.4 });
+    expect(alturasDaAbertura({ tipo: undefined, peitoril: 1, altura: undefined }).peitoril).toBe(0);
+  });
+
+  it('janela que passa do teto vira problema no cadastro', () => {
+    const e = eventoExemplo();
+    const alta = { ...e, portas: [...e.portas, { ...janela, peitoril: 1.5, altura: 2 }] };
+    expect(conferirCadastro(alta).some((m) => m.includes('passa da altura da parede'))).toBe(true);
+    expect(conferirCadastro({ ...e, portas: [...e.portas, janela] })).toEqual(conferirCadastro(e));
+  });
+
+  it('escada tem degraus de até 18 cm e já vem com corrimão', () => {
+    const escada = { tipo: 'escada' as const, altura: 1 };
+    expect(degrausDaEscada(escada)).toBe(6);
+    expect(corrimaoDoFixo({ tipo: 'escada' })).toBe('dois_lados');
+    expect(corrimaoDoFixo({ tipo: 'desnivel' })).toBe('nenhum');
+    expect(alturaDoFixo({ tipo: 'desnivel' })).toBe(0.2);
   });
 });

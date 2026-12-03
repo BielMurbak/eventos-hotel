@@ -6,6 +6,7 @@ import {
   formaDoFixo,
   formaRetangular,
   girar,
+  ehPorta,
   localizarPorta,
   maximoPorTamanho,
   noTamanho,
@@ -96,7 +97,8 @@ export class Cena {
   ) {
     this.sala = contorno(evento.sala.pontos);
     this.moveis = new Map(evento.moveis.map((m) => [m.id, m]));
-    this.portas = evento.portas.flatMap((porta) => {
+    // Janela e vidro ficam na parede, mas não são entrada: não entram aqui.
+    this.portas = evento.portas.filter(ehPorta).flatMap((porta) => {
       const local = localizarPorta(porta, evento.sala.pontos);
       return local ? [{ porta, areaLivre: local.areaLivre, centro: local.centro, paraDentro: local.paraDentro }] : [];
     });

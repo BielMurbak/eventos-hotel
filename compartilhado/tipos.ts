@@ -69,10 +69,23 @@ export const portaSchema = z.object({
   largura: tamanho,
   /** Quanto precisa ficar livre pra dentro da sala. */
   livre: z.number().finite().min(0).max(10),
+  /**
+   * O que é a abertura: porta (entra e sai gente), janela (com peitoril) ou
+   * vidro (do chão pra cima, como vitrine ou parede de vidro). Só porta conta como entrada.
+   */
+  tipo: z.enum(['porta', 'janela', 'vidro']).optional(),
+  /** Altura do chão até a parte de baixo da janela. */
+  peitoril: z.number().finite().min(0).max(5).optional(),
+  /** Altura da abertura. */
+  altura: z.number().finite().positive().max(10).optional(),
 });
 
+export const TIPOS_DE_ABERTURA = ['porta', 'janela', 'vidro'] as const;
+
 /** O que é o item fixo: muda o desenho na planta e no 3D. Mesa nenhuma vai em cima de um item fixo. */
-export const TIPOS_DE_FIXO = ['pilar', 'escada', 'desnivel', 'divisoria', 'balcao', 'outro'] as const;
+export const TIPOS_DE_FIXO = ['pilar', 'escada', 'desnivel', 'divisoria', 'vidro', 'balcao', 'outro'] as const;
+/** Corrimão da escada (de um lado ou dos dois) ou guarda-corpo em volta do desnível. */
+export const CORRIMAOS = ['nenhum', 'um_lado', 'dois_lados', 'volta'] as const;
 
 export const fixoSchema = z.object({
   id: texto(60).min(1),
@@ -86,6 +99,13 @@ export const fixoSchema = z.object({
   /** Pilares e paredes tapam a visão; um balcão baixo, não. */
   tapaVisao: z.boolean().default(true),
   tipo: z.enum(TIPOS_DE_FIXO).default('pilar'),
+  /**
+   * Altura: quanto a escada sobe, quanto o piso do desnível fica mais alto, ou a
+   * altura da divisória, do vidro e do balcão. Sem isso, vale a altura comum do tipo.
+   */
+  altura: z.number().finite().positive().max(10).optional(),
+  /** Escada: corrimão de um lado ou dos dois. Desnível: guarda-corpo em volta. */
+  corrimao: z.enum(CORRIMAOS).optional(),
 });
 
 export const CATEGORIAS = ['mesa_redonda', 'mesa_retangular', 'cadeira', 'estrutura'] as const;
@@ -171,7 +191,7 @@ export const eventoSchema = z
       /** Evento ao ar livre: sem paredes, só o limite da área. */
       aberto: z.boolean().default(false),
     }),
-    portas: z.array(portaSchema).max(20),
+    portas: z.array(portaSchema).max(40),
     fixos: z.array(fixoSchema).max(60),
     setores: z.array(setorSchema).max(30).default([]),
     moveis: z.array(movelSchema).min(1).max(40),
@@ -284,6 +304,8 @@ export type Canto = z.infer<typeof cantoSchema>;
 export type Porta = z.infer<typeof portaSchema>;
 export type Fundo = z.infer<typeof fundoSchema>;
 export type TipoDeFixo = (typeof TIPOS_DE_FIXO)[number];
+export type Corrimao = (typeof CORRIMAOS)[number];
+export type TipoDeAbertura = (typeof TIPOS_DE_ABERTURA)[number];
 export type Setor = z.infer<typeof setorSchema>;
 export type Piso = (typeof PISOS)[number];
 export type Fixo = z.infer<typeof fixoSchema>;

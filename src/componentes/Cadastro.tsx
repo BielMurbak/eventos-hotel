@@ -3,9 +3,22 @@ import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compar
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { avisoDeMesas, ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
-import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, FIXOS_PADRAO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
+import { alturaDoFixo, alturasDaAbertura, corrimaoDoFixo, degrausDaEscada } from '../../compartilhado/geometria.ts';
+import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, FIXOS_PADRAO, MODELOS_DE_FIXO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
-import { CATEGORIAS, PAPEIS, TIPOS_DE_FIXO, TIPOS_EVENTO, type Evento, type Movel, type TipoDeFixo, type TipoEvento } from '../../compartilhado/tipos.ts';
+import {
+  CATEGORIAS,
+  PAPEIS,
+  TIPOS_DE_ABERTURA,
+  TIPOS_DE_FIXO,
+  TIPOS_EVENTO,
+  type Corrimao,
+  type Evento,
+  type Movel,
+  type TipoDeAbertura,
+  type TipoDeFixo,
+  type TipoEvento,
+} from '../../compartilhado/tipos.ts';
 import { Icone } from '../icones.tsx';
 import { salaoDoEvento, usarSalao, useSaloes } from '../saloes.ts';
 import { Marcar, Numero, Secao, Texto } from './Campos.tsx';
@@ -31,8 +44,31 @@ const NOMES_DE_FIXO: Record<TipoDeFixo, string> = {
   escada: 'Escada',
   desnivel: 'Desnível (degrau, rampa)',
   divisoria: 'Divisória ou parede',
+  vidro: 'Divisória de vidro',
   balcao: 'Balcão fixo',
   outro: 'Outro',
+};
+
+const NOMES_DE_ABERTURA: Record<TipoDeAbertura, string> = {
+  porta: 'Porta',
+  janela: 'Janela',
+  vidro: 'Vidro do chão pra cima',
+};
+
+/** Os tipos que têm altura pra digitar, e o que ela quer dizer em cada um. */
+const ROTULO_DA_ALTURA: Partial<Record<TipoDeFixo, string>> = {
+  escada: 'Sobe',
+  desnivel: 'Altura do piso',
+  divisoria: 'Altura',
+  vidro: 'Altura',
+  balcao: 'Altura',
+};
+
+const NOMES_DE_CORRIMAO: Record<Corrimao, string> = {
+  nenhum: 'Sem corrimão',
+  um_lado: 'Corrimão de um lado',
+  dois_lados: 'Corrimão dos dois lados',
+  volta: 'Guarda-corpo de vidro',
 };
 
 const ESPACOS: { id: Evento['espacamento']; nome: string; dica: string }[] = [
@@ -503,8 +539,8 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
         {area(contorno(pontos)).toFixed(0)} m². No modo de desenho, arraste os círculos pra mover os cantos e os losangos pra curvar as paredes.
       </p>
 
-      <Secao titulo="Portas" resumo={String(evento.portas.length)} aberta>
-        <p className="dica">Arraste as portas na planta. Elas só andam pelas paredes.</p>
+      <Secao titulo="Portas, janelas e vidros" resumo={String(evento.portas.length)} aberta>
+        <p className="dica">Arraste na planta: elas só andam pelas paredes. Janela e vidro não contam como entrada.</p>
         {evento.portas.map((porta, i) => {
           const salvar = (parte: Partial<typeof porta>, campo: string) =>
             aoMudar(mudarCantos(evento, pontos, trocar(evento.portas, i, parte)), `porta-${porta.id}-${campo}`);
@@ -516,34 +552,68 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
               onFocus={() => aoSelecionar({ tipo: 'porta', id: porta.id })}
             >
               <div className="linha">
+                <label className="campo">
+                  <span>Tipo</span>
+                  <select
+                    value={porta.tipo ?? 'porta'}
+                    onChange={(e) => {
+                      const tipo = e.target.value as TipoDeAbertura;
+                      // Janela e vidro não precisam de espaço livre na frente; a altura volta pro comum do tipo.
+                      salvar({ tipo, livre: tipo === 'porta' ? Math.max(porta.livre, 1.2) : 0, peitoril: undefined, altura: undefined }, '');
+                    }}
+                  >
+                    {TIPOS_DE_ABERTURA.map((t) => (
+                      <option key={t} value={t}>
+                        {NOMES_DE_ABERTURA[t]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <Texto rotulo="Nome" valor={porta.nome} aoMudar={(nome) => salvar({ nome }, 'nome')} />
                 <button type="button" className="so-icone" aria-label={`Remover ${porta.nome}`} onClick={() => aoMudar({ ...evento, portas: tirar(evento.portas, i) })}>
                   <Icone nome="remover" />
                 </button>
               </div>
               <div className="linha">
-                <Numero rotulo="Largura" unidade="m" passo={0.1} minimo={0.5} maximo={20} valor={porta.largura} aoMudar={(largura) => salvar({ largura }, 'largura')} />
-                <Numero rotulo="Deixar livre" unidade="m" passo={0.1} maximo={10} valor={porta.livre} aoMudar={(livre) => salvar({ livre }, 'livre')} />
+                <Numero rotulo="Largura" unidade="m" passo={0.1} minimo={0.3} maximo={40} valor={porta.largura} aoMudar={(largura) => salvar({ largura }, 'largura')} />
+                {(porta.tipo ?? 'porta') === 'porta' ? (
+                  <Numero rotulo="Deixar livre" unidade="m" passo={0.1} maximo={10} valor={porta.livre} aoMudar={(livre) => salvar({ livre }, 'livre')} />
+                ) : (
+                  <>
+                    {porta.tipo === 'janela' && (
+                      <Numero rotulo="Peitoril" unidade="m" passo={0.1} maximo={2.5} valor={alturasDaAbertura(porta).peitoril} aoMudar={(peitoril) => salvar({ peitoril }, 'peitoril')} />
+                    )}
+                    <Numero rotulo="Altura" unidade="m" passo={0.1} minimo={0.3} maximo={2.8} valor={alturasDaAbertura(porta).altura} aoMudar={(altura) => salvar({ altura }, 'altura')} />
+                  </>
+                )}
               </div>
             </div>
           );
         })}
-        <button
-          type="button"
-          disabled={evento.portas.length >= 20}
-          onClick={() => {
-            // Começa no meio da parede mais comprida que ainda não tem porta.
-            const livres = paredesDaSala(pontos)
-              .map((p, parede) => ({ parede, comprimento: p.comprimento, ocupada: evento.portas.some((x) => x.parede === parede) }))
-              .sort((x, y) => Number(x.ocupada) - Number(y.ocupada) || y.comprimento - x.comprimento);
-            const { parede, comprimento } = livres[0]!;
-            const nova = { id: novoId('porta'), nome: 'Nova porta', parede, posicao: comprimento / 2, largura: Math.min(1.2, comprimento), livre: 1.2 };
-            aoMudar({ ...evento, portas: [...evento.portas, nova] });
-            aoSelecionar({ tipo: 'porta', id: nova.id });
-          }}
-        >
-          <Icone nome="porta" /> Adicionar porta
-        </button>
+        <div className="linha">
+          {(['porta', 'janela'] as const).map((tipo) => (
+            <button
+              key={tipo}
+              type="button"
+              disabled={evento.portas.length >= 40}
+              onClick={() => {
+                // Começa no meio da parede mais comprida que ainda está vazia.
+                const livres = paredesDaSala(pontos)
+                  .map((p, parede) => ({ parede, comprimento: p.comprimento, ocupada: evento.portas.some((x) => x.parede === parede) }))
+                  .sort((x, y) => Number(x.ocupada) - Number(y.ocupada) || y.comprimento - x.comprimento);
+                const { parede, comprimento } = livres[0]!;
+                const nova =
+                  tipo === 'porta'
+                    ? { id: novoId('porta'), nome: 'Nova porta', parede, posicao: comprimento / 2, largura: Math.min(1.2, comprimento), livre: 1.2 }
+                    : { id: novoId('janela'), nome: 'Janela', tipo, parede, posicao: comprimento / 2, largura: Math.min(1.5, comprimento), livre: 0 };
+                aoMudar({ ...evento, portas: [...evento.portas, nova] });
+                aoSelecionar({ tipo: 'porta', id: nova.id });
+              }}
+            >
+              <Icone nome="porta" /> {tipo === 'porta' ? 'Adicionar porta' : 'Adicionar janela'}
+            </button>
+          ))}
+        </div>
       </Secao>
 
       <Secao titulo="Pilares, escadas e itens fixos" resumo={String(evento.fixos.length)} aberta>
@@ -565,7 +635,7 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
                     value={fixo.tipo}
                     onChange={(e) => {
                       const tipo = e.target.value as TipoDeFixo;
-                      salvar({ tipo, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, redondo: tipo === 'pilar' ? fixo.redondo : false }, '');
+                      salvar({ tipo, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, redondo: tipo === 'pilar' ? fixo.redondo : false, altura: undefined, corrimao: undefined }, '');
                     }}
                   >
                     {TIPOS_DE_FIXO.map((t) => (
@@ -597,6 +667,38 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
                   <Numero rotulo="Girar" unidade="°" minimo={-360} maximo={360} valor={fixo.rotacao} aoMudar={(rotacao) => salvar({ rotacao }, 'rotacao')} />
                 )}
               </div>
+              {(ROTULO_DA_ALTURA[fixo.tipo] || fixo.tipo === 'escada' || fixo.tipo === 'desnivel') && (
+                <div className="linha">
+                  {ROTULO_DA_ALTURA[fixo.tipo] && (
+                    <Numero
+                      rotulo={ROTULO_DA_ALTURA[fixo.tipo]!}
+                      unidade="m"
+                      passo={0.05}
+                      minimo={0.05}
+                      maximo={fixo.tipo === 'escada' ? 6 : 4}
+                      valor={alturaDoFixo(fixo)}
+                      aoMudar={(altura) => salvar({ altura }, 'altura')}
+                    />
+                  )}
+                  {(fixo.tipo === 'escada' || fixo.tipo === 'desnivel') && (
+                    <label className="campo">
+                      <span>{fixo.tipo === 'escada' ? 'Corrimão' : 'Proteção'}</span>
+                      <select value={corrimaoDoFixo(fixo)} onChange={(e) => salvar({ corrimao: e.target.value as Corrimao }, '')}>
+                        {(fixo.tipo === 'escada' ? (['nenhum', 'um_lado', 'dois_lados'] as const) : (['nenhum', 'volta'] as const)).map((c) => (
+                          <option key={c} value={c}>
+                            {c === 'nenhum' && fixo.tipo === 'desnivel' ? 'Sem guarda-corpo' : NOMES_DE_CORRIMAO[c]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              )}
+              {fixo.tipo === 'escada' && (
+                <p className="dica">
+                  {degrausDaEscada(fixo)} degraus de {Math.round((alturaDoFixo(fixo) / degrausDaEscada(fixo)) * 100)} cm. A seta da planta aponta pra onde a escada sobe.
+                </p>
+              )}
               {fixo.tipo === 'pilar' && <Marcar rotulo="É redondo" valor={fixo.redondo} aoMudar={(redondo) => salvar({ redondo }, '')} />}
               <Marcar rotulo="Tapa a visão (pilar ou parede)" valor={fixo.tapaVisao} aoMudar={(tapaVisao) => salvar({ tapaVisao }, '')} />
             </div>
@@ -608,19 +710,20 @@ function AbaSalao({ evento, editandoSala, selecao, aoMudar, aoEditarSala, aoSele
             value=""
             disabled={evento.fixos.length >= 60}
             onChange={(e) => {
-              const tipo = e.target.value as TipoDeFixo;
-              const { nome, largura, profundidade, tapaVisao } = FIXOS_PADRAO[tipo];
-              const novo = { id: novoId('fixo'), nome, ...meio, largura, profundidade, rotacao: 0, redondo: false, tapaVisao, tipo };
+              const modelo = MODELOS_DE_FIXO.find((m) => m.id === e.target.value);
+              if (!modelo) return;
+              const { tipo, nome, largura, profundidade, altura, corrimao } = modelo;
+              const novo = { id: novoId('fixo'), nome, ...meio, largura, profundidade, rotacao: 0, redondo: false, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, tipo, altura, corrimao };
               aoMudar({ ...evento, fixos: [...evento.fixos, novo] });
               aoSelecionar({ tipo: 'fixo', id: novo.id });
             }}
           >
             <option value="" disabled>
-              Pilar, escada, desnível...
+              Pilar, escada, desnível, vidro...
             </option>
-            {TIPOS_DE_FIXO.map((t) => (
-              <option key={t} value={t}>
-                {NOMES_DE_FIXO[t]}
+            {MODELOS_DE_FIXO.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.rotulo}
               </option>
             ))}
           </select>

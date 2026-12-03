@@ -1,4 +1,4 @@
-import type { Evento, Fixo, Item, Movel, Ponto, Porta } from './tipos.ts';
+import type { Corrimao, Evento, Fixo, Item, Movel, Ponto, Porta } from './tipos.ts';
 
 /** Forma convexa: um contorno (1 ponto = círculo) engordado por um raio. */
 export interface Forma {
@@ -401,6 +401,42 @@ export interface PortaNaSala {
   comprimentoParede: number;
 }
 
+/** Altura das paredes do salão, no 3D e na conferência das janelas. */
+export const ALTURA_DA_PAREDE = 2.8;
+
+export const NOME_DA_ABERTURA = { porta: 'A porta', janela: 'A janela', vidro: 'O vidro' } as const;
+
+/** Altura comum de cada item fixo, quando não foi digitada. */
+const ALTURA_DO_FIXO: Record<Fixo['tipo'], number> = {
+  pilar: ALTURA_DA_PAREDE,
+  escada: 0.6,
+  desnivel: 0.2,
+  divisoria: 2.2,
+  vidro: 2.2,
+  balcao: 1.05,
+  outro: 1,
+};
+
+export const alturaDoFixo = (f: Pick<Fixo, 'tipo' | 'altura'>) => f.altura ?? ALTURA_DO_FIXO[f.tipo];
+
+/** Escada já vem com corrimão dos dois lados; o resto, sem. */
+export const corrimaoDoFixo = (f: Pick<Fixo, 'tipo' | 'corrimao'>): Corrimao => f.corrimao ?? (f.tipo === 'escada' ? 'dois_lados' : 'nenhum');
+
+/** Degraus de uns 17 cm. */
+export const degrausDaEscada = (f: Pick<Fixo, 'tipo' | 'altura'>) => Math.max(2, Math.ceil(alturaDoFixo(f) / 0.18 - 1e-6));
+
+/** Só porta conta como entrada; janela e vidro ficam na parede, mas ninguém passa. */
+export const ehPorta = (p: Pick<Porta, 'tipo'>) => (p.tipo ?? 'porta') === 'porta';
+
+/** Altura comum de cada abertura, quando não foi digitada. */
+const ABERTURA_PADRAO = { porta: { peitoril: 0, altura: 2.2 }, janela: { peitoril: 1, altura: 1.2 }, vidro: { peitoril: 0, altura: 2.4 } } as const;
+
+/** De onde até onde vai a abertura, em altura (metros do chão). */
+export function alturasDaAbertura(p: Pick<Porta, 'tipo' | 'peitoril' | 'altura'>): { peitoril: number; altura: number } {
+  const padrao = ABERTURA_PADRAO[p.tipo ?? 'porta'];
+  return { peitoril: p.tipo === 'porta' || !p.tipo ? 0 : (p.peitoril ?? padrao.peitoril), altura: p.altura ?? padrao.altura };
+}
+
 export function localizarPorta(porta: Porta, cantos: CantoDaSala[]): PortaNaSala | null {
   const parede = paredesDaSala(cantos)[porta.parede];
   if (!parede || parede.comprimento === 0) return null;
@@ -451,17 +487,20 @@ export function conferirCadastro(evento: Evento): string[] {
   }
   for (const par of cruzadas) erros.push(`As paredes ${par} se cruzam ou se encostam.`);
 
+  const nomeDe = (p: Porta) => `${NOME_DA_ABERTURA[p.tipo ?? 'porta']} "${p.nome}"`;
   const portas = evento.portas.flatMap((porta) => {
     const local = localizarPorta(porta, cantos);
     if (!local) {
-      erros.push(`A porta "${porta.nome}" está numa parede que não existe.`);
+      erros.push(`${nomeDe(porta)} está numa parede que não existe.`);
       return [];
     }
     const sobra = porta.posicao + porta.largura / 2 - local.comprimentoParede;
     if (porta.posicao - porta.largura / 2 < -0.001 || sobra > 0.001) {
-      erros.push(
-        `A porta "${porta.nome}" não cabe na parede ${porta.parede + 1}, que tem ${local.comprimentoParede.toFixed(2)} m.`,
-      );
+      erros.push(`${nomeDe(porta)} não cabe na parede ${porta.parede + 1}, que tem ${local.comprimentoParede.toFixed(2)} m.`);
+    }
+    const { peitoril, altura } = alturasDaAbertura(porta);
+    if (peitoril + altura > ALTURA_DA_PAREDE + 0.001) {
+      erros.push(`${nomeDe(porta)} passa da altura da parede (${ALTURA_DA_PAREDE.toFixed(2).replace('.', ',')} m).`);
     }
     return [{ porta, local }];
   });
@@ -469,14 +508,14 @@ export function conferirCadastro(evento: Evento): string[] {
     for (const { porta: b } of portas.slice(i + 1)) {
       const minimo = (a.largura + b.largura) / 2 - 0.001;
       if (a.parede === b.parede && Math.abs(a.posicao - b.posicao) < minimo) {
-        erros.push(`As portas "${a.nome}" e "${b.nome}" estão uma em cima da outra.`);
+        erros.push(`${nomeDe(a)} e ${nomeDe(b).replace(/^./, (c) => c.toLowerCase())} estão uma em cima da outra.`);
       }
     }
   });
   for (const fixo of evento.fixos) {
     const forma = formaDoFixo(fixo);
     if (!dentroDoPoligono(fixo, sala)) erros.push(`"${fixo.nome}" está fora do salão.`);
-    for (const { porta, local } of portas) {
+    for (const { porta, local } of portas.filter(({ porta }) => ehPorta(porta))) {
       if (distancia(forma, local.areaLivre) < -0.01) {
         erros.push(`"${fixo.nome}" está na frente da porta "${porta.nome}".`);
       }
