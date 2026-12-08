@@ -5,6 +5,7 @@ const DESENHOS = {
   girar: 'M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7',
   travar: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
   destravar: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2',
+  alfinete: 'M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6',
   remover: 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5',
   copiar: 'M9 9h11v11H9zM5 15H4V4h11v1',
   mais: 'M12 5v14M5 12h14',

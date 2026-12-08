@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
-import { conferirCadastro } from '../compartilhado/geometria.ts';
+import { avisosDoCadastro, conferirCadastro } from '../compartilhado/geometria.ts';
 import { aplicarEscolha, avisoDeMesas, mesasEscolhidas, planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar } from '../compartilhado/montador.ts';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
@@ -37,9 +37,11 @@ describe('o que falta no estoque', () => {
 
   it('com mesas escolhidas, diz quantas mesas e cadeiras faltam', () => {
     const e = { ...comEstoque(2, 50, 80), mesasEscolhidas: { movelId: 'redonda', quantidade: 10, cadeiras: 8 } };
-    const erros = conferirCadastro(e).join();
-    expect(erros).toContain('Faltam 8 mesas');
-    expect(erros).toContain('Faltam 30 cadeiras');
+    // Não trava o gerar: vira aviso pra alugar.
+    expect(conferirCadastro(e)).toEqual([]);
+    const avisos = avisosDoCadastro(e).join();
+    expect(avisos).toContain('Faltam 8 mesas');
+    expect(avisos).toContain('Faltam 30 cadeiras');
     expect(avisoDeMesas(e)).toBe('');
   });
 });
@@ -111,9 +113,20 @@ describe('mesas escolhidas na mão', () => {
     expect(conferir(e, outraQuantidade).problemas.some((p) => p.mensagem.includes('e você escolheu 8 por mesa'))).toBe(true);
   });
 
-  it('barra no cadastro mais mesas que o estoque ou mais cadeiras que a mesa aceita', () => {
-    expect(conferirCadastro(comMesas('redonda', 25, 8)).join(' ')).toContain('há 20 no estoque');
-    expect(conferirCadastro(comMesas('quadrada', 5, 6)).join(' ')).toContain('aceita até 4 cadeiras');
+  it('avisa (sem travar) mais mesas que o estoque ou mais cadeiras que a mesa aceita', () => {
+    expect(conferirCadastro(comMesas('redonda', 25, 8))).toEqual([]);
+    expect(avisosDoCadastro(comMesas('redonda', 25, 8)).join(' ')).toContain('estoque: 20');
+    expect(avisosDoCadastro(comMesas('quadrada', 5, 6)).join(' ')).toContain('até 4 cadeiras');
+  });
+
+  it('gera com as mesas pedidas mesmo passando do estoque', () => {
+    // Só 4 no estoque, mas o salão comporta 8: sai com 8 e o resto fica pra alugar.
+    const e = comMesas('redonda', 8, 8);
+    e.moveis.find((m) => m.id === 'redonda')!.estoque = 4;
+    const { itens, conferencia } = montarSemGerador(e);
+    expect(itens.filter((i) => i.movelId === 'redonda')).toHaveLength(8);
+    expect(conferencia.problemas.filter((p) => p.nivel === 'erro')).toEqual([]);
+    expect(conferencia.problemas.map((p) => p.mensagem).join()).toContain('Alugar ou emprestar 4');
   });
 
   it('não deixa o gerador encher as mesas além do escolhido', () => {

@@ -4,6 +4,7 @@ import {
   ehMesa,
   estaoEncostadas,
   faixaDaFila,
+  fica,
   lugaresDoItem,
   maximoDeCadeiras,
 } from "./cena.ts";
@@ -130,7 +131,14 @@ function montarCom(
       Number(cena.movel(b.movelId)?.papel === "foco") -
       Number(cena.movel(a.movelId)?.papel === "foco"),
   );
-  for (const e of estruturas) colocarEstrutura(e, cena, criar);
+  // O que a pessoa já colocou (um buffet do lado do pilar) conta: não sai outro igual.
+  const jaTem = new Map<string, number>();
+  for (const i of travados) jaTem.set(i.movelId, (jaTem.get(i.movelId) ?? 0) + 1);
+  for (const e of estruturas) {
+    const ja = jaTem.get(e.movelId) ?? 0;
+    if (ja > 0) jaTem.set(e.movelId, ja - 1);
+    else colocarEstrutura(e, cena, criar);
+  }
   const comArea = new Set(plano.areas.map((a) => a.movelId));
   colocarQueFaltam(cena, criar, comArea);
 
@@ -305,7 +313,7 @@ function contarCapacidade(cena: Cena): number {
   return cena.colocados.reduce((s, { item, movel }) => {
     const ajustavel =
       ehMesa(movel) &&
-      !item.travado &&
+      !fica(item) &&
       item.cadeiras > 0 &&
       item.lado !== "nenhum";
     return (
@@ -323,12 +331,8 @@ function colocarEstrutura(
   criar: Criar,
 ): boolean {
   const movel = cena.movel(e.movelId);
-  if (
-    !movel ||
-    movel.categoria !== "estrutura" ||
-    cena.usados(movel.id) >= movel.estoque
-  )
-    return false;
+  // O estoque não limita: o que passar dele vira aviso pra alugar.
+  if (!movel || movel.categoria !== "estrutura") return false;
   const vaga = vagaDaEstrutura(e, movel, cena);
   const item = criar(movel, { ...vaga, lado: "nenhum" }, "");
   const achado = cena.acharPerto(item, 4, 0.2);
@@ -580,25 +584,21 @@ function preencher(
   const porItem = movel.categoria === "cadeira" ? 1 : cadeiras;
   const pedidos =
     porItem > 0 ? Math.ceil(lugares / porItem) : (area.quantidade ?? 0);
-  const alvo = Math.min(
-    pedidos,
-    movel.estoque - cena.usados(movel.id),
-    MAX_ITENS - cena.colocados.length,
-  );
+  // O estoque não limita: o layout sai com o que foi pedido e a conferência avisa o que alugar.
+  const alvo = Math.min(pedidos, MAX_ITENS - cena.colocados.length);
   if (alvo <= 0) return [];
 
   // No U, na mesa única e nas fileiras de mesas, uma mesa a mais deixa os dois lados iguais.
   const simetrico =
     ["u", "mesa_unica", "escolar", "espinha"].includes(area.arranjo) &&
     ehMesa(movel);
-  const disponiveis = movel.estoque - cena.usados(movel.id);
   const organizar = ehSeparada(area);
 
   let melhor: Item[] = [];
   let menorNota = Infinity;
   for (const vagas of opcoes(area, movel, lado, cadeiras, alvo, quadro, cena)) {
     const limite = simetrico
-      ? Math.min(disponiveis, completarPar(area, vagas.length, alvo))
+      ? completarPar(area, vagas.length, alvo)
       : alvo;
     const itens: Item[] = [];
     for (const vaga of vagas) {
@@ -1411,10 +1411,8 @@ function circulos(
 export function equilibrarLugares(itens: Item[], evento: Evento): Item[] {
   const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
   const novos = itens.map((i) => ({ ...i }));
-  const estoque = evento.moveis
-    .filter((m) => m.categoria === "cadeira")
-    .reduce((s, m) => s + m.estoque, 0);
-  const meta = Math.min(evento.lugaresSentados, estoque);
+  // Cadeira que faltar no estoque fica pra alugar: a meta é o que o evento pede.
+  const meta = evento.lugaresSentados;
   // Com as mesas escolhidas na mão, nenhuma mesa passa do número de cadeiras escolhido.
   const escolha = mesasEscolhidas(evento);
   const teto = (item: Item, movel: Movel) => {
@@ -1432,7 +1430,7 @@ export function equilibrarLugares(itens: Item[], evento: Evento): Item[] {
     const movel = moveis.get(item.movelId);
     if (
       !movel ||
-      item.travado ||
+      fica(item) ||
       !ehMesa(movel) ||
       item.lado === "nenhum" ||
       item.cadeiras === 0
@@ -1465,7 +1463,7 @@ export function equilibrarLugares(itens: Item[], evento: Evento): Item[] {
 export function numerar(itens: Item[], evento: Evento): Item[] {
   const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
   const usados = new Set(
-    itens.filter((i) => i.travado || i.rotulo).map((i) => i.rotulo),
+    itens.filter((i) => fica(i) || i.rotulo).map((i) => i.rotulo),
   );
   const rotulos = new Map<string, string>();
   const semNome = itens

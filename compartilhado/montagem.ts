@@ -81,7 +81,7 @@ export interface ItemDaFolha {
 
 export interface FolhaDeMontagem {
   /** O que separar no depósito. */
-  separar: { nome: string; quantidade: number }[];
+  separar: { nome: string; quantidade: number; /** Quantos passam do estoque e precisam ser alugados ou emprestados. */ alugar: number }[];
   estruturas: ItemDaFolha[];
   mesas: ItemDaFolha[];
   /** Ex.: 8 mesas com 9 cadeiras. */
@@ -106,18 +106,27 @@ export function montarFolha(evento: Evento, itens: Item[]): FolhaDeMontagem {
   const totalCadeiras = linhas.reduce((s, l) => s + l.cadeiras, 0);
 
   // Cada tamanho é uma linha: a peça puxada sob medida não é a mesma que está no depósito.
-  const porTamanho = new Map<string, { nome: string; quantidade: number }>();
+  const porTamanho = new Map<string, { nome: string; quantidade: number; alugar: number }>();
   for (const m of evento.moveis.filter((x) => x.categoria !== 'cadeira')) {
-    porTamanho.set(m.id, { nome: m.foraDoEstoque ? `${m.nome} (fora do estoque)` : m.nome, quantidade: 0 });
+    porTamanho.set(m.id, { nome: m.foraDoEstoque ? `${m.nome} (fora do estoque)` : m.nome, quantidade: 0, alugar: 0 });
   }
+  const usados = new Map<string, number>();
   for (const { item, movel } of linhas) {
     if (movel.categoria === 'cadeira') continue;
+    usados.set(movel.id, (usados.get(movel.id) ?? 0) + 1);
     const chave = sobMedida(item) ? `${movel.id}/${movel.largura}x${movel.profundidade}` : movel.id;
-    const linha = porTamanho.get(chave) ?? { nome: `${movel.nome} sob medida ${medida(movel.largura)} × ${medida(movel.profundidade)} m`, quantidade: 0 };
+    const linha = porTamanho.get(chave) ?? { nome: `${movel.nome} sob medida ${medida(movel.largura)} × ${medida(movel.profundidade)} m`, quantidade: 0, alugar: 0 };
     porTamanho.set(chave, { ...linha, quantidade: linha.quantidade + 1 });
   }
+  // O que passar do estoque vai na linha do móvel, pra equipe saber quanto alugar.
+  for (const [id, quantos] of usados) {
+    const cadastrado = moveis.get(id);
+    const linha = porTamanho.get(id);
+    if (cadastrado && linha && !cadastrado.foraDoEstoque) linha.alugar = Math.max(0, quantos - cadastrado.estoque);
+  }
   const separar = [...porTamanho.values()];
-  separar.push({ nome: 'Cadeiras', quantidade: totalCadeiras });
+  const cadeirasNoEstoque = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((s, m) => s + m.estoque, 0);
+  separar.push({ nome: 'Cadeiras', quantidade: totalCadeiras, alugar: Math.max(0, totalCadeiras - cadeirasNoEstoque) });
 
   const mesas = linhas.filter((l) => ehMesa(l.movel));
   const resumo = new Map<string, FolhaDeMontagem['resumoDasMesas'][number]>();
@@ -161,7 +170,7 @@ export function textoDaMontagem(evento: Evento, itens: Item[], erros: number): s
   const blocos = [
     [`*${evento.nome}*`, evento.sala.nome, quando].filter(Boolean).join('\n'),
     erros > 0 ? `*ATENÇÃO: há ${erros} ponto(s) pra corrigir antes de montar.*` : '',
-    `*Separar*\n${folha.separar.map((s) => `- ${s.quantidade}x ${s.nome}`).join('\n')}`,
+    `*Separar*\n${folha.separar.map((s) => `- ${s.quantidade}x ${s.nome}${s.alugar > 0 ? ` (alugar ${s.alugar})` : ''}`).join('\n')}`,
     folha.resumoDasMesas.length > 0
       ? `*Mesas*\n${folha.resumoDasMesas.map((r) => `- ${r.mesas}x ${r.nome}${r.cadeiras ? ` com ${r.cadeiras} cadeiras` : ''}`).join('\n')}`
       : '',

@@ -3,6 +3,7 @@ import { conferir } from '../compartilhado/conferencia.ts';
 import {
   area,
   cadeirasDaMesa,
+  avisosDoCadastro,
   conferirCadastro,
   contorno,
   distancia,
@@ -132,7 +133,9 @@ describe('conferência', () => {
     expect(erros(e, [item('retangular', 3, 3, { cadeiras: 5, lado: 'baixo' })]).join()).toContain('cabem 3');
     expect(erros(e, [redonda(2, 2)]).join()).toContain('Faltam 20');
     e.moveis.find((m) => m.id === 'cadeira')!.estoque = 5;
-    expect(erros(e, [redonda(2, 2)]).join()).toContain('10 cadeiras no total');
+    // Faltar cadeira no estoque é aviso (alugar), não erro.
+    expect(erros(e, [redonda(2, 2)]).join()).not.toContain('cadeiras no total');
+    expect(conferir(e, [redonda(2, 2)]).problemas.map((p) => p.mensagem).join()).toContain('Alugar ou emprestar 5');
     e.moveis.find((m) => m.id === 'palco')!.obrigatorio = 1;
     expect(erros(e, [redonda(2, 2)]).join()).toContain('Falta colocar 1x Palco');
   });
@@ -269,7 +272,9 @@ describe('cadastro', () => {
     const e = salaSimples(500);
     e.portas[0]!.posicao = 9.9;
     expect(conferirCadastro(e).join()).toContain('não cabe na parede');
-    expect(conferirCadastro(e).join()).toContain('Faltam 250 cadeiras');
+    // Falta de cadeira não impede de gerar: vira aviso pra alugar.
+    expect(conferirCadastro(e).join()).not.toContain('cadeiras');
+    expect(avisosDoCadastro(e).join()).toContain('Faltam 250 cadeiras');
     e.sala.pontos = [
       { x: 0, y: 0, curva: 0 },
       { x: 5, y: 5, curva: 0 },

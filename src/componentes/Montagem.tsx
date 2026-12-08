@@ -151,7 +151,10 @@ export function Montagem({ id, evento, itens, erros }: Props) {
                 {folha.separar.map((s) => (
                   <div key={s.nome}>
                     <strong>{s.quantidade}</strong>
-                    <span>{s.nome}</span>
+                    <span>
+                      {s.nome}
+                      {s.alugar > 0 && <em className="alugar"> alugar {s.alugar}</em>}
+                    </span>
                   </div>
                 ))}
               </section>

@@ -86,6 +86,9 @@ export const TIPOS_DE_ABERTURA = ['porta', 'janela', 'vidro'] as const;
 export const TIPOS_DE_FIXO = ['pilar', 'escada', 'desnivel', 'divisoria', 'vidro', 'balcao', 'outro'] as const;
 /** Corrimão da escada (de um lado ou dos dois) ou guarda-corpo em volta do desnível. */
 export const CORRIMAOS = ['nenhum', 'um_lado', 'dois_lados', 'volta'] as const;
+/** Pra onde o piso do desnível vai. */
+export const SENTIDOS_DO_DESNIVEL = ['sobe', 'desce'] as const;
+export type SentidoDoDesnivel = (typeof SENTIDOS_DO_DESNIVEL)[number];
 
 export const fixoSchema = z.object({
   id: texto(60).min(1),
@@ -106,6 +109,10 @@ export const fixoSchema = z.object({
   altura: z.number().finite().positive().max(10).optional(),
   /** Escada: corrimão de um lado ou dos dois. Desnível: guarda-corpo em volta. */
   corrimao: z.enum(CORRIMAOS).optional(),
+  /** Desnível: o piso sobe (palco, mezanino) ou desce (piso rebaixado). Sem isso, sobe. */
+  sentido: z.enum(SENTIDOS_DO_DESNIVEL).optional(),
+  /** Desnível: false tira a escadinha que ele ganha sozinho na frente. */
+  escada: z.boolean().optional(),
 });
 
 export const CATEGORIAS = ['mesa_redonda', 'mesa_retangular', 'cadeira', 'estrutura'] as const;
@@ -236,6 +243,8 @@ export const itemSchema = z.object({
   cadeiras: z.number().int().min(0).max(40),
   lado: z.enum(LADOS),
   travado: z.boolean(),
+  /** Colocado ou mexido à mão: ao gerar de novo, fica onde está e o resto se arruma em volta. */
+  manter: z.boolean().optional(),
   /** Tamanho sob medida desta peça, quando foi puxada na planta. Sem isso, vale o do móvel. */
   largura: z.number().finite().positive().max(300).optional(),
   profundidade: z.number().finite().positive().max(300).optional(),

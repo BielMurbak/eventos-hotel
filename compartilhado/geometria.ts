@@ -419,8 +419,47 @@ const ALTURA_DO_FIXO: Record<Fixo['tipo'], number> = {
 
 export const alturaDoFixo = (f: Pick<Fixo, 'tipo' | 'altura'>) => f.altura ?? ALTURA_DO_FIXO[f.tipo];
 
-/** Escada já vem com corrimão dos dois lados; o resto, sem. */
-export const corrimaoDoFixo = (f: Pick<Fixo, 'tipo' | 'corrimao'>): Corrimao => f.corrimao ?? (f.tipo === 'escada' ? 'dois_lados' : 'nenhum');
+/** Desnível que afunda o piso (piso rebaixado), em vez de subir. */
+export const desceDoFixo = (f: Pick<Fixo, 'tipo' | 'sentido'>) => f.tipo === 'desnivel' && f.sentido === 'desce';
+
+/**
+ * Escada já vem com corrimão dos dois lados. Piso rebaixado de 40 cm ou mais já vem
+ * com guarda-corpo em volta, porque dá pra cair dentro. O resto, sem.
+ */
+export const corrimaoDoFixo = (f: Pick<Fixo, 'tipo' | 'corrimao' | 'sentido' | 'altura'>): Corrimao =>
+  f.corrimao ?? (f.tipo === 'escada' ? 'dois_lados' : desceDoFixo(f) && alturaDoFixo(f) >= 0.4 ? 'volta' : 'nenhum');
+
+/** Espelho máximo e piso de cada degrau, em metros. */
+export const ESPELHO_MAXIMO = 0.18;
+export const PISO_DO_DEGRAU = 0.28;
+
+export interface EscadaDoDesnivel {
+  degraus: number;
+  /** Altura de cada degrau. */
+  espelho: number;
+  /** Fundo de cada degrau. */
+  piso: number;
+  /** Largura da escada, no meio da frente do desnível. */
+  largura: number;
+  /** Quanto a escada entra no desnível, a partir da frente. */
+  profundidade: number;
+}
+
+/**
+ * A escadinha que o desnível ganha sozinho, no meio da frente, pra subir ou descer.
+ * Degraus de até 18 cm: 1 m pede 6 degraus de quase 17 cm. Ela fica dentro do
+ * desnível, então nenhuma mesa vai em cima dela.
+ */
+export function escadaDoDesnivel(f: Pick<Fixo, 'tipo' | 'altura' | 'escada' | 'redondo' | 'largura' | 'profundidade'>): EscadaDoDesnivel | null {
+  if (f.tipo !== 'desnivel' || f.redondo || f.escada === false) return null;
+  const altura = alturaDoFixo(f);
+  const degraus = Math.max(1, Math.ceil(altura / ESPELHO_MAXIMO - 1e-6));
+  // O último degrau é o próprio piso do desnível, então a escada tem um piso a menos.
+  const pisos = degraus - 1;
+  if (pisos === 0) return { degraus, espelho: altura, piso: 0, largura: Math.min(f.largura, 1.2), profundidade: 0 };
+  const piso = Math.min(PISO_DO_DEGRAU, (f.profundidade * 0.7) / pisos);
+  return { degraus, espelho: altura / degraus, piso, largura: Math.min(f.largura, Math.max(0.9, Math.min(1.5, f.largura * 0.35))), profundidade: piso * pisos };
+}
 
 /** Degraus de uns 17 cm. */
 export const degrausDaEscada = (f: Pick<Fixo, 'tipo' | 'altura'>) => Math.max(2, Math.ceil(alturaDoFixo(f) / 0.18 - 1e-6));
@@ -457,7 +496,7 @@ export function localizarPorta(porta: Porta, cantos: CantoDaSala[]): PortaNaSala
   };
 }
 
-/** Problemas no cadastro. Se houver algum, nem vale a pena gerar. */
+/** Problemas no desenho do salão. Se houver algum, nem vale a pena gerar. A falta de estoque fica em avisosDoCadastro. */
 export function conferirCadastro(evento: Evento): string[] {
   const erros: string[] = [];
   const cantos = evento.sala.pontos;
@@ -522,28 +561,37 @@ export function conferirCadastro(evento: Evento): string[] {
     }
   }
 
+  return erros;
+}
+
+/**
+ * O que falta no estoque pro que foi pedido. Não impede de gerar: o layout sai
+ * com o que foi pedido e o que faltar fica avisado, pra alugar ou emprestar.
+ */
+export function avisosDoCadastro(evento: Evento): string[] {
+  const avisos: string[] = [];
   for (const movel of evento.moveis) {
     if (movel.obrigatorio > movel.estoque) {
-      erros.push(`"${movel.nome}": o evento exige ${movel.obrigatorio}, mas há ${movel.estoque} no estoque.`);
+      avisos.push(`"${movel.nome}": o evento pede ${movel.obrigatorio} e há ${movel.estoque} no estoque. A diferença fica pra alugar.`);
     }
   }
   const escolha = evento.mesasEscolhidas;
   const mesa = escolha && evento.moveis.find((m) => m.id === escolha.movelId);
   if (escolha && mesa) {
     if (escolha.quantidade > mesa.estoque) {
-      erros.push(`${faltam(escolha.quantidade - mesa.estoque, 'mesa')} "${mesa.nome}": você quer usar ${escolha.quantidade}, mas há ${mesa.estoque} no estoque.`);
+      avisos.push(`${faltam(escolha.quantidade - mesa.estoque, 'mesa')} "${mesa.nome}" no estoque (pedido: ${escolha.quantidade}, estoque: ${mesa.estoque}). O layout sai com ${escolha.quantidade}; as outras ficam pra alugar.`);
     }
     if (escolha.cadeiras > mesa.lugares) {
-      erros.push(`A mesa "${mesa.nome}" aceita até ${mesa.lugares} cadeiras, e você escolheu ${escolha.cadeiras}.`);
+      avisos.push(`A mesa "${mesa.nome}" costuma levar até ${mesa.lugares} cadeiras, e você escolheu ${escolha.cadeiras}. Vai ficar apertado.`);
     }
   }
   const cadeiras = evento.moveis.filter((m) => m.categoria === 'cadeira').reduce((soma, m) => soma + m.estoque, 0);
   if (cadeiras < evento.lugaresSentados) {
-    erros.push(`${faltam(evento.lugaresSentados - cadeiras, 'cadeira')}: são ${evento.lugaresSentados} lugares sentados, mas há só ${cadeiras} cadeiras no estoque.`);
+    avisos.push(`${faltam(evento.lugaresSentados - cadeiras, 'cadeira')} no estoque (${evento.lugaresSentados} lugares, ${cadeiras} cadeiras). A diferença fica pra alugar.`);
   }
   const { lotacao } = evento.sala;
   if (lotacao > 0 && evento.pessoas > lotacao) {
-    erros.push(`São ${evento.pessoas} pessoas, mas a lotação cadastrada do salão é ${lotacao}.`);
+    avisos.push(`São ${evento.pessoas} pessoas, mas a lotação cadastrada do salão é ${lotacao}. Confira com os bombeiros.`);
   }
-  return erros;
+  return avisos;
 }

@@ -171,3 +171,27 @@ export function colarItens(copiados: Item[], deslocamento: number): Item[] {
     travado: false,
   }));
 }
+
+/** O que conta como "mexer" numa peça: onde está, pra onde aponta, o tamanho e as cadeiras. */
+const mudouDeVerdade = (a: Item, b: Item) =>
+  a.movelId !== b.movelId ||
+  a.x !== b.x ||
+  a.y !== b.y ||
+  a.rotacao !== b.rotacao ||
+  a.cadeiras !== b.cadeiras ||
+  a.lado !== b.lado ||
+  a.largura !== b.largura ||
+  a.profundidade !== b.profundidade;
+
+/**
+ * Marca pra manter o que a pessoa colocou ou mexeu à mão. Ao gerar de novo,
+ * essas peças ficam onde estão e o gerador completa em volta.
+ */
+export function marcarMexidos(antes: Item[], depois: Item[]): Item[] {
+  const anteriores = new Map(antes.map((i) => [i.id, i]));
+  return depois.map((i) => {
+    if (i.manter || i.travado) return i;
+    const anterior = anteriores.get(i.id);
+    return !anterior || mudouDeVerdade(anterior, i) ? { ...i, manter: true } : i;
+  });
+}

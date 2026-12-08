@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { arrumar } from '../compartilhado/arrumar.ts';
+import { fica } from '../compartilhado/cena.ts';
+import { contorno, dentroDoPoligono } from '../compartilhado/geometria.ts';
 import { trocarSala } from '../compartilhado/edicao.ts';
 import { montar } from '../compartilhado/montador.ts';
 import { corDoSetor } from '../compartilhado/padroes.ts';
@@ -107,7 +109,7 @@ Você conversa com a equipe de eventos do hotel. Responda em português do Brasi
 - Pra mudar só uma parte, mantenha o resto parecido com o layout atual.`;
 
 export async function montarConversa(evento: Evento, itens: Item[], historico: Mensagem[], mensagem: string): Promise<string> {
-  const travados = itens.filter((i) => i.travado);
+  const travados = itens.filter(fica);
   const base = await montarPedido(evento, {
     travados,
     ...(itens.length > travados.length ? { ajuste: { instrucao: mensagem.slice(0, 500), itens } } : {}),
@@ -138,9 +140,11 @@ export function aplicarResposta(evento: Evento, r: RespostaDoAssistente): Evento
       { x: l, y: p, curva: 0 },
       { x: 0, y: p, curva: 0 },
     ]);
-    // A planta e os pilares do salão antigo não valem pro salão novo.
+    // A planta do salão antigo não vale pro salão novo. Pilares e escadas que a pessoa
+    // colocou continuam, se ainda couberem dentro dele.
     novo.sala = { ...novo.sala, planta: null, nome: novo.sala.nome || 'Salão sugerido' };
-    novo.fixos = [];
+    const sala = contorno(novo.sala.pontos);
+    novo.fixos = novo.fixos.filter((f) => dentroDoPoligono(f, sala));
   }
   if (r.tipo_evento) novo.tipo = r.tipo_evento;
   if (r.ar_livre !== null) novo.sala = { ...novo.sala, aberto: r.ar_livre, piso: r.ar_livre && novo.sala.piso === 'madeira_clara' ? 'grama' : novo.sala.piso };
@@ -236,8 +240,9 @@ export async function conversar(
     m.categoria !== 'estrutura' || m.foraDoEstoque ? m : { ...m, obrigatorio: Math.min(m.estoque, pedidas.get(m.id) ?? 0) },
   );
   avisar({ tipo: 'etapa', etapa: 'conferindo' });
-  // Com salão novo, o que estava travado no salão antigo não vale mais.
-  const travados = r.salao ? [] : itens.filter((i) => i.travado);
+  // O que a pessoa colocou fica. Com salão novo, só o que ainda cabe dentro dele.
+  const salaNova = contorno(novoEvento.sala.pontos);
+  const travados = itens.filter((i) => fica(i) && (!r.salao || dentroDoPoligono(i, salaNova)));
   const montados = montar(r.plano, novoEvento, travados);
   avisar({ tipo: 'previa', itens: montados });
   const pronto = arrumar(novoEvento, montados);

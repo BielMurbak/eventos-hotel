@@ -47,7 +47,7 @@ export function exportarImagem(palco: Konva.Stage, evento: Evento, itens: Item[]
   if (erros > 0) linhas.push({ texto: `ATENÇÃO: há ${erros} ponto(s) pra corrigir antes de montar.`, altura: 28, fonte: '700 15px', cor: '#c8321f' });
   const rodape: typeof linhas = [
     { texto: 'Separar', altura: 30, fonte: '700 17px' },
-    ...folha.separar.map((s) => ({ texto: `${s.quantidade}x ${s.nome}`, altura: 24, fonte: '400 15px' })),
+    ...folha.separar.map((s) => ({ texto: `${s.quantidade}x ${s.nome}${s.alugar > 0 ? ` (alugar ${s.alugar})` : ''}`, altura: 24, fonte: '400 15px' })),
   ];
   const mesas = folha.resumoDasMesas.filter((r) => r.cadeiras > 0);
   if (mesas.length > 0) {

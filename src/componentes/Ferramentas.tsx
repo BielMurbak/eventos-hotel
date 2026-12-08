@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { podeRedimensionar } from '../../compartilhado/edicao.ts';
-import { noTamanho, podeGirar } from '../../compartilhado/geometria.ts';
-import type { Evento, Item, Lado } from '../../compartilhado/tipos.ts';
+import { fica } from '../../compartilhado/cena.ts';
+import { alturaDoFixo, desceDoFixo, noTamanho, podeGirar } from '../../compartilhado/geometria.ts';
+import { ROTULO_DA_ALTURA } from '../../compartilhado/padroes.ts';
+import { lerNumero } from './Campos.tsx';
+import type { Evento, Fixo, Item, Lado, SentidoDoDesnivel } from '../../compartilhado/tipos.ts';
 import { Icone, type NomeDoIcone } from '../icones.tsx';
 import type { Selecao } from './Planta.tsx';
 
@@ -21,6 +24,8 @@ export interface AcoesDoLayout {
   /** Ângulo exato, em graus. */
   mudarGiro: (graus: number) => void;
   travar: () => void;
+  /** Liga ou desliga "fica no lugar ao gerar de novo". */
+  manter: () => void;
   duplicar: () => void;
   remover: () => void;
   mudarCadeiras: (quantas: number) => void;
@@ -38,19 +43,36 @@ interface Props {
   acoes: AcoesDoLayout;
   aoAdicionar: (movelId: string) => void;
   aoTerminarSala: () => void;
+  /** Muda medidas, altura e sentido do pilar, escada ou desnível escolhido. */
+  aoMudarFixo: (id: string, parte: Partial<Fixo>) => void;
 }
 
 /**
  * Campo de número que só aplica ao apertar Enter ou sair do campo,
  * pra não mudar a planta a cada tecla.
  */
-function CampoDeNumero({ nome, valor, unidade, minimo, aoMudar }: { nome: string; valor: number; unidade: string; minimo?: number; aoMudar: (v: number) => void }) {
+function CampoDeNumero({
+  nome,
+  valor,
+  unidade,
+  minimo = -100000,
+  maximo = 100000,
+  aoMudar,
+}: {
+  nome: string;
+  valor: number;
+  unidade: string;
+  minimo?: number;
+  maximo?: number;
+  aoMudar: (v: number) => void;
+}) {
   const mostrar = (v: number) => (Math.round(v * 100) / 100).toString().replace('.', ',');
   const [texto, setTexto] = useState(mostrar(valor));
   useEffect(() => setTexto(mostrar(valor)), [valor]);
   const aplicar = () => {
-    const v = Number(texto.replace(',', '.'));
-    if (!Number.isFinite(v) || (minimo !== undefined && v < minimo)) setTexto(mostrar(valor));
+    // Em metros, "50 cm" ou "50" (quando 50 m não cabe) viram 0,5 m.
+    const v = lerNumero(texto, { minimo, maximo, unidade });
+    if (v === null) setTexto(mostrar(valor));
     else if (v !== valor) aoMudar(v);
   };
   return (
@@ -100,6 +122,7 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
   const moveis = new Map(evento.moveis.map((m) => [m.id, m]));
   const mesas = escolhidos.filter((i) => (moveis.get(i.movelId)?.lugares ?? 0) > 0);
   const todosTravados = escolhidos.length > 0 && escolhidos.every((i) => i.travado);
+  const todosFicam = escolhidos.length > 0 && escolhidos.every(fica);
   const redondas = mesas.length > 0 && mesas.every((i) => moveis.get(i.movelId)?.categoria === 'mesa_redonda');
   const retangulares = mesas.length > 0 && mesas.every((i) => moveis.get(i.movelId)?.categoria === 'mesa_retangular');
   const lados: (keyof typeof LADOS)[] = redondas ? ['volta', 'meia_lua'] : retangulares ? ['cima_e_baixo', 'cima', 'baixo', 'volta'] : [];
@@ -110,6 +133,7 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
   const medidas = unico && movelDoUnico ? noTamanho(unico, movelDoUnico) : undefined;
   const algumGira = escolhidos.some((i) => !i.travado && podeGirar(i, moveis.get(i.movelId)));
   const mesmasCadeiras = new Set(mesas.map((i) => i.cadeiras)).size === 1 ? mesas[0]!.cadeiras : null;
+  const fixo = selecao.tipo === 'fixo' ? evento.fixos.find((f) => f.id === selecao.id) : undefined;
   const peca =
     selecao.tipo === 'porta'
       ? evento.portas.find((p) => p.id === selecao.id)
@@ -172,6 +196,12 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
           <span className="grupo">
             {algumGira && <Botao icone="girar" nome={escolhidos.length > 1 ? 'Girar juntos 15 graus (R)' : 'Girar 15 graus (R)'} aoClicar={() => acoes.girar()} />}
             <Botao icone="copiar" nome="Duplicar (Ctrl+D)" aoClicar={acoes.duplicar} />
+            <Botao
+              icone="alfinete"
+              nome={todosFicam ? 'Fica no lugar ao gerar. Clique pra deixar o gerador mexer.' : 'Manter no lugar ao gerar'}
+              ativo={todosFicam}
+              aoClicar={acoes.manter}
+            />
             <Botao icone={todosTravados ? 'travar' : 'destravar'} nome={todosTravados ? 'Destravar' : 'Travar no lugar'} ativo={todosTravados} aoClicar={acoes.travar} />
             {escolhidos.length > 1 && (
               <>
@@ -188,7 +218,32 @@ export function Ferramentas({ evento, escolhidos, selecao, bloqueado, editandoSa
       {peca && !bloqueado && (
         <>
           <strong>{peca.nome}</strong>
-          <span className="dica">{selecao.tipo === 'porta' ? 'Arraste pela parede.' : 'Arraste pra qualquer lugar.'}</span>
+          {fixo ? (
+            <>
+              {fixo.tipo === 'desnivel' && (
+                <select aria-label="O piso sobe ou desce" value={desceDoFixo(fixo) ? 'desce' : 'sobe'} onChange={(e) => props.aoMudarFixo(fixo.id, { sentido: e.target.value as SentidoDoDesnivel, corrimao: undefined })}>
+                  <option value="sobe">Piso sobe</option>
+                  <option value="desce">Piso desce</option>
+                </select>
+              )}
+              <span className="campos-da-peca">
+                <CampoDeNumero nome={fixo.redondo ? 'Diâmetro' : 'Largura'} valor={fixo.largura} unidade="m" minimo={0.05} maximo={100} aoMudar={(largura) => props.aoMudarFixo(fixo.id, { largura })} />
+                {!fixo.redondo && <CampoDeNumero nome="Fundo" valor={fixo.profundidade} unidade="m" minimo={0.05} maximo={100} aoMudar={(profundidade) => props.aoMudarFixo(fixo.id, { profundidade })} />}
+                {ROTULO_DA_ALTURA[fixo.tipo] && (
+                  <CampoDeNumero
+                    nome={desceDoFixo(fixo) ? 'Desce' : fixo.tipo === 'escada' ? 'Sobe' : 'Altura'}
+                    valor={alturaDoFixo(fixo)}
+                    unidade="m"
+                    minimo={0.05}
+                    maximo={fixo.tipo === 'escada' ? 6 : 4}
+                    aoMudar={(altura) => props.aoMudarFixo(fixo.id, { altura })}
+                  />
+                )}
+              </span>
+            </>
+          ) : (
+            <span className="dica">Arraste pela parede.</span>
+          )}
           <span className="grupo">
             {selecao.tipo === 'fixo' && !(peca as { redondo?: boolean }).redondo && <Botao icone="girar" nome="Girar 15 graus (R)" aoClicar={() => acoes.girar()} />}
             <Botao icone="remover" nome="Remover (Delete)" aoClicar={acoes.remover} />

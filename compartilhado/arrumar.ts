@@ -1,4 +1,4 @@
-import { Cena, ehMesa, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
+import { Cena, ehMesa, fica, lugaresDoItem, maximoDeCadeiras } from './cena.ts';
 import { conferir } from './conferencia.ts';
 import { mesasEscolhidas } from './mesas.ts';
 import { limites } from './geometria.ts';
@@ -21,7 +21,7 @@ export interface Arrumacao {
 
 /**
  * Conserta sozinho o que dá: empurra móveis, acerta cadeiras e completa lugares.
- * Só aceita uma mudança se ela diminuir os erros. Não mexe em item travado.
+ * Só aceita uma mudança se ela diminuir os erros. Não mexe em item travado nem no que a pessoa colocou.
  */
 export function arrumar(evento: Evento, originais: Item[], reorganizar = false): Arrumacao {
   const fim = Date.now() + TEMPO_MAXIMO;
@@ -49,7 +49,7 @@ export function arrumar(evento: Evento, originais: Item[], reorganizar = false):
   const naoDeu = new Set<string>();
   while (Date.now() < fim && !atual.conferencia.ok) {
     const comErro = atual.conferencia.problemas.filter((p) => p.nivel === 'erro').flatMap((p) => p.itens);
-    const id = comErro.find((x) => !naoDeu.has(x) && !atual.itens.find((i) => i.id === x)?.travado);
+    const id = comErro.find((x) => !naoDeu.has(x) && !fica(atual.itens.find((i) => i.id === x)));
     if (!id) break;
     const item = atual.itens.find((i) => i.id === id);
     const cena = new Cena(evento, atual.itens.filter((i) => i.id !== id));
@@ -84,7 +84,7 @@ function reorganizarMesas(evento: Evento, itens: Item[]): Item[] | null {
 
   const ficam = itens.filter((i) => {
     const m = cena.movel(i.movelId);
-    return i.travado || !m || !ehMesa(m) || m.lugares === 0;
+    return fica(i) || !m || !ehMesa(m) || m.lugares === 0;
   });
   const lugares = Math.max(0, evento.lugaresSentados - contar(new Cena(evento, ficam)));
   const area = { nome: 'Salão', arranjo: 'mesas' as const, movelId: movel.id, ...limites(cena.sala), lugares, cadeiras };
@@ -118,7 +118,7 @@ function completarMesas(evento: Evento, itens: Item[], fim: number): Item[] {
   if (faltam <= 0 || !modelo) return itens;
 
   const { movel } = modelo;
-  const limite = escolha?.movel.id === movel.id ? Math.min(movel.estoque, escolha.quantidade) : movel.estoque;
+  const limite = escolha?.movel.id === movel.id ? escolha.quantidade : Infinity;
   const porMesa = escolha?.movel.id === movel.id ? escolha.cadeiras : Infinity;
   const novos: Item[] = [];
   const b = limites(cena.sala);

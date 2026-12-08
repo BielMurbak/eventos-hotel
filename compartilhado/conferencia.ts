@@ -106,7 +106,7 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
   const obrigatorios = checar('Itens obrigatórios');
   for (const movel of evento.moveis) {
     const usados = cena.usados(movel.id);
-    if (usados > movel.estoque) estoque.erro(`${movel.nome}: o layout usa ${usados}, mas há ${movel.estoque} no estoque.`);
+    if (usados > movel.estoque) estoque.aviso(`${movel.nome}: o layout usa ${usados} e há ${movel.estoque} no estoque. Alugar ou emprestar ${usados - movel.estoque}.`);
     if (usados < movel.obrigatorio) obrigatorios.erro(`Falta colocar ${movel.obrigatorio - usados}x ${movel.nome}.`);
   }
   const escolha = mesasEscolhidas(evento);
@@ -127,7 +127,7 @@ export function conferir(evento: Evento, itens: Item[]): Conferencia {
   const soltas = colocados.filter((c) => c.movel.categoria === 'cadeira').length;
   const estoqueCadeiras = evento.moveis.filter((x) => x.categoria === 'cadeira').reduce((soma, x) => soma + x.estoque, 0);
   // Se só houver cadeiras soltas, a conta por móvel aí em cima já pegou.
-  if (lugares > soltas && lugares > estoqueCadeiras) estoque.erro(`São ${lugares} cadeiras no total, mas há ${estoqueCadeiras} no estoque.`);
+  if (lugares > soltas && lugares > estoqueCadeiras) estoque.aviso(`São ${lugares} cadeiras no total e há ${estoqueCadeiras} no estoque. Alugar ou emprestar ${lugares - estoqueCadeiras}.`);
 
   const total = checar('Número de lugares');
   if (lugares < evento.lugaresSentados) total.erro(`Faltam ${evento.lugaresSentados - lugares} lugares.`);

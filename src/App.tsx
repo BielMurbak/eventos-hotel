@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { arrumar } from '../compartilhado/arrumar.ts';
-import { maximoDeCadeiras } from '../compartilhado/cena.ts';
+import { fica, maximoDeCadeiras } from '../compartilhado/cena.ts';
 import { conferir } from '../compartilhado/conferencia.ts';
 import { etapasDoEvento, proximaEtapa, type IdDaEtapa } from '../compartilhado/etapas.ts';
-import { arredondar, colarItens, definirGiro, dividirParede, girarJuntos, mudarCantos, redimensionarItem, tirarCanto } from '../compartilhado/edicao.ts';
-import { conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
+import { arredondar, colarItens, definirGiro, dividirParede, girarJuntos, marcarMexidos, mudarCantos, redimensionarItem, tirarCanto } from '../compartilhado/edicao.ts';
+import { avisosDoCadastro, conferirCadastro, contorno, limites } from '../compartilhado/geometria.ts';
 import { planoSemGerador } from '../compartilhado/mesas.ts';
 import { montar, numerar } from '../compartilhado/montador.ts';
 import type { Etapa, Explicacao, Fixo, Item, Lado, Layout, Progresso } from '../compartilhado/tipos.ts';
@@ -112,6 +112,7 @@ export function App() {
   );
   const conferencia = useMemo(() => (itens.length > 0 ? conferir(base, itens) : null), [base, itens]);
   const problemasDoCadastro = useMemo(() => conferirCadastro(base), [base]);
+  const avisosDeEstoque = useMemo(() => avisosDoCadastro(base), [base]);
   const [comErro, comAviso] = useMemo(() => {
     const ids = (nivel: string) => new Set(conferencia?.problemas.filter((p) => p.nivel === nivel).flatMap((p) => p.itens));
     return [ids('erro'), ids('aviso')];
@@ -122,13 +123,14 @@ export function App() {
   const gerando = geracao !== null;
   const ids = selecao.tipo === 'itens' ? selecao.ids : [];
   const escolhidos = itens.filter((i) => ids.includes(i.id));
-  const travados = itens.filter((i) => i.travado);
+  // Ao gerar de novo, fica o que está travado e o que a pessoa colocou ou mexeu à mão.
+  const travados = itens.filter(fica);
   // Propostas feitas pra outro salão ou outra quantidade de pessoas não valem mais.
   const listaDePropostas = propostas.base === base ? propostas.lista : [];
 
   const mudarItens = (novos: Item[], grupo = '') => {
     setAjustes([]);
-    editor.mudar({ itens: novos }, grupo);
+    editor.mudar({ itens: marcarMexidos(itens, novos) }, grupo);
   };
   const mudarEscolhidos = (mudar: (i: Item) => Item, grupo = '') => mudarItens(itens.map((i) => (ids.includes(i.id) ? mudar(i) : i)), grupo);
   const mexer = (dx: number, dy: number) => {
@@ -163,6 +165,11 @@ export function App() {
     travar() {
       const travar = !escolhidos.every((i) => i.travado);
       mudarEscolhidos((i) => ({ ...i, travado: travar }));
+    },
+    manter() {
+      // Soltar devolve a peça pro gerador, mesmo se estava travada.
+      const manter = !escolhidos.every(fica);
+      mudarEscolhidos((i) => (manter ? { ...i, manter: true } : { ...i, manter: false, travado: false }));
     },
     duplicar() {
       if (escolhidos.length === 0) return;
@@ -637,6 +644,7 @@ export function App() {
                   acoes={acoes}
                   aoAdicionar={adicionar}
                   aoTerminarSala={() => setEditandoSala(false)}
+                  aoMudarFixo={(idDoFixo, parte) => editor.mudarEvento({ ...evento, fixos: evento.fixos.map((f) => (f.id === idDoFixo ? { ...f, ...parte } : f)) })}
                 />
                 )}
                 <Planta
@@ -702,6 +710,7 @@ export function App() {
             explicacao={explicacao}
             conferencia={conferencia}
             problemasDoCadastro={problemasDoCadastro}
+            avisosDoCadastro={avisosDeEstoque}
             ajustes={ajustes}
             falha={falha}
             ocupado={gerando}

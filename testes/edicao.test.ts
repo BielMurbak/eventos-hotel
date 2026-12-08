@@ -104,7 +104,7 @@ describe('folha de montagem', () => {
     const folha = montarFolha(e, itens);
     expect(folha.mesas.map((m) => m.item.rotulo)).toEqual(['M1', 'M2', 'M10']);
     expect(folha.totalCadeiras).toBe(25);
-    expect(folha.separar).toContainEqual({ nome: 'Cadeiras', quantidade: 25 });
+    expect(folha.separar).toContainEqual({ nome: 'Cadeiras', quantidade: 25, alugar: 0 });
     expect(folha.resumoDasMesas[0]).toMatchObject({ mesas: 2, cadeiras: 8 });
   });
 

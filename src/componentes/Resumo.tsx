@@ -8,6 +8,8 @@ interface Props {
   explicacao: Explicacao | null;
   conferencia: Conferencia | null;
   problemasDoCadastro: string[];
+  /** Falta de estoque e lotação: não impedem de gerar. */
+  avisosDoCadastro: string[];
   ajustes: string[];
   falha: string;
   ocupado: boolean;
@@ -20,7 +22,7 @@ interface Props {
 const MAX_PROBLEMAS = 20;
 
 export function Resumo(props: Props) {
-  const { evento, itens, explicacao, conferencia, problemasDoCadastro, ajustes, falha, ocupado } = props;
+  const { evento, itens, explicacao, conferencia, problemasDoCadastro, avisosDoCadastro, ajustes, falha, ocupado } = props;
   const erros = conferencia?.problemas.filter((p) => p.nivel === 'erro').length ?? 0;
   const avisos = (conferencia?.problemas.length ?? 0) - erros;
   const passaram = conferencia?.checagens.filter((c) => c.situacao === 'ok').length ?? 0;
@@ -51,6 +53,17 @@ export function Resumo(props: Props) {
           <div>
             <strong>Ajuste o cadastro</strong>
             {problemasDoCadastro.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {avisosDoCadastro.length > 0 && (
+        <div className="faixa aviso">
+          <div>
+            <strong>Dá pra gerar assim</strong>
+            {avisosDoCadastro.map((p) => (
               <p key={p}>{p}</p>
             ))}
           </div>

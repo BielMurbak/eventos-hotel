@@ -3,8 +3,8 @@ import { dividirParede, mudarCantos, tirarCanto, trocarSala } from '../../compar
 import { area, contorno, limites, paredesDaSala } from '../../compartilhado/geometria.ts';
 import { avisoDeMesas, ehMesaComCadeira, lugaresDaEscolha, mesasEscolhidas } from '../../compartilhado/mesas.ts';
 import { desenhoDaSala, emMetros } from '../../compartilhado/montagem.ts';
-import { alturaDoFixo, alturasDaAbertura, corrimaoDoFixo, degrausDaEscada } from '../../compartilhado/geometria.ts';
-import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, FIXOS_PADRAO, MODELOS_DE_FIXO, NOMES_TIPO } from '../../compartilhado/padroes.ts';
+import { alturaDoFixo, alturasDaAbertura, corrimaoDoFixo, degrausDaEscada, desceDoFixo, escadaDoDesnivel } from '../../compartilhado/geometria.ts';
+import { aplicarSugestoes, corDoSetor, DESCRICOES_TIPO, FIXOS_PADRAO, MODELOS_DE_FIXO, NOMES_TIPO, ROTULO_DA_ALTURA } from '../../compartilhado/padroes.ts';
 import { medidasIniciais, MODELOS_DE_SALA } from '../../compartilhado/salas.ts';
 import {
   CATEGORIAS,
@@ -14,7 +14,9 @@ import {
   TIPOS_EVENTO,
   type Corrimao,
   type Evento,
+  type Fixo,
   type Movel,
+  type SentidoDoDesnivel,
   type TipoDeAbertura,
   type TipoDeFixo,
   type TipoEvento,
@@ -55,14 +57,21 @@ const NOMES_DE_ABERTURA: Record<TipoDeAbertura, string> = {
   vidro: 'Vidro do chão pra cima',
 };
 
-/** Os tipos que têm altura pra digitar, e o que ela quer dizer em cada um. */
-const ROTULO_DA_ALTURA: Partial<Record<TipoDeFixo, string>> = {
-  escada: 'Sobe',
-  desnivel: 'Altura do piso',
-  divisoria: 'Altura',
-  vidro: 'Altura',
-  balcao: 'Altura',
-};
+/** O que o desnível vira: quanto sobe ou desce, os degraus e o que acontece em volta. */
+function explicarDesnivel(fixo: Fixo): string {
+  const cm = (v: number) => `${Math.round(v * 100)} cm`;
+  const altura = alturaDoFixo(fixo);
+  const desce = desceDoFixo(fixo);
+  const escada = escadaDoDesnivel(fixo);
+  const partes = [`Piso ${desce ? 'rebaixado' : 'elevado'} ${cm(altura)}, separado do resto do salão: nenhuma mesa vai em cima.`];
+  if (escada) {
+    partes.push(
+      `Escadinha de ${escada.degraus} ${escada.degraus === 1 ? 'degrau' : 'degraus'} de ${cm(escada.espelho)} ${desce ? 'descendo' : 'subindo'} na frente (o lado da seta na planta).`,
+    );
+  } else partes.push(`Sem escada: ${desce ? 'pra descer' : 'pra subir'}, ponha uma escada ao lado.`);
+  if (altura >= 0.4 && corrimaoDoFixo(fixo) === 'nenhum') partes.push('Com mais de 40 cm, use guarda-corpo pra ninguém cair.');
+  return partes.join(' ');
+}
 
 const NOMES_DE_CORRIMAO: Record<Corrimao, string> = {
   nenhum: 'Sem corrimão',
@@ -352,6 +361,7 @@ function MesasECadeiras({ evento, aoMudar, aoMontarSemGerador }: Pick<Props, 'ev
           <p className="dica" id="lugares-das-mesas">
             {escolha.quantidade} {escolha.quantidade === 1 ? 'mesa' : 'mesas'} × {escolha.cadeiras} cadeiras ={' '}
             <b>{lugaresDaEscolha(escolha)} lugares</b>. Estoque: {escolha.movel.estoque} mesas.
+            {escolha.quantidade > escolha.movel.estoque && ` Dá pra montar assim: ${escolha.quantidade - escolha.movel.estoque} ficam pra alugar.`}
             {ladoDaMesa(escolha.movel) === 'cima_e_baixo' && ' As cadeiras ficam nos dois lados compridos.'}
           </p>
           <button type="button" className="largo" onClick={aoMontarSemGerador}>
@@ -644,7 +654,7 @@ function AbaSalao({ evento, editandoSala, selecao, podeApagarSaloes, aoMudar, ao
                     value={fixo.tipo}
                     onChange={(e) => {
                       const tipo = e.target.value as TipoDeFixo;
-                      salvar({ tipo, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, redondo: tipo === 'pilar' ? fixo.redondo : false, altura: undefined, corrimao: undefined }, '');
+                      salvar({ tipo, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, redondo: tipo === 'pilar' ? fixo.redondo : false, altura: undefined, corrimao: undefined, sentido: undefined, escada: undefined }, '');
                     }}
                   >
                     {TIPOS_DE_FIXO.map((t) => (
@@ -678,9 +688,21 @@ function AbaSalao({ evento, editandoSala, selecao, podeApagarSaloes, aoMudar, ao
               </div>
               {(ROTULO_DA_ALTURA[fixo.tipo] || fixo.tipo === 'escada' || fixo.tipo === 'desnivel') && (
                 <div className="linha">
+                  {fixo.tipo === 'desnivel' && (
+                    <label className="campo">
+                      <span>O piso</span>
+                      <select
+                        value={desceDoFixo(fixo) ? 'desce' : 'sobe'}
+                        onChange={(e) => salvar({ sentido: e.target.value as SentidoDoDesnivel, corrimao: undefined }, '')}
+                      >
+                        <option value="sobe">Sobe (palco, mezanino)</option>
+                        <option value="desce">Desce (piso rebaixado)</option>
+                      </select>
+                    </label>
+                  )}
                   {ROTULO_DA_ALTURA[fixo.tipo] && (
                     <Numero
-                      rotulo={ROTULO_DA_ALTURA[fixo.tipo]!}
+                      rotulo={desceDoFixo(fixo) ? 'Quanto desce' : ROTULO_DA_ALTURA[fixo.tipo]!}
                       unidade="m"
                       passo={0.05}
                       minimo={0.05}
@@ -703,6 +725,12 @@ function AbaSalao({ evento, editandoSala, selecao, podeApagarSaloes, aoMudar, ao
                   )}
                 </div>
               )}
+              {fixo.tipo === 'desnivel' && !fixo.redondo && (
+                <>
+                  <Marcar rotulo="Escadinha na frente" valor={fixo.escada !== false} aoMudar={(escada) => salvar({ escada }, '')} />
+                  <p className="dica">{explicarDesnivel(fixo)}</p>
+                </>
+              )}
               {fixo.tipo === 'escada' && (
                 <p className="dica">
                   {degrausDaEscada(fixo)} degraus de {Math.round((alturaDoFixo(fixo) / degrausDaEscada(fixo)) * 100)} cm. A seta da planta aponta pra onde a escada sobe.
@@ -721,8 +749,8 @@ function AbaSalao({ evento, editandoSala, selecao, podeApagarSaloes, aoMudar, ao
             onChange={(e) => {
               const modelo = MODELOS_DE_FIXO.find((m) => m.id === e.target.value);
               if (!modelo) return;
-              const { tipo, nome, largura, profundidade, altura, corrimao } = modelo;
-              const novo = { id: novoId('fixo'), nome, ...meio, largura, profundidade, rotacao: 0, redondo: false, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, tipo, altura, corrimao };
+              const { tipo, nome, largura, profundidade, altura, corrimao, sentido } = modelo;
+              const novo: Fixo = { id: novoId('fixo'), nome, ...meio, largura, profundidade, rotacao: 0, redondo: false, tapaVisao: FIXOS_PADRAO[tipo].tapaVisao, tipo, altura, corrimao, sentido };
               aoMudar({ ...evento, fixos: [...evento.fixos, novo] });
               aoSelecionar({ tipo: 'fixo', id: novo.id });
             }}

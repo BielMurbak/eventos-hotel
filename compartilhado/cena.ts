@@ -28,6 +28,9 @@ export const PASSAGEM_ACESSIVEL = 0.9;
 export const vaiEmCima = (a: Movel, b: Movel) =>
   (a.visual === 'dj' && b.visual === 'palco') || (a.visual === 'palco' && b.visual === 'dj');
 
+/** Fica no lugar ao gerar e ao corrigir: travado, ou colocado e mexido à mão. */
+export const fica = (i: Pick<Item, 'travado' | 'manter'> | undefined): boolean => !!i && (i.travado || i.manter === true);
+
 export const ehMesa = (movel: Movel) => movel.categoria === 'mesa_redonda' || movel.categoria === 'mesa_retangular';
 
 export interface Colocado {

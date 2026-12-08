@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { espacosLivres, type Retangulo } from '../compartilhado/caminhos.ts';
 import { Cena, ehMesa, maximoDeCadeiras } from '../compartilhado/cena.ts';
-import { area, limites, paredesDaSala } from '../compartilhado/geometria.ts';
+import { alturaDoFixo, area, desceDoFixo, escadaDoDesnivel, limites, paredesDaSala } from '../compartilhado/geometria.ts';
 import { mesasEscolhidas } from '../compartilhado/mesas.ts';
 import { NOMES_TIPO } from '../compartilhado/padroes.ts';
-import type { Evento, Item, Movel, Plano, Problema } from '../compartilhado/tipos.ts';
+import type { Evento, Fixo, Item, Movel, Plano, Problema } from '../compartilhado/tipos.ts';
 
 const PASTA_SKILLS = fileURLToPath(new URL('../skills/', import.meta.url));
 const MAX_ERROS_NO_PEDIDO = 10;
@@ -34,6 +34,16 @@ function descreverMovel(movel: Movel, evento: Evento): string {
     partes.push(`com cadeiras, reserve ${n(movel.largura + 2 * evento.regras.espacoCadeira + evento.regras.corredor)} x igual por mesa`);
   }
   return partes.join(', ');
+}
+
+/** Desnível e escada: quanto sobe ou desce. É outro ambiente, separado do salão. */
+function descreverFixo(f: Fixo): string {
+  if (f.tipo === 'desnivel') {
+    const escada = escadaDoDesnivel(f);
+    return `, ${desceDoFixo(f) ? 'piso rebaixado' : 'piso elevado'} ${n(alturaDoFixo(f))} m, ambiente separado${escada ? ` com escadinha de ${escada.degraus} degraus na frente` : ''}`;
+  }
+  if (f.tipo === 'escada') return `, escada que sobe ${n(alturaDoFixo(f))} m`;
+  return '';
 }
 
 /** Estimativa de quanto cabe, pra dividir bem as áreas. */
@@ -73,7 +83,7 @@ function descreverSala(evento: Evento, cena: Cena): string {
     ...cena.portas.map(({ porta, centro }) => `- ${limpo(porta.nome)}: parede ${porta.parede + 1}, em (${n(centro.x)}, ${n(centro.y)})`),
   ];
   if (evento.fixos.length > 0) {
-    linhas.push('Itens fixos:', ...evento.fixos.map((f) => `- ${limpo(f.nome)}: (${n(f.x)}, ${n(f.y)}), ${n(f.largura)} x ${n(f.profundidade)} m`));
+    linhas.push('Itens fixos (não mudam; nada vai em cima deles):', ...evento.fixos.map((f) => `- ${limpo(f.nome)}: (${n(f.x)}, ${n(f.y)}), ${n(f.largura)} x ${n(f.profundidade)} m${descreverFixo(f)}`));
   }
   const espacos = espacosLivres(cena.sala, [...cena.portas.map((p) => p.areaLivre), ...cena.fixos.map((f) => f.forma)]);
   linhas.push(
@@ -130,7 +140,7 @@ export async function montarPedido(evento: Evento, opcoes: OpcoesDoPedido = {}):
     `# Móveis\n${evento.moveis.filter((m) => m.estoque > 0).map((m) => descreverMovel(m, evento)).join('\n')}`,
   ];
   if (travados.length > 0) {
-    partes.push(`# Itens travados\nJá estão no salão e contam nos lugares e no estoque. Não repita:\n${descreverItens(travados, evento)}`);
+    partes.push(`# Itens que ficam no lugar\nA pessoa colocou ou travou estes itens. Eles não mudam, já contam nos lugares e no estoque, e o plano não deve repetir nenhum deles (se o buffet já está aqui, não planeje outro buffet). Planeje o resto em volta deles:\n${descreverItens(travados, evento)}`);
   }
   if (ajuste) {
     partes.push(

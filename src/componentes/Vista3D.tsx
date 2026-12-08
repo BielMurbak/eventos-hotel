@@ -10,8 +10,11 @@ import {
   contorno,
   corrimaoDoFixo,
   degrausDaEscada,
+  desceDoFixo,
+  escadaDoDesnivel,
   dentroDoPoligono,
   ehPorta,
+  formaDoFixo,
   limites,
   localizarPorta,
   noTamanho,
@@ -347,6 +350,7 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
     cordao: material('#9b1030', { roughness: 0.7 }),
     areaPiso: material('#9fb8c4', { transparent: true, opacity: 0.35, roughness: 1 }),
     pedra: material('#ece9e4', { roughness: 0.2, metalness: 0.05 }),
+    rebaixo: material('#b9b2a8', { roughness: 0.7 }),
     ripado: material('#7a5234', { roughness: 0.55 }),
     ledQuente: material('#ffd9a0', { emissive: '#ffb347', emissiveIntensity: 1.2 }),
     tecidoPreto: material('#18191d', { roughness: 1 }),
@@ -420,6 +424,11 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
 
   // Piso e chão em volta.
   const forma = new THREE.Shape(sala.map((p) => new THREE.Vector2(p.x, -p.y)));
+  // Piso rebaixado: um buraco no piso do salão, com o fundo desenhado mais abaixo.
+  for (const f of evento.fixos) {
+    if (!desceDoFixo(f) || f.redondo || !dentroDoPoligono(f, sala)) continue;
+    forma.holes.push(new THREE.Path(formaDoFixo(f).pontos.map((p) => new THREE.Vector2(p.x, -p.y))));
+  }
   const chao = new THREE.Mesh(new THREE.ShapeGeometry(forma), m.piso);
   chao.rotation.x = -Math.PI / 2;
   chao.receiveShadow = true;
@@ -565,23 +574,70 @@ function montarCena(evento: Evento, itens: Item[]): Cenario {
         tubo(g, new THREE.Vector3(x, alturaFixo, zAlto), new THREE.Vector3(x, alturaFixo + 0.9, zAlto), 0.016, m.aluminio);
       }
     } else if (f.tipo === 'desnivel' && !f.redondo) {
-      // Piso mais alto, com faixa amarela de aviso na borda.
       const h = alturaFixo;
-      por(g, caixa(f.largura, h, f.profundidade), m.pedra, 0, h / 2, 0);
-      for (const lado of [-1, 1]) {
-        por(g, caixa(f.largura, 0.012, 0.06), m.faixaAmarela, 0, h + 0.006, lado * (f.profundidade / 2 - 0.03), false);
-        por(g, caixa(0.06, 0.012, f.profundidade), m.faixaAmarela, lado * (f.largura / 2 - 0.03), h + 0.006, 0, false);
+      const desce = desceDoFixo(f);
+      const escada = escadaDoDesnivel(f);
+      const L = f.largura;
+      const P = f.profundidade;
+      // A escadinha fica no meio da frente (+z) e entra no desnível.
+      const escL = escada ? escada.largura : 0;
+      const escP = escada ? escada.profundidade : 0;
+      const lateral = (L - escL) / 2;
+      if (desce) {
+        // Piso rebaixado: o piso do salão tem um buraco aqui (veja "buracos"); embaixo, o fundo e as paredes.
+        por(g, caixa(L, 0.02, P), m.piso, 0, -h - 0.01, 0);
+        for (const lado of [-1, 1]) {
+          por(g, caixa(L, h, 0.04), m.rebaixo, 0, -h / 2, lado * (P / 2 - 0.02));
+          por(g, caixa(0.04, h, P), m.rebaixo, lado * (L / 2 - 0.02), -h / 2, 0);
+        }
+        if (escada) {
+          // Cada degrau é um bloco do fundo até o seu piso, descendo da borda pra dentro.
+          for (let k = 0; k < escada.degraus - 1; k++) {
+            const topo = -escada.espelho * (k + 1);
+            const alto = h + topo;
+            por(g, caixa(escL, alto, escada.piso), m.pedra, 0, -h + alto / 2, P / 2 - escada.piso * (k + 0.5));
+            por(g, caixa(escL, 0.012, 0.04), m.faixaAmarela, 0, topo + 0.006, P / 2 - escada.piso * k - 0.02, false);
+          }
+        }
+        // Faixa amarela na borda, no nível do salão.
+        for (const lado of [-1, 1]) {
+          por(g, caixa(L, 0.012, 0.06), m.faixaAmarela, 0, 0.006, lado * (P / 2 + 0.03), false);
+          por(g, caixa(0.06, 0.012, P), m.faixaAmarela, lado * (L / 2 + 0.03), 0.006, 0, false);
+        }
+      } else {
+        // Piso mais alto: o fundo inteiro e, na frente, os dois lados da escada.
+        por(g, caixa(L, h, P - escP), m.pedra, 0, h / 2, -escP / 2);
+        if (escP > 0 && lateral > 0.01) {
+          for (const lado of [-1, 1]) por(g, caixa(lateral, h, escP), m.pedra, lado * (escL / 2 + lateral / 2), h / 2, P / 2 - escP / 2);
+        }
+        if (escada) {
+          for (let k = 0; k < escada.degraus - 1; k++) {
+            const alto = escada.espelho * (k + 1);
+            por(g, caixa(escL, alto, escada.piso), m.pedra, 0, alto / 2, P / 2 - escada.piso * (k + 0.5));
+            por(g, caixa(escL, 0.012, 0.04), m.faixaAmarela, 0, alto + 0.006, P / 2 - escada.piso * k - 0.02, false);
+          }
+        }
+        for (const lado of [-1, 1]) {
+          por(g, caixa(L, 0.012, 0.06), m.faixaAmarela, 0, h + 0.006, lado * (P / 2 - 0.03), false);
+          por(g, caixa(0.06, 0.012, P), m.faixaAmarela, lado * (L / 2 - 0.03), h + 0.006, 0, false);
+        }
       }
-      // Guarda-corpo de vidro no fundo e nos lados; a frente fica livre pra subir.
+      // Guarda-corpo de vidro no fundo, nos lados e na frente, com o vão da escada aberto.
       if (corrimao === 'volta') {
+        const y = desce ? 0 : h;
         const lados: [number, number, number, number][] = [
-          [0, -f.profundidade / 2 + 0.04, f.largura - 0.08, 0],
-          [-f.largura / 2 + 0.04, 0, f.profundidade - 0.08, Math.PI / 2],
-          [f.largura / 2 - 0.04, 0, f.profundidade - 0.08, Math.PI / 2],
+          [0, -P / 2 + 0.04, L - 0.08, 0],
+          [-L / 2 + 0.04, 0, P - 0.08, Math.PI / 2],
+          [L / 2 - 0.04, 0, P - 0.08, Math.PI / 2],
         ];
+        const frente = escada ? lateral - 0.04 : L - 0.08;
+        if (frente > 0.3) {
+          if (escada) for (const lado of [-1, 1]) lados.push([lado * (escL / 2 + lateral / 2), P / 2 - 0.04, frente, 0]);
+          else if (desce) lados.push([0, P / 2 - 0.04, frente, 0]);
+        }
         for (const [x, z, comprimento, giro] of lados) {
           const painel = new THREE.Group();
-          painel.position.set(x, h, z);
+          painel.position.set(x, y, z);
           painel.rotation.y = giro;
           guardaCorpo(painel, comprimento);
           g.add(painel);
@@ -1413,9 +1469,20 @@ export default function Vista3D({ evento, itens, aoMudarPiso }: Props) {
 
     // Chão em volta do salão, pra sombra das paredes cair em algum lugar.
     const corEmVolta = aberto ? (evento.sala.piso === 'grama' ? '#6f9a4a' : '#9fb38a') : '#cdd6db';
-    const entorno = new THREE.Mesh(new THREE.PlaneGeometry(tamanho * 8, tamanho * 8), new THREE.MeshStandardMaterial({ color: corEmVolta, roughness: 1 }));
+    // Com piso rebaixado, o chão em volta também ganha o buraco, senão ele tampa o rebaixo.
+    const metade = tamanho * 4;
+    const volta = new THREE.Shape([
+      new THREE.Vector2(centro.x - metade, -centro.z - metade),
+      new THREE.Vector2(centro.x + metade, -centro.z - metade),
+      new THREE.Vector2(centro.x + metade, -centro.z + metade),
+      new THREE.Vector2(centro.x - metade, -centro.z + metade),
+    ]);
+    for (const f of evento.fixos) {
+      if (desceDoFixo(f) && !f.redondo) volta.holes.push(new THREE.Path(formaDoFixo(f).pontos.map((p) => new THREE.Vector2(p.x, -p.y))));
+    }
+    const entorno = new THREE.Mesh(new THREE.ShapeGeometry(volta), new THREE.MeshStandardMaterial({ color: corEmVolta, roughness: 1 }));
     entorno.rotation.x = -Math.PI / 2;
-    entorno.position.set(centro.x, -0.005, centro.z);
+    entorno.position.set(0, -0.005, 0);
     entorno.receiveShadow = true;
     cena.add(entorno);
 

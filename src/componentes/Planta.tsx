@@ -10,6 +10,8 @@ import {
   corpo,
   corrimaoDoFixo,
   degrausDaEscada,
+  desceDoFixo,
+  escadaDoDesnivel,
   ehPorta,
   dentroDoPoligono,
   encaixarNaParede,
@@ -445,7 +447,7 @@ export function Planta({
               const largura = f.largura * escala;
               const profundidade = (f.redondo ? f.largura : f.profundidade) * escala;
               const marcado = selecao.tipo === 'fixo' && selecao.id === f.id;
-              const estilo = { fill: COR_DO_FIXO[f.tipo], stroke: marcado ? CORES.selecao : CORES.parede, strokeWidth: marcado ? 3 : 1 };
+              const estilo = { fill: desceDoFixo(f) ? COR_DO_REBAIXO : COR_DO_FIXO[f.tipo], stroke: marcado ? CORES.selecao : CORES.parede, strokeWidth: marcado ? 3 : 1 };
               const salvarFixo = (novo: Fixo) => {
                 setFixoSolto(null);
                 acoes.aoMudarEvento?.({ ...evento, fixos: evento.fixos.map((x) => (x.id === novo.id ? novo : x)) });
@@ -918,6 +920,15 @@ function DesenhoDoItem({ item, movel, escala, situacao, erro }: DesenhoProps) {
         fill={corTexto}
         listening={false}
       />
+      {item.manter && !item.travado && (
+        // Alfinete: colocado ou mexido à mão, fica no lugar ao gerar de novo.
+        <Group x={largura / 2 - 4} y={-profundidade / 2 + 4} rotation={-item.rotacao} listening={false}>
+          <Circle radius={8} fill={CORES.selecao} />
+          <Line points={[-3, -4.5, 3, -4.5]} stroke="#ffffff" strokeWidth={1.4} lineCap="round" />
+          <Line points={[-2, -4.5, -2, -1, -4, 1.5, 4, 1.5, 2, -1, 2, -4.5]} stroke="#ffffff" strokeWidth={1.3} lineJoin="round" />
+          <Line points={[0, 1.5, 0, 5]} stroke="#ffffff" strokeWidth={1.4} lineCap="round" />
+        </Group>
+      )}
       {item.travado && (
         <Group x={largura / 2 - 4} y={-profundidade / 2 + 4} rotation={-item.rotacao} listening={false}>
           <Circle radius={9} fill={CORES.tinta} />
@@ -1097,6 +1108,7 @@ const COR_DO_FIXO: Record<Fixo['tipo'], string> = {
   outro: CORES.fixo,
 };
 
+const COR_DO_REBAIXO = '#d6e1ea';
 const COR_DO_VIDRO = '#4f9cc4';
 const COR_DO_CORRIMAO = '#3b4a52';
 
@@ -1135,6 +1147,15 @@ function DesenhoDoFixo({ fixo, largura, profundidade }: { fixo: Fixo; largura: n
     }
     const meiaL = largura / 2;
     const meiaP = profundidade / 2;
+    const desce = desceDoFixo(fixo);
+    const escada = escadaDoDesnivel(fixo);
+    // A escadinha fica no meio da frente (o lado de baixo da peça), entrando no desnível.
+    const porMetro = profundidade / fixo.profundidade;
+    const escL = escada ? (escada.largura / fixo.largura) * largura : 0;
+    const escP = escada ? escada.profundidade * porMetro : 0;
+    const pisoP = escada ? escada.piso * porMetro : 0;
+    const vaoL = escada ? escL / 2 : 0;
+    const cor = desce ? '#5b7a91' : '#c98a12';
     return (
       <Group listening={false}>
         <Group
@@ -1143,26 +1164,40 @@ function DesenhoDoFixo({ fixo, largura, profundidade }: { fixo: Fixo; largura: n
           }}
         >
           {linhas.map((pontos, k) => (
-            <Line key={k} points={pontos} stroke="#c98a12" strokeWidth={1} opacity={0.7} />
+            <Line key={k} points={pontos} stroke={cor} strokeWidth={1} opacity={0.6} />
           ))}
         </Group>
-        {/* Guarda-corpo no fundo e nos lados; a frente fica aberta pra subir. */}
+        {escada && escP > 0 && (
+          <>
+            <Rect x={-escL / 2} y={meiaP - escP} width={escL} height={escP} fill="#f3f5f6" stroke={CORES.parede} strokeWidth={1} />
+            {Array.from({ length: escada.degraus - 2 }, (_, k) => {
+              const y = meiaP - pisoP * (k + 1);
+              return <Line key={k} points={[-escL / 2, y, escL / 2, y]} stroke={CORES.parede} strokeWidth={1} />;
+            })}
+            {/* Seta: pra onde a escada vai, entrando no desnível. */}
+            <Line points={[0, meiaP - 3, 0, meiaP - escP + 5]} stroke={CORES.parede} strokeWidth={1.2} />
+            <Line points={[-4, meiaP - escP + 10, 0, meiaP - escP + 4, 4, meiaP - escP + 10]} stroke={CORES.parede} strokeWidth={1.2} />
+          </>
+        )}
+        {/* Guarda-corpo no fundo, nos lados e na frente, com o vão da escada aberto. */}
         {corrimao === 'volta' && (
-          <Line points={[-meiaL + 2, meiaP, -meiaL + 2, -meiaP + 2, meiaL - 2, -meiaP + 2, meiaL - 2, meiaP]} stroke={COR_DO_VIDRO} strokeWidth={3} />
+          <>
+            <Line points={[-vaoL, meiaP - 2, -meiaL + 2, meiaP - 2, -meiaL + 2, -meiaP + 2, meiaL - 2, -meiaP + 2, meiaL - 2, meiaP - 2, vaoL, meiaP - 2]} stroke={COR_DO_VIDRO} strokeWidth={3} />
+          </>
         )}
         {largura > 50 && profundidade > 22 && (
           // Em pé, mesmo com a peça girada.
           <Text
             width={80}
             offsetX={40}
-            offsetY={6}
+            offsetY={escP > 0 ? 6 + Math.min(escP / 2, meiaP / 2) : 6}
             rotation={-fixo.rotacao}
             align="center"
-            text={`+${metrosCurtos(alturaDoFixo(fixo))}`}
+            text={`${desce ? '−' : '+'}${metrosCurtos(alturaDoFixo(fixo))}`}
             fontSize={11}
             fontStyle="bold"
             fontFamily={FONTE}
-            fill="#8a5a00"
+            fill={desce ? '#34566e' : '#8a5a00'}
           />
         )}
       </Group>
