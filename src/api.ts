@@ -63,17 +63,20 @@ export interface MensagemDaConversa {
   papel: 'pessoa' | 'assistente';
   texto: string;
   perguntas?: string[];
+  /** O que a conversa mudou no cadastro ao lado. */
+  mudancas?: string[];
   /** A resposta trouxe um layout novo. */
   montou?: boolean;
   erro?: boolean;
 }
 
 export type ResultadoDaConversa =
-  | { tipo: 'resposta'; mensagem: string; perguntas: string[] }
+  | { tipo: 'resposta'; mensagem: string; perguntas: string[]; mudancas?: string[]; evento?: Evento }
   | {
       tipo: 'layout';
       mensagem: string;
       perguntas: string[];
+      mudancas?: string[];
       evento: Evento;
       itens: Item[];
       explicacao: Explicacao;

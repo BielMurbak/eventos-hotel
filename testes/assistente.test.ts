@@ -30,13 +30,61 @@ const base: RespostaDoAssistente = {
   lugares_sentados: null,
   novos_moveis: [],
   setores: [],
+  cadastro: null,
   plano: null,
 };
+
+const cadastroVazio = {
+  nome: null,
+  data: null,
+  horario: null,
+  espacamento: null,
+  observacoes: null,
+  recado: null,
+  lotacao: null,
+  mesas: null,
+  mesas_automatico: null,
+  estoque: [],
+  usar: [],
+  novos_fixos: [],
+  tirar_fixos: [],
+};
+
+describe('a conversa muda o cadastro ao lado', () => {
+  it('sem montar, muda mesas, estoque e data e diz o que mudou', async () => {
+    const r = await rodar({
+      ...base,
+      mensagem: 'Pra 300 precisa de 30 mesas e o estoque tem 20. Posso gerar com 30?',
+      cadastro: { ...cadastroVazio, data: '2027-05-12', mesas: { movel_id: 'redonda', quantidade: 30, cadeiras: 10 }, estoque: [{ movel_id: 'cadeira', quantidade: 400 }] },
+    });
+    expect(r.tipo).toBe('resposta');
+    if (r.tipo !== 'resposta') return;
+    expect(r.evento?.mesasEscolhidas).toEqual({ movelId: 'redonda', quantidade: 30, cadeiras: 10 });
+    expect(r.evento?.lugaresSentados).toBe(300);
+    expect(r.evento?.data).toBe('2027-05-12');
+    expect(r.evento?.moveis.find((m) => m.id === 'cadeira')?.estoque).toBe(400);
+    expect(r.mudancas.join()).toContain('30x Mesa redonda');
+  });
+
+  it('põe um piso rebaixado pedido na conversa', async () => {
+    const r = await rodar({
+      ...base,
+      cadastro: { ...cadastroVazio, novos_fixos: [{ tipo: 'desnivel', nome: 'Lounge', x: 4, y: 10, largura: 4, profundidade: 3, altura: 1, sentido: 'desce', rotacao: null }] },
+    });
+    const fixo = r.tipo === 'resposta' ? r.evento?.fixos.at(-1) : undefined;
+    expect(fixo).toMatchObject({ tipo: 'desnivel', sentido: 'desce', altura: 1, nome: 'Lounge' });
+  });
+
+  it('ignora data e horário fora do formato', async () => {
+    const r = await rodar({ ...base, cadastro: { ...cadastroVazio, data: 'amanhã', horario: '25:99' } });
+    expect(r.tipo === 'resposta' && r.evento).toBeFalsy();
+  });
+});
 
 describe('assistente da conversa', () => {
   it('só pergunta quando falta informação, sem montar nada', async () => {
     const r = await rodar({ ...base, mensagem: 'Preciso saber umas coisas.', perguntas: ['Quantas pessoas?', 'Vai ter mesas?'] });
-    expect(r).toEqual({ tipo: 'resposta', mensagem: 'Preciso saber umas coisas.', perguntas: ['Quantas pessoas?', 'Vai ter mesas?'] });
+    expect(r).toEqual({ tipo: 'resposta', mensagem: 'Preciso saber umas coisas.', perguntas: ['Quantas pessoas?', 'Vai ter mesas?'], mudancas: [] });
   });
 
   it('cria palco no meio, DJ em cima, backstage e camarotes num salão sugerido', async () => {
@@ -126,6 +174,6 @@ describe('assistente da conversa', () => {
 describe('resposta incompleta do assistente', () => {
   it('aceita quando faltam campos opcionais', async () => {
     const r = await rodar({ mensagem: 'Quantas pessoas?', perguntas: ['Quantas pessoas?'] });
-    expect(r).toEqual({ tipo: 'resposta', mensagem: 'Quantas pessoas?', perguntas: ['Quantas pessoas?'] });
+    expect(r).toEqual({ tipo: 'resposta', mensagem: 'Quantas pessoas?', perguntas: ['Quantas pessoas?'], mudancas: [] });
   });
 });

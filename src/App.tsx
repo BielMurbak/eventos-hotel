@@ -469,14 +469,17 @@ export function App() {
           else if (l.tipo === 'falha') resposta = { papel: 'assistente', texto: l.mensagem, erro: true };
           else if (l.tipo === 'conversa') {
             const r = l.resultado;
+            // Mesmo salão: a planta baixa de fundo continua.
+            const comPlanta = (novo: typeof evento) =>
+              JSON.stringify(novo.sala.pontos) === JSON.stringify(evento.sala.pontos) ? { ...novo, sala: { ...novo.sala, planta: evento.sala.planta } } : novo;
             if (r.tipo === 'layout') {
-              // Mesmo salão: a planta baixa de fundo continua.
-              const mesmoSalao = JSON.stringify(r.evento.sala.pontos) === JSON.stringify(evento.sala.pontos);
-              const novoEvento = mesmoSalao ? { ...r.evento, sala: { ...r.evento.sala, planta: evento.sala.planta } } : r.evento;
-              editor.mudar({ evento: novoEvento, itens: r.itens, explicacao: r.explicacao });
+              editor.mudar({ evento: comPlanta(r.evento), itens: r.itens, explicacao: r.explicacao });
               setAjustes(r.ajustes);
+            } else if (r.evento) {
+              // Sem layout novo, o que foi pedido na conversa muda o cadastro ao lado do mesmo jeito.
+              editor.mudarEvento(comPlanta(r.evento));
             }
-            resposta = { papel: 'assistente', texto: r.mensagem, perguntas: r.perguntas, montou: r.tipo === 'layout' };
+            resposta = { papel: 'assistente', texto: r.mensagem, perguntas: r.perguntas, mudancas: r.mudancas, montou: r.tipo === 'layout' };
           }
         },
         controle.signal,

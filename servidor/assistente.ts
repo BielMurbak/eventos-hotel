@@ -1,11 +1,25 @@
 import { z } from 'zod';
 import { arrumar } from '../compartilhado/arrumar.ts';
 import { fica } from '../compartilhado/cena.ts';
-import { contorno, dentroDoPoligono } from '../compartilhado/geometria.ts';
+import { alturaDoFixo, contorno, dentroDoPoligono } from '../compartilhado/geometria.ts';
 import { trocarSala } from '../compartilhado/edicao.ts';
 import { montar } from '../compartilhado/montador.ts';
-import { corDoSetor } from '../compartilhado/padroes.ts';
-import { planoSchema, TIPOS_EVENTO, type Evento, type Item, type Movel, type Progresso, type Visual } from '../compartilhado/tipos.ts';
+import { corDoSetor, FIXOS_PADRAO, NOMES_TIPO } from '../compartilhado/padroes.ts';
+import { ehMesaComCadeira } from '../compartilhado/mesas.ts';
+import {
+  ESPACAMENTOS,
+  eventoSchema,
+  planoSchema,
+  SENTIDOS_DO_DESNIVEL,
+  TIPOS_DE_FIXO,
+  TIPOS_EVENTO,
+  type Evento,
+  type Fixo,
+  type Item,
+  type Movel,
+  type Progresso,
+  type Visual,
+} from '../compartilhado/tipos.ts';
 import { montarPedido } from './pedido.ts';
 import { ErroDoGerador, type Provedor } from './provedores/tipos.ts';
 
@@ -37,6 +51,48 @@ const setorPedidoSchema = z.object({
   y1: z.number(),
 });
 
+const quantidadeDoMovelSchema = z.object({ movel_id: z.string(), quantidade: z.number().int() });
+
+const novoFixoSchema = z.object({
+  tipo: z.enum(TIPOS_DE_FIXO),
+  nome: z.string(),
+  x: z.number(),
+  y: z.number(),
+  largura: z.number(),
+  profundidade: z.number(),
+  /** Quanto sobe ou desce (desnível e escada) ou a altura (divisória, vidro, balcão). */
+  altura: z.number().nullable().default(null),
+  /** Desnível: "desce" pra piso rebaixado. */
+  sentido: z.enum(SENTIDOS_DO_DESNIVEL).nullable().default(null),
+  rotacao: z.number().nullable().default(null),
+});
+
+/** O que a conversa muda no cadastro ao lado. Tudo é opcional: null ou [] = não muda. */
+const mudancaDoCadastroSchema = z.object({
+  nome: z.string().nullable().default(null),
+  /** AAAA-MM-DD */
+  data: z.string().nullable().default(null),
+  /** HH:MM, quando a montagem precisa estar pronta. */
+  horario: z.string().nullable().default(null),
+  espacamento: z.enum(ESPACAMENTOS).nullable().default(null),
+  /** O que o cliente pediu (observações do evento). */
+  observacoes: z.string().nullable().default(null),
+  /** Recado pra equipe de montagem. */
+  recado: z.string().nullable().default(null),
+  lotacao: z.number().int().nullable().default(null),
+  /** Mesas escolhidas: tipo, quantas e quantas cadeiras por mesa. */
+  mesas: z.object({ movel_id: z.string(), quantidade: z.number().int(), cadeiras: z.number().int() }).nullable().default(null),
+  /** true: volta pro automático (o gerador escolhe as mesas). */
+  mesas_automatico: z.boolean().nullable().default(null),
+  /** Quanto o hotel tem de cada móvel. */
+  estoque: z.array(quantidadeDoMovelSchema).default([]),
+  /** Quantas unidades o evento precisa de cada estrutura (palco, buffet, bar...). 0 = não usar. */
+  usar: z.array(quantidadeDoMovelSchema).default([]),
+  novos_fixos: z.array(novoFixoSchema).default([]),
+  /** Nomes dos itens fixos pra tirar do salão. */
+  tirar_fixos: z.array(z.string()).default([]),
+});
+
 export const respostaSchema = z.object({
   /** O que aparece no chat, em português, curto. */
   mensagem: z.string(),
@@ -53,6 +109,8 @@ export const respostaSchema = z.object({
   novos_moveis: z.array(novoMovelSchema).default([]),
   /** Áreas com nome por cima da planta (pista, VIP, camarotes...). Vazio = mantém as que existem. */
   setores: z.array(setorPedidoSchema).default([]),
+  /** Mudanças no cadastro ao lado, pedidas na conversa. Valem mesmo sem plano. */
+  cadastro: mudancaDoCadastroSchema.nullable().default(null),
   plano: planoSchema.nullable().default(null),
 });
 export type RespostaDoAssistente = z.output<typeof respostaSchema>;
@@ -87,6 +145,17 @@ const limpo = (t: string) => t.replace(/[<>`]/g, ' ').replace(/\s+/g, ' ').trim(
 const COMO_RESPONDER = `# Como responder
 Você conversa com a equipe de eventos do hotel. Responda em português do Brasil, curto e direto, no campo "mensagem".
 
+- **O que a pessoa pede aqui vale mais do que o cadastro ao lado.** O cadastro (mesas escolhidas, estoque, lugares, estruturas, data...) é só o ponto de partida. Se ela pedir algo diferente, mude o cadastro no campo "cadastro" e siga com o pedido. Nunca responda que não dá porque o cadastro está de outro jeito.
+  - Outra data, horário, nome, observações ou recado pra equipe: "cadastro.data" (AAAA-MM-DD), "cadastro.horario" (HH:MM), "cadastro.nome", "cadastro.observacoes", "cadastro.recado".
+  - Mesas definidas pela pessoa ("30 mesas redondas de 10"): "cadastro.mesas" com o id da mesa, a quantidade e as cadeiras por mesa. Pra deixar o gerador escolher de novo: "cadastro.mesas_automatico": true.
+  - O hotel tem outra quantidade de um móvel ("temos 40 mesas redondas"): "cadastro.estoque".
+  - Usar ou tirar uma estrutura (palco, buffet, bar, pista...): "cadastro.usar" com a quantidade (0 tira).
+  - Pilar, escada, desnível, divisória, vidro ou balcão no salão: "cadastro.novos_fixos", com as coordenadas do salão em metros. Piso rebaixado = tipo "desnivel", "sentido": "desce" e "altura" = quanto desce (1 m = 1). A escadinha e o guarda-corpo saem sozinhos. Pra tirar: "cadastro.tirar_fixos" com o nome.
+  - Medidas sempre em metros: 50 cm = 0.5.
+  - Só mande em "cadastro" o que mudou; o resto fica null ou [].
+- **Estoque não é limite.** Se o pedido passar do estoque (mesas, cadeiras ou estruturas), diga quanto falta e pergunte numa frase, com "plano": null. Ex.: "Pra 300 pessoas sentadas precisa de 30 mesas redondas, e o estoque tem 20. Posso gerar com 30? As 10 a mais ficam marcadas pra alugar." Quando a pessoa confirmar ("pode", "sim", "gera"), monte com o que ela pediu, sem perguntar de novo. Se ela já disse pra gerar mesmo faltando, monte direto. O que passar do estoque vira aviso pra alugar, não erro.
+- **Itens que ficam no lugar** (os que a pessoa colocou ou travou): não mude nem repita. Monte o resto em volta deles.
+
 - **Falta informação essencial?** (tipo de evento, quantas pessoas, ou o salão não comporta e a pessoa não disse o tamanho) Pergunte em "perguntas", explique em "mensagem" e mande "plano": null. Faça no máximo 3 perguntas. Se der pra supor algo razoável, suponha e diga o que supôs.
 - **Dá pra montar?** Mande o "plano" completo do layout (mesmo formato de sempre), com as estruturas e as áreas.
 - **Estruturas que não existem no cadastro** (palco de show, mesa de DJ, backstage, camarote, área VIP, bar extra...): crie em "novos_moveis" e use o "id" delas no plano. Elas entram como "fora do estoque", pro hotel alugar. Ids em minúsculas, sem espaço (ex.: "palco_show"). Medidas realistas:
@@ -101,7 +170,7 @@ Você conversa com a equipe de eventos do hotel. Responda em português do Brasi
   - Palco de show: até 1.000 pessoas, 8 x 5 m a 10 x 6 m; de 1.000 a 5.000, 12 x 8 m a 16 x 10 m; acima, 20 x 12 m. Backstage: 6 x 4 m até 1.000 pessoas; 10 x 6 m acima.
   - Salão: some tudo isso e 25% de circulação. Ex.: 3.000 pessoas em pé pedem uns 3.000 a 3.500 m² (ex.: 60 x 55 m).
   - Lembre em "avisos" que saídas de emergência, banheiros e lotação precisam ser conferidos com os bombeiros.
-- **Tamanho do salão:** se a pessoa pedir recomendação, ou se o salão atual não comportar, mande "salao" com largura e profundidade (retangular). Conta: show em pé 1 m² por pessoa, jantar em mesas 1,5 m², auditório 0,8 m²; some o palco, o backstage, os camarotes e 25% de circulação. Com "salao", as coordenadas do plano usam o salão novo: x de 0 até a largura e y de 0 até a profundidade, com a porta principal no meio da parede de baixo.
+- **Tamanho do salão:** só troque o salão se a pessoa pedir ou concordar. Se o salão atual não comportar, explique e pergunte antes. Com o "sim", mande "salao" com largura e profundidade (retangular). Conta: show em pé 1 m² por pessoa, jantar em mesas 1,5 m², auditório 0,8 m²; some o palco, o backstage, os camarotes e 25% de circulação. Com "salao", as coordenadas do plano usam o salão novo: x de 0 até a largura e y de 0 até a profundidade, com a porta principal no meio da parede de baixo.
 - Se a pessoa mudar o número de pessoas ou de lugares sentados, mande em "pessoas" e "lugares_sentados"; senão, null.
 - Se o evento for ao ar livre (gramado, praia, área externa), mande "ar_livre": true; se for num salão fechado, false; sem mudança, null.
 - Se o tipo do evento mudou (show ou festa em pé = "coquetel", palestra = "auditorio", jantar = "banquete"...), mande em "tipo_evento"; senão, null.
@@ -128,9 +197,116 @@ export async function montarConversa(evento: Evento, itens: Item[], historico: M
     .join('\n\n');
 }
 
+/** Aplica no cadastro o que a conversa pediu, e devolve o que mudou em frases curtas. */
+export function aplicarCadastro(evento: Evento, c: NonNullable<RespostaDoAssistente['cadastro']>): { evento: Evento; mudancas: string[] } {
+  const novo: Evento = structuredClone(evento);
+  const mudancas: string[] = [];
+  const texto = (t: string | null, max: number) => (t === null ? null : limpo(t).slice(0, max));
+  const nome = texto(c.nome, 100);
+  if (nome) {
+    novo.nome = nome;
+    mudancas.push(`Nome: ${nome}`);
+  }
+  if (c.data && /^\d{4}-\d{2}-\d{2}$/.test(c.data) && !Number.isNaN(Date.parse(c.data))) {
+    novo.data = c.data;
+    mudancas.push(`Data: ${c.data.split('-').reverse().join('/')}`);
+  }
+  if (c.horario && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.horario)) {
+    novo.horario = c.horario;
+    mudancas.push(`Montar até ${c.horario}`);
+  }
+  if (c.espacamento) {
+    novo.espacamento = c.espacamento;
+    mudancas.push(`Espaçamento: ${c.espacamento}`);
+  }
+  const observacoes = texto(c.observacoes, 2000);
+  if (observacoes !== null) {
+    novo.pedido = observacoes;
+    mudancas.push('Observações do cliente atualizadas');
+  }
+  const recado = texto(c.recado, 1000);
+  if (recado !== null) {
+    novo.recado = recado;
+    mudancas.push('Recado pra equipe atualizado');
+  }
+  if (c.lotacao !== null) {
+    novo.sala = { ...novo.sala, lotacao: limitar(Math.round(c.lotacao), 0, 20000) };
+    mudancas.push(`Lotação do salão: ${novo.sala.lotacao}`);
+  }
+  for (const { movel_id, quantidade } of c.estoque) {
+    const movel = novo.moveis.find((m) => m.id === movel_id);
+    if (!movel) continue;
+    movel.estoque = limitar(Math.round(quantidade), 0, 5000);
+    mudancas.push(`Estoque de ${movel.nome}: ${movel.estoque}`);
+  }
+  for (const { movel_id, quantidade } of c.usar) {
+    const movel = novo.moveis.find((m) => m.id === movel_id);
+    if (!movel) continue;
+    movel.obrigatorio = limitar(Math.round(quantidade), 0, 50);
+    mudancas.push(movel.obrigatorio > 0 ? `Usar ${movel.obrigatorio}x ${movel.nome}` : `Sem ${movel.nome}`);
+  }
+  if (c.mesas_automatico) {
+    novo.mesasEscolhidas = null;
+    mudancas.push('Mesas: o gerador escolhe');
+  }
+  const mesa = c.mesas && novo.moveis.find((m) => m.id === c.mesas!.movel_id);
+  if (c.mesas && mesa && ehMesaComCadeira(mesa)) {
+    const quantidade = limitar(Math.round(c.mesas.quantidade), 1, 500);
+    // A pessoa manda: dá pra pôr mais cadeiras do que a mesa costuma levar.
+    const cadeiras = limitar(Math.round(c.mesas.cadeiras), 1, 40);
+    if (cadeiras > mesa.lugares) mesa.lugares = cadeiras;
+    novo.mesasEscolhidas = { movelId: mesa.id, quantidade, cadeiras };
+    novo.lugaresSentados = limitar(quantidade * cadeiras, 0, 3000);
+    novo.pessoas = limitar(Math.max(novo.pessoas, novo.lugaresSentados), 1, 3000);
+    mudancas.push(`Mesas: ${quantidade}x ${mesa.nome} com ${cadeiras} cadeiras (${novo.lugaresSentados} lugares)`);
+  }
+  if (c.tirar_fixos.length > 0) {
+    const tirar = new Set(c.tirar_fixos.map((n) => limpo(n).toLowerCase()));
+    const antes = novo.fixos.length;
+    novo.fixos = novo.fixos.filter((f) => !tirar.has(f.nome.toLowerCase()) && !tirar.has(f.id.toLowerCase()));
+    if (novo.fixos.length < antes) mudancas.push(`Tirei ${antes - novo.fixos.length} item(ns) fixo(s)`);
+  }
+  const sala = contorno(novo.sala.pontos);
+  for (const [i, f] of c.novos_fixos.slice(0, 10).entries()) {
+    if (novo.fixos.length >= 60 || !dentroDoPoligono(f, sala)) continue;
+    const padrao = FIXOS_PADRAO[f.tipo];
+    const fixo: Fixo = {
+      id: `fixo-conversa-${Date.now().toString(36)}-${i}`,
+      nome: limpo(f.nome).slice(0, 60) || padrao.nome,
+      x: Math.round(f.x * 100) / 100,
+      y: Math.round(f.y * 100) / 100,
+      largura: Math.round(limitar(f.largura, 0.05, 100) * 100) / 100,
+      profundidade: Math.round(limitar(f.profundidade, 0.05, 100) * 100) / 100,
+      rotacao: f.rotacao === null ? 0 : Math.round(f.rotacao) % 360,
+      redondo: false,
+      tapaVisao: padrao.tapaVisao,
+      tipo: f.tipo,
+      ...(f.altura !== null && f.altura > 0 ? { altura: Math.round(limitar(f.altura, 0.05, 6) * 100) / 100 } : {}),
+      ...(f.tipo === 'desnivel' && f.sentido ? { sentido: f.sentido } : {}),
+    };
+    novo.fixos.push(fixo);
+    mudancas.push(`Novo: ${fixo.nome}${fixo.tipo === 'desnivel' ? ` (${fixo.sentido === 'desce' ? 'desce' : 'sobe'} ${alturaDoFixo(fixo)} m)` : ''}`);
+  }
+  // Se algo saiu do formato, fica o cadastro como estava.
+  return eventoSchema.safeParse(novo).success ? { evento: novo, mudancas } : { evento, mudancas: [] };
+}
+
+/** O que mudou fora do campo "cadastro": pessoas, lugares, tipo, salão. */
+function outrasMudancas(antes: Evento, depois: Evento): string[] {
+  const mudancas: string[] = [];
+  if (depois.tipo !== antes.tipo) mudancas.push(`Formato: ${NOMES_TIPO[depois.tipo]}`);
+  if (depois.pessoas !== antes.pessoas) mudancas.push(`Pessoas: ${depois.pessoas}`);
+  if (depois.lugaresSentados !== antes.lugaresSentados) mudancas.push(`Lugares sentados: ${depois.lugaresSentados}`);
+  if (depois.sala.aberto !== antes.sala.aberto) mudancas.push(depois.sala.aberto ? 'Ao ar livre' : 'Salão fechado');
+  if (JSON.stringify(depois.sala.pontos) !== JSON.stringify(antes.sala.pontos)) mudancas.push('Salão novo');
+  const novas = depois.moveis.filter((m) => m.foraDoEstoque && !antes.moveis.some((a) => a.id === m.id));
+  for (const m of novas) mudancas.push(`Novo: ${m.nome} (pra alugar)`);
+  return [...new Set(mudancas)];
+}
+
 /** Coloca as estruturas novas no cadastro, o salão sugerido e as quantidades. */
 export function aplicarResposta(evento: Evento, r: RespostaDoAssistente): Evento {
-  let novo: Evento = structuredClone(evento);
+  let novo: Evento = r.cadastro ? aplicarCadastro(evento, r.cadastro).evento : structuredClone(evento);
   if (r.salao) {
     const l = Math.round(limitar(r.salao.largura, 4, 120) * 10) / 10;
     const p = Math.round(limitar(r.salao.profundidade, 4, 120) * 10) / 10;
@@ -198,11 +374,19 @@ function setoresDoSalao(pedidos: RespostaDoAssistente['setores'], evento: Evento
 }
 
 export type ResultadoDaConversa =
-  | { tipo: 'resposta'; mensagem: string; perguntas: string[] }
+  | {
+      tipo: 'resposta';
+      mensagem: string;
+      perguntas: string[];
+      /** O cadastro com o que a conversa mudou, quando mudou algo. */
+      evento?: Evento;
+      mudancas: string[];
+    }
   | {
       tipo: 'layout';
       mensagem: string;
       perguntas: string[];
+      mudancas: string[];
       evento: Evento;
       itens: Item[];
       explicacao: { resumo: string; decisoes: string[]; avisos: string[] };
@@ -229,9 +413,14 @@ export async function conversar(
   const r = lido.data;
   const mensagemFinal = limpo(r.mensagem).slice(0, 1500) || 'Pronto.';
   const perguntas = r.perguntas.map((p) => limpo(p).slice(0, 300)).filter(Boolean).slice(0, 3);
-  if (!r.plano) return { tipo: 'resposta', mensagem: mensagemFinal, perguntas };
-
   const novoEvento = aplicarResposta(evento, r);
+  const mudancas = [...(r.cadastro ? aplicarCadastro(evento, r.cadastro).mudancas : []), ...outrasMudancas(evento, novoEvento)];
+  if (!r.plano) {
+    // Sem layout novo, o cadastro ao lado muda do mesmo jeito.
+    const mudou = JSON.stringify(novoEvento) !== JSON.stringify(evento);
+    return { tipo: 'resposta', mensagem: mensagemFinal, perguntas, mudancas, ...(mudou ? { evento: novoEvento } : {}) };
+  }
+
   // O plano é completo: as estruturas do estoque que ele não usa deixam de ser obrigatórias
   // (o palco do jantar não pode aparecer junto com o palco do show).
   const pedidas = new Map<string, number>();
@@ -250,6 +439,7 @@ export async function conversar(
     tipo: 'layout',
     mensagem: mensagemFinal,
     perguntas,
+    mudancas,
     evento: novoEvento,
     itens: pronto.itens,
     explicacao: { resumo: r.plano.resumo, decisoes: r.plano.decisoes, avisos: r.plano.avisos },

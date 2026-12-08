@@ -2400,3 +2400,11 @@ button.so-icone.microfone[aria-pressed='true'] {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* O que a conversa mudou no cadastro. */
+.balao .mudancas {
+  margin: 6px 0 2px;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  color: var(--suave);
+}

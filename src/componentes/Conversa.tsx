@@ -89,7 +89,18 @@ export function Conversa({ mensagens, ocupado, bloqueio, aoEnviar, aoLimpar }: P
                   ))}
                 </ul>
               )}
-              {m.montou && <small>Layout atualizado na planta. Ctrl+Z desfaz.</small>}
+              {m.mudancas && m.mudancas.length > 0 && (
+                <ul className="mudancas" aria-label="Mudei no cadastro">
+                  {m.mudancas.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              )}
+              {m.montou ? (
+                <small>Layout atualizado na planta. Ctrl+Z desfaz.</small>
+              ) : (
+                m.mudancas && m.mudancas.length > 0 && <small>Mudei no cadastro ao lado. Ctrl+Z desfaz.</small>
+              )}
             </div>
           ))}
           {ocupado && (
