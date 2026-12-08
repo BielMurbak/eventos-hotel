@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { eventoExemplo } from '../compartilhado/padroes.ts';
 import { TIPOS_EVENTO, type Plano, type Progresso } from '../compartilhado/tipos.ts';
 import { montarPedido } from '../servidor/pedido.ts';
-import { MAX_TENTATIVAS, planejarEvento } from '../servidor/planejar.ts';
+import { MAX_TENTATIVAS, planejarEvento, valeRefazer } from '../servidor/planejar.ts';
 import { ambienteSemApi, MODELOS } from '../servidor/provedores/claude.ts';
 import { explicarErroGemini } from '../servidor/provedores/gemini.ts';
 import { DEMOROU, extrairJson, FORA_DO_AR, NAO_CONFIGURADO, type Provedor } from '../servidor/provedores/tipos.ts';
@@ -48,12 +48,21 @@ describe('geração', () => {
     expect(fim).toMatchObject({ tentativas: 1, conferencia: { ok: true, lugares: 20 }, explicacao: { resumo: 'teste' } });
   });
 
-  it('para no limite, conta os problemas e não finge que deu certo', async () => {
+  it('salão pequeno demais: não chama de novo à toa e não finge que deu certo', async () => {
     const impossivel = eventoFacil(250);
     const { pedidos, fim } = await rodar([plano(), plano(), plano()], impossivel);
-    expect(pedidos).toHaveLength(MAX_TENTATIVAS);
-    expect(pedidos[1]).toMatch(/Faltam \d+ lugares/);
-    expect(fim).toMatchObject({ conferencia: { ok: false } });
+    expect(pedidos).toHaveLength(1);
+    expect(fim).toMatchObject({ conferencia: { ok: false }, tentativas: 1 });
+  });
+
+  it('refaz só quando outra divisão pode resolver', () => {
+    const com = (...mensagens: string[]) =>
+      ({ itens: [], ajustes: [], conferencia: { ok: false, lugares: 0, checagens: [], problemas: mensagens.map((mensagem) => ({ nivel: 'erro' as const, mensagem, itens: [] })) } }) as never;
+    const e = eventoFacil(100);
+    expect(valeRefazer(com('Faltam 10 lugares.'), e, 1000)).toBe(true);
+    expect(valeRefazer(com('Faltam 60 lugares.'), e, 1000)).toBe(false);
+    expect(valeRefazer(com('Mesa 3 está em cima da Mesa 4.'), e, 1000)).toBe(true);
+    expect(valeRefazer(com('Mesa 3 está em cima da Mesa 4.'), e, 40_000)).toBe(false);
   });
 
   it('se a segunda chamada cair, mostra a primeira ideia', async () => {

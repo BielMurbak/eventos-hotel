@@ -5,7 +5,7 @@ import { limites } from './geometria.ts';
 import { completarEstruturas, equilibrarLugares, montar, numerar } from './montador.ts';
 import type { Conferencia, Evento, Item } from './tipos.ts';
 
-const TEMPO_MAXIMO = 2500;
+const TEMPO_MAXIMO = 1500;
 /** Até onde um item pode ser empurrado, em metros. */
 const EMPURRAO_MAXIMO = 6;
 

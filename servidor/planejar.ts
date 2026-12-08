@@ -15,6 +15,23 @@ export const ESQUEMA_PLANO: object = (() => {
 
 const contarErros = (a: Arrumacao) => a.conferencia.problemas.filter((p) => p.nivel === 'erro').length;
 
+/** Passado deste tempo, a primeira ideia já vai pra tela: esperar outra rodada cansa. */
+export const TEMPO_PRA_REFAZER = 30_000;
+
+/**
+ * Vale chamar o gerador de novo? Não quando o único erro é faltar muito lugar:
+ * aí o salão é que é pequeno, e outra divisão não resolve (só dobra a espera).
+ */
+export function valeRefazer(a: Arrumacao, evento: Evento, gastou: number): boolean {
+  if (gastou > TEMPO_PRA_REFAZER) return false;
+  const erros = a.conferencia.problemas.filter((p) => p.nivel === 'erro');
+  if (erros.length === 0) return false;
+  const faltaDeLugar = erros.map((p) => /^Faltam (\d+) lugares\.$/.exec(p.mensagem)).filter((m) => m !== null);
+  if (faltaDeLugar.length < erros.length) return true;
+  const faltam = faltaDeLugar.reduce((s, m) => s + Number(m[1]), 0);
+  return faltam < evento.lugaresSentados * 0.25;
+}
+
 export async function planejarEvento(
   evento: Evento,
   opcoes: Omit<OpcoesDoPedido, 'anterior'>,
@@ -55,7 +72,7 @@ export async function planejarEvento(
     if (pronto.ajustes.length > 0) avisar({ tipo: 'etapa', etapa: 'ajustando' });
 
     if (!melhor || contarErros(pronto) < contarErros(melhor)) melhor = { ...pronto, plano };
-    if (pronto.conferencia.ok) break;
+    if (!valeRefazer(pronto, evento, Date.now() - inicio)) break;
     anterior = { plano, problemas: pronto.conferencia.problemas };
   }
 

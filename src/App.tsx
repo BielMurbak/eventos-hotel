@@ -53,7 +53,8 @@ function etapaQueFalta(d: Documento): IdDaEtapa {
 }
 const MAX_PROPOSTAS = 5;
 /** As contas finais levam milésimos. Sem esta pausa, não daria pra ver o layout aparecer e ser conferido. */
-const pausa = () => new Promise((r) => setTimeout(r, 1100));
+// Só o bastante pra ver a prévia virar o layout final.
+const pausa = () => new Promise((r) => setTimeout(r, 400));
 
 export function App() {
   const editor = useEditor();
